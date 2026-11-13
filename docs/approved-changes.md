@@ -111,6 +111,7 @@ buttons and its fields can be edited; the same room the Collections grid leaves.
 Words: focused field clear of the round buttons (owner Maksym, 2026-11-03): a Word, Translation, Definition or
 Context field that takes focus scrolls itself into view with 112 px of room below it (`rowFieldScrollPadding`), so
 it ends above the settings and plus buttons instead of behind them.
+Words: Learn split button (owner Maksym, 2026-11-04; variant B of the board https://claude.ai/artifact/53u11vXrhdrxnMiEzp2S5z) turns Learn and the "Learn with" drop-down into one split button, in the shape and elevation of the theme's ElevatedButton: the person ▾ mode part first, a thin divider (`onBarButton` at 20%), then, after 16 px, the school icon and a bold "Learn". It is as tall as Share (40 px, tap target 48 px; owner, 2026-11-04: same height, widths may differ) and is not scaled down: when its space is tight it gets narrower instead (compact padding, then the school icon alone with a "Learn" tooltip). Share and Learn swap sides (owner, 2026-11-04): Share sits between the back arrow and the title, the Learn split between the title and the right edge, the wider side, so "Learn" keeps its label on phones from 320 px. The bar stays 56 px tall.
 
 ## Rule 5 — approved domain models and packages
 

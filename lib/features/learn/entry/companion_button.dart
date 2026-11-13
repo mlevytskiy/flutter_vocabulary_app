@@ -2,15 +2,26 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// The "Learn with" drop-down beside Learn on the Words top bar (learn-redesign
-/// AC-04, SCR-01): a person icon with a small arrow, 48 px wide in every bar
-/// layout. Only "Learn alone" works today; teacher and friend are disabled with
-/// "Soon" (ADR-0010).
+/// The "Learn with" drop-down on the Words top bar (learn-redesign AC-04,
+/// SCR-01): a person icon with a small arrow, [width] px wide in every bar
+/// layout. Since learn-split-button (owner, 2026-11-04) it is the left part of
+/// the Learn split button, so it draws no background of its own and fills the
+/// split's height. Only "Learn alone" works today; teacher and friend are
+/// disabled with "Soon" (ADR-0010).
 class CompanionButton extends StatelessWidget {
-  const CompanionButton({super.key});
+  const CompanionButton({super.key, this.narrow = false});
 
   /// The tap target's width, which the bar counts on.
   static const double width = 48.0;
+
+  /// The width when the bar is tight and Learn shows its icon alone.
+  static const double narrowWidth = 40.0;
+
+  /// Drawn [narrowWidth] wide instead of [width].
+  final bool narrow;
+
+  /// The split button's height (Share's), which this part fills.
+  static const double height = 40.0;
 
   @override
   Widget build(BuildContext context) {
@@ -41,16 +52,13 @@ class CompanionButton extends StatelessWidget {
           child: _SoonRow('With friend'),
         ),
       ],
-      child: Container(
-        width: width,
-        height: 40,
-        decoration: BoxDecoration(
-          color: decor.barButton,
-          borderRadius: BorderRadius.circular(20),
-        ),
+      child: SizedBox(
+        width: narrow ? narrowWidth : width,
+        height: height,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            if (!narrow) const SizedBox(width: 4),
             Icon(Icons.person, size: 20, color: color),
             Icon(Icons.arrow_drop_down, size: 18, color: color),
           ],
