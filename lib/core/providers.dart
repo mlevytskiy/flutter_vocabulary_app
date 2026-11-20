@@ -995,7 +995,9 @@ class PdfImportPrefsNotifier extends _$PdfImportPrefsNotifier {
       maximum: maximum != null && PdfImportPrefs.isValidMaximum(maximum) ? maximum : 20,
       level: EnglishLevel.values.where((l) => l.wire == level).firstOrNull ??
           ref.read(subtitleImportPrefsProvider).level,
-      rules: rules != null && PdfImportPrefs.isValidRules(rules) ? rules : pdfDefaultRules,
+      rules: rules != null && PdfImportPrefs.isValidRules(rules) && !pdfPreviousDefaultRules.contains(rules)
+          ? rules
+          : pdfDefaultRules,
     );
   }
 

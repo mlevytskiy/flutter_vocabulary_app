@@ -9,11 +9,7 @@
 
 /** The default Rules, exactly spec AC-10's text. The app holds its own copy; this one is for tests and docs. */
 export const DEFAULT_PDF_RULES =
-  "Pick English words and short phrases from the text that are worth learning for a Ukrainian speaker at my level. " +
-  "Prefer words above my level that are useful outside this text too. Skip names of people and places, numbers, " +
-  "abbreviations, headings and page numbers. Keep phrasal verbs and fixed expressions as one entry " +
-  '(for example "take into account"). Put the most useful words first. For each word give a Ukrainian translation ' +
-  "that fits how it is used in the text, a short English definition, and the sentence from the text where it appears.";
+  "Pick English words and short phrases from the text that are worth learning for a Ukrainian speaker at my level. Some pages may be vocabulary pages: their title says so (for example \"New vocabulary\", \"Vocabulary\", \"Key words\", \"Glossary\" or \"Word list\"). Take every word and phrase listed on such a page first, whatever my level. Then prefer words above my level that are useful outside this text too. Skip names of people and places, numbers, abbreviations, headings and page numbers. Keep phrasal verbs and fixed expressions as one entry (for example \"take into account\"). Put the most useful words first. For each word give a Ukrainian translation that fits how it is used in the text, a short English definition, and the sentence from the text where it appears.";
 
 /** Bounds from contracts/openapi.yaml `PdfWordsRequest`. */
 export const MAX_TEXT_CHARS = 150_000;

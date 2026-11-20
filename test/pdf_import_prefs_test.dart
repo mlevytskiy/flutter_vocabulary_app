@@ -28,6 +28,22 @@ void main() {
     expect(pdfDefaultRules.length <= 800, isTrue);
   });
 
+  test('owner, 2026-11-20: the default Rules point the AI at vocabulary pages', () {
+    expect(pdfDefaultRules, contains('vocabulary page'));
+    expect(pdfDefaultRules, contains('New vocabulary'));
+    expect(pdfDefaultRules, contains('every word and phrase listed on such a page'));
+  });
+
+  test('owner, 2026-11-20: Rules saved as the old default become the new default', () async {
+    final c = fresh({'pdf_rules': pdfPreviousDefaultRules.first});
+    expect((await read(c)).rules, pdfDefaultRules);
+  });
+
+  test('Rules the learner edited stay as they are', () async {
+    final c = fresh({'pdf_rules': 'Only phrasal verbs.'});
+    expect((await read(c)).rules, 'Only phrasal verbs.');
+  });
+
   test('owner, 2026-11-20: old saved PDF highlights are removed from the phone on first load', () async {
     final c = fresh({
       'pdf_hl_index': '["pdf_hl_a.pdf_10"]',
