@@ -17,11 +17,16 @@ String fixture(String name) => File('test/fixtures/link/$name').readAsStringSync
 /// A page view that answers the script with [outputs] in turn (the last one
 /// repeats) and finishes loading after [finishAfter] (never when null).
 class FakePageView implements LinkPageView {
-  FakePageView(this.outputs, {this.finishAfter = Duration.zero, this.navigations = const [], this.mainFrameError = false});
+  FakePageView(this.outputs,
+      {this.finishAfter = Duration.zero, this.navigations = const [], this.urlChanges = const [], this.mainFrameError = false});
 
   final List<Object?> outputs;
   final Duration? finishAfter;
   final List<({String url, bool mainFrame})> navigations;
+
+  /// Addresses the page moves to without a navigation request (a script
+  /// form POST on Android, history changes): onPageStarted / onUrlChange.
+  final List<String> urlChanges;
   final bool mainFrameError;
 
   final decisions = <bool>[];
@@ -36,11 +41,15 @@ class FakePageView implements LinkPageView {
     required FutureOr<bool> Function(String url, bool isMainFrame) allowNavigation,
     required void Function() onPageFinished,
     required void Function() onMainFrameError,
+    required void Function(String url) onUrlChange,
   }) {
     opened = url;
     () async {
       for (final n in navigations) {
         decisions.add(await allowNavigation(n.url, n.mainFrame));
+      }
+      for (final u in urlChanges) {
+        onUrlChange(u);
       }
       if (mainFrameError) {
         onMainFrameError();
@@ -64,6 +73,41 @@ class FakePageView implements LinkPageView {
 
   @override
   void stop() => stopped = true;
+}
+
+/// Records what [WebViewLinkPageView] asks of the WebView and lets a test
+/// fire its delegate's callbacks.
+class FakeControls implements LinkWebControls {
+  final scripts = <String>[];
+  final loads = <Uri>[];
+  Future<bool> Function(String url, bool isMainFrame)? navigate;
+  void Function(String url)? pageStarted;
+  void Function(String url)? urlChange;
+
+  @override
+  void listen({
+    required Future<bool> Function(String url, bool isMainFrame) onNavigationRequest,
+    required void Function(String url) onPageStarted,
+    required void Function(String url) onUrlChange,
+    required void Function(String url) onPageFinished,
+    required void Function(bool? isMainFrame, int code) onError,
+  }) {
+    navigate = onNavigationRequest;
+    pageStarted = onPageStarted;
+    urlChange = onUrlChange;
+  }
+
+  @override
+  Future<void> load(Uri url) async => loads.add(url);
+
+  @override
+  Future<void> runJavaScript(String script) async => scripts.add(script);
+
+  @override
+  Future<Object?> runJavaScriptReturningResult(String script) async => null;
+
+  @override
+  Widget build() => const SizedBox();
 }
 
 Future<List<InternetAddress>> publicResolver(String host) async => [InternetAddress('93.184.216.34')];
@@ -205,6 +249,94 @@ void main() {
       final r = await reader(FakePageView([fixture('article.json')]),
           resolve: (_) async => throw const SocketException('no host')).read(article);
       expect(r, const LinkPageFailure(LinkPageFailureReason.cannotOpen));
+    });
+  });
+
+  group('the page\'s own address (AC-05 Android POST, AC-13)', () {
+    String withHref(String href) =>
+        jsonEncode({...jsonDecode(fixture('blog_no_main.json')) as Map<String, dynamic>, 'href': href});
+
+    test('the script returns location.href', () {
+      expect(linkPageScript, contains('location.href'));
+    });
+
+    test('text whose page is now at a local address is refused, not read', () async {
+      final view = FakePageView([withHref('http://192.168.1.1/admin')]);
+      final r = await reader(view).read(article);
+      expect(r, const LinkPageFailure(LinkPageFailureReason.unsafe));
+      expect(view.stopped, isTrue);
+    });
+
+    test('text whose page host now resolves locally is refused', () async {
+      final view = FakePageView([withHref('https://evil.example.net/after-post')]);
+      final r = await reader(view,
+              resolve: (h) async => [InternetAddress(h == 'evil.example.net' ? '10.0.0.2' : '93.184.216.34')])
+          .read(article);
+      expect(r, const LinkPageFailure(LinkPageFailureReason.unsafe));
+    });
+
+    test('a page that starts loading a local address without a request stops unsafe', () async {
+      final view = FakePageView([fixture('article.json')], finishAfter: null, urlChanges: ['http://127.0.0.1:8080/']);
+      final r = await reader(view).read(article);
+      expect(r, const LinkPageFailure(LinkPageFailureReason.unsafe));
+      expect(view.stopped, isTrue);
+    });
+
+    test('a public url change goes on', () async {
+      final view = FakePageView([fixture('article.json')], urlChanges: ['https://example.com/rivers#top']);
+      expect(await reader(view).read(article), isA<LinkPageText>());
+    });
+
+    test('the text carries the page\'s final address; the title falls back to its host', () async {
+      final view = FakePageView([
+        jsonEncode({'title': '', 'href': 'https://m.rivers.example.org/final?id=3', 'blocks': jsonDecode(fixture('blog_no_main.json'))['blocks']})
+      ]);
+      final r = await reader(view).read(article) as LinkPageText;
+      expect(r.url, Uri.parse('https://m.rivers.example.org/final?id=3'));
+      expect(r.title, 'm.rivers.example.org');
+    });
+
+    test('without an href the text keeps the address it was opened at', () async {
+      final r = await reader(FakePageView([fixture('article.json')])).read(article) as LinkPageText;
+      expect(r.url, article);
+    });
+  });
+
+  group('WebViewLinkPageView (AC-05, AC-11) with fake controls', () {
+    late FakeControls web;
+    late WebViewLinkPageView view;
+    final changes = <String>[];
+
+    setUp(() {
+      web = FakeControls();
+      view = WebViewLinkPageView(controls: web);
+      changes.clear();
+      view.open(article,
+          allowNavigation: (url, main) => true,
+          onPageFinished: () {},
+          onMainFrameError: () {},
+          onUrlChange: changes.add);
+    });
+
+    test('page starts and url changes reach the reader', () {
+      web.pageStarted!('https://example.com/a');
+      web.urlChange!('https://example.com/b');
+      expect(changes, ['https://example.com/a', 'https://example.com/b']);
+    });
+
+    test('stop runs window.stop(), lets exactly one about:blank through, then refuses everything', () async {
+      view.stop();
+      expect(web.scripts, contains('window.stop();'));
+      expect(web.loads.last, Uri.parse('about:blank'));
+      expect(await web.navigate!('about:blank', true), isTrue);
+      expect(await web.navigate!('about:blank', true), isFalse);
+      expect(await web.navigate!('https://example.com/next', true), isFalse);
+      web.pageStarted!('https://example.com/late');
+      expect(changes, isEmpty);
+    });
+
+    test('before stop, about:blank is decided by the reader as any address', () async {
+      expect(await web.navigate!('https://example.com/a', true), isTrue);
     });
   });
 

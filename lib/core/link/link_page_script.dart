@@ -6,6 +6,7 @@
 ///
 /// ```
 /// { "title":  document.title,
+///   "href":   location.href (the page's own address now, checked again by Dart),
 ///   "blocks": [ { "tag": "P" | "LI" | "BLOCKQUOTE" | "H1".."H6", "text": innerText } ] }
 /// ```
 ///
@@ -20,7 +21,8 @@
 /// (ADR-0005).
 const String linkPageScript = r'''
 (function () {
-  var out = { title: '', blocks: [] };
+  var out = { title: '', href: '', blocks: [] };
+  try { out.href = String(location.href || ''); } catch (e) {}
   try { out.title = document.title || ''; } catch (e) {}
   try {
     var SKIP = { NAV: 1, HEADER: 1, FOOTER: 1, ASIDE: 1, FORM: 1, FIGCAPTION: 1, PRE: 1, CODE: 1,
