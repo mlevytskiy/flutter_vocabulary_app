@@ -131,20 +131,13 @@ class _PdfHighlightViewState extends State<_PdfHighlightView> {
         }));
   }
 
-  String? get _message {
-    if (_noteTimer != null) return 'A highlight holds up to $pdfMaxHighlightWords words';
-    // AC-13: nothing to read on the chosen pages, so nothing is sent.
-    if (widget.chosenTextLength == 0) return PdfImportMessages.noEnglish;
-    if (!isTextWithinLimit(widget.chosenTextLength)) {
-      return 'These pages hold too much text — choose fewer pages';
-    }
-    if (_highlights.tooManyEntries) return 'At most $pdfMaxHighlightEntries highlights per import';
-    if (_highlights.hasTooLongEntry) return 'A highlight holds up to $pdfMaxHighlightChars characters';
-    if (_highlights.overMaximum(widget.maximum, widget.collectionWords)) {
-      return 'Raise the maximum or remove highlights';
-    }
-    return null;
-  }
+  String? get _message => pdfHighlightMessage(
+        sixWordNote: _noteTimer != null,
+        chosenTextLength: widget.chosenTextLength,
+        highlights: _highlights,
+        maximum: widget.maximum,
+        collectionWords: widget.collectionWords,
+      );
 
   void _back() => Navigator.pop(context, PdfHighlightBack(_highlights));
 
@@ -180,30 +173,82 @@ class _PdfHighlightViewState extends State<_PdfHighlightView> {
             },
           ),
         ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('$counted highlighted · up to ${widget.maximum} words'),
-                      if (message != null)
-                        Text(message, style: TextStyle(color: theme.colorScheme.error)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  onPressed: message == null ? () => Navigator.pop(context, PdfGetWords(_highlights)) : null,
-                  child: const Text('Get words'),
-                ),
-              ],
+        bottomNavigationBar: PdfHighlightBottomBar(
+          counted: counted,
+          maximum: widget.maximum,
+          message: message,
+          onGetWords: () => Navigator.pop(context, PdfGetWords(_highlights)),
+        ),
+      ),
+    );
+  }
+}
+
+/// The message under the counter, or null when Get words may go: the
+/// six-word note while [sixWordNote], then the text and highlight limits
+/// (words-from-pdf SCR-07; the web-page text view shows the same).
+String? pdfHighlightMessage({
+  required bool sixWordNote,
+  required int chosenTextLength,
+  required PdfHighlights highlights,
+  required int maximum,
+  required Iterable<String> collectionWords,
+}) {
+  if (sixWordNote) return 'A highlight holds up to $pdfMaxHighlightWords words';
+  // AC-13: nothing to read on the chosen pages, so nothing is sent.
+  if (chosenTextLength == 0) return PdfImportMessages.noEnglish;
+  if (!isTextWithinLimit(chosenTextLength)) {
+    return 'These pages hold too much text — choose fewer pages';
+  }
+  if (highlights.tooManyEntries) return 'At most $pdfMaxHighlightEntries highlights per import';
+  if (highlights.hasTooLongEntry) return 'A highlight holds up to $pdfMaxHighlightChars characters';
+  if (highlights.overMaximum(maximum, collectionWords)) {
+    return 'Raise the maximum or remove highlights';
+  }
+  return null;
+}
+
+/// The highlight view's bottom bar: the counter, the message in the error
+/// colour, and Get words (off while there is a message).
+class PdfHighlightBottomBar extends StatelessWidget {
+  const PdfHighlightBottomBar({
+    super.key,
+    required this.counted,
+    required this.maximum,
+    required this.message,
+    required this.onGetWords,
+  });
+
+  final int counted;
+  final int maximum;
+  final String? message;
+  final VoidCallback onGetWords;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final message = this.message;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$counted highlighted · up to $maximum words'),
+                  if (message != null) Text(message, style: TextStyle(color: theme.colorScheme.error)),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            FilledButton(
+              onPressed: message == null ? onGetWords : null,
+              child: const Text('Get words'),
+            ),
+          ],
         ),
       ),
     );
