@@ -12,6 +12,6 @@
 | L8 | Give the PDF settings dialog a web-page mode | ui | L1 | done |
 | L9 | Build the text highlight view | ui | L1 | done |
 | L10 | Start the PDF import from downloaded bytes | app | L5 | done |
-| L11 | Open a link PDF from Notes by downloading it again | ui | L2, L4 | todo |
+| L11 | Open a link PDF from Notes by downloading it again | ui | L2, L4 | done |
 | L12 | Wire the link import into the Words screen | wiring | L2, L3, L5, L6, L7, L8, L9, L10 | todo |
 | L13 | Document the feature and its device checks | docs | L12, L11 | todo |

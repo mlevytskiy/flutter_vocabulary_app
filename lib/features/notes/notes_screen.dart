@@ -32,8 +32,9 @@ import '../tags/tag_suggestions.dart';
 /// (notes-editing, owner 2026-10-15). Above the list are the session's own
 /// tags. Tapping the picture opens it full screen, and a pinch zooms it in
 /// place; a PDF source's picture opens the PDF itself in a plain viewer
-/// (words-from-pdf AC-27, owner 2026-11-20), and a web-page source's tile
-/// opens the page in the browser (words-from-link AC-14); tapping the words
+/// (words-from-pdf AC-27, owner 2026-11-20) — a PDF found by link is
+/// downloaded again for it — and a web-page source's tile opens the page in
+/// the browser (words-from-link AC-14); tapping the words
 /// opens them as on the main screen.
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen(
@@ -50,7 +51,8 @@ class NotesScreen extends ConsumerStatefulWidget {
   /// same page, with the back arrow the pushed page will have.
   final bool preview;
 
-  /// Opens a PDF source's file; a fake in tests.
+  /// Opens a PDF source's file, or downloads a link PDF again
+  /// ([showPdfSourceViewer]); a fake in tests.
   final PdfSourceViewerOpen openPdf;
 
   /// Opens a web-page source's link; a fake in tests.

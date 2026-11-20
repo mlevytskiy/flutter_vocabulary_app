@@ -1,7 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
+
+import '../../core/link/link_fetcher.dart';
 
 /// What [PdfSourceOpener] found at a PDF source's link.
 sealed class PdfSourceFile {
@@ -52,28 +55,70 @@ Future<PdfSourceFile> _openInApp(String path) async {
   return openPdfSourceFile(path);
 }
 
+/// Opens a downloaded PDF's [bytes] in memory ([PdfDocument.openData]); like
+/// [PdfSourceOpener], [openPdfSourceData] in tests. Never written to a file.
+typedef PdfSourceDataOpener = Future<PdfSourceFile> Function(Uint8List bytes, String name);
+
+/// Opens [bytes] with pdfrx, which must be initialised already. Never throws.
+Future<PdfSourceFile> openPdfSourceData(Uint8List bytes, String name) async {
+  try {
+    return PdfSourceOpened(await PdfDocument.openData(bytes, sourceName: name));
+  } on PdfPasswordException {
+    return const PdfSourceUnreadable();
+  } catch (e) {
+    debugPrint('VOCAB: link PDF open failed ($e)');
+    return const PdfSourceUnreadable();
+  }
+}
+
+Future<PdfSourceFile> _openDataInApp(Uint8List bytes, String name) async {
+  await pdfrxFlutterInitialize();
+  return openPdfSourceData(bytes, name);
+}
+
+/// The download a link PDF source is opened with (words-from-link AC-14):
+/// [LinkFetcher]'s checked probe, at most 50 MB within 60 s.
+LinkFetcher pdfSourceLinkFetcher() => LinkFetcher();
+
 /// The PDF a PDF source links to (words-from-pdf AC-27, owner 2026-11-20),
 /// opened from its picture on the Notes page: a plain full-screen viewer,
 /// read-only, with Close and the source's [name] in the top bar, no
 /// highlights. [fileUrl] is the source's `url` (`file://…`); when it is
 /// missing or no file is there, or the file cannot be opened, a message
-/// says so instead.
+/// says so instead. A PDF found by link keeps its web address
+/// (words-from-link AC-14, ADR-0006): it is downloaded again with [fetcher]
+/// ([pdfSourceLinkFetcher]), kept only in memory and opened with [openData];
+/// when that fails, [PdfSourceViewer.linkGoneMessage] says so.
 Future<void> showPdfSourceViewer(BuildContext context,
-    {required String name, String? fileUrl, PdfSourceOpener? open}) async {
+    {required String name,
+    String? fileUrl,
+    PdfSourceOpener? open,
+    LinkFetcher? fetcher,
+    PdfSourceDataOpener? openData}) async {
   void say(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
-  final uri = fileUrl == null ? null : Uri.tryParse(fileUrl);
-  if (uri == null || !uri.isScheme('file')) {
+  final uri = fileUrl == null ? null : Uri.tryParse(fileUrl.trim());
+  final fromLink = uri != null && (uri.isScheme('http') || uri.isScheme('https'));
+  if (uri == null || !(fromLink || uri.isScheme('file'))) {
     return say(PdfSourceViewer.goneMessage);
   }
-  final file = await (open ?? _openInApp)(uri.toFilePath());
+  final PdfSourceFile file;
+  if (fromLink) {
+    final probe = await (fetcher ?? pdfSourceLinkFetcher()).probe(uri);
+    file = probe is LinkPdf
+        ? await (openData ?? _openDataInApp)(probe.bytes, probe.name)
+        : const PdfSourceGone();
+  } else {
+    file = await (open ?? _openInApp)(uri.toFilePath());
+  }
   if (!context.mounted) {
     if (file is PdfSourceOpened) file.document.dispose();
     return;
   }
   switch (file) {
     case PdfSourceGone():
-      return say(PdfSourceViewer.goneMessage);
+    case PdfSourceUnreadable() when fromLink:
+      return say(fromLink ? PdfSourceViewer.linkGoneMessage : PdfSourceViewer.goneMessage);
     case PdfSourceUnreadable():
       return say(PdfSourceViewer.cannotOpenMessage);
     case PdfSourceOpened(:final document):
@@ -99,6 +144,7 @@ class PdfSourceViewer extends StatefulWidget {
   static const goneMessage =
       'This PDF is no longer on the phone. Import it again to open it.';
   static const cannotOpenMessage = "Can't open this PDF.";
+  static const linkGoneMessage = "This link can't be opened any more.";
 
   final String name;
 
