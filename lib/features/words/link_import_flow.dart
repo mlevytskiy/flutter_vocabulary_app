@@ -32,7 +32,8 @@ typedef LinkPageSource = ({String name, String url, String fullText});
 /// One link import (words-from-link sad §6, L12), from the speed dial to
 /// Done: the link dialog (prefilled from the clipboard, AC-01; a non-public
 /// address refused, AC-05), "Opening link…" while [LinkFetcher.probe] runs
-/// and, for a page, [LinkPageReader.read] with the reader's page inside the
+/// and, for a page, [LinkPageReader.read] (both from their providers; tests
+/// override them) with the reader's page inside the
 /// dialog (Cancel stops both silently, AC-11). A PDF goes on in the PDF
 /// import from its bytes ([runPdfImportFromBytes], AC-02, AC-03). A page
 /// goes to the web settings ↔ text view loop (Back keeps the settings and
@@ -57,8 +58,6 @@ Future<void> runLinkImport({
   Future<void> Function(String collectionId, List<VocabWord> words, LinkPageSource source, SubtitleFilmRow row)?
       addPageWordsTo,
   Future<String?> Function()? readClipboard,
-  LinkFetcher? fetcher,
-  LinkPageReader? reader,
   PdfFileOpener? openPdf,
 }) async {
   void say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -68,8 +67,8 @@ Future<void> runLinkImport({
   final link = await showLinkDialog(context, clipboardText: clip);
   if (link == null || !context.mounted) return;
 
-  final probeWith = fetcher ?? LinkFetcher();
-  final pageReader = reader ?? LinkPageReader();
+  final probeWith = ref.read(linkFetcherProvider);
+  final pageReader = ref.read(linkPageReaderProvider);
   final cancel = CancelToken();
 
   Future<_Opened> open() async {

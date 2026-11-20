@@ -70,7 +70,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       openedFiles = [];
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(ProviderScope(
+        overrides: [linkFetcherProvider.overrideWithValue(fetcher)],
+        child: MaterialApp(
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -81,14 +83,13 @@ void main() {
                     openedFiles.add(path);
                     return openPdfSourceFile(path);
                   },
-                  fetcher: fetcher,
                   // pdfrxInitialize() above stands in for the Flutter one.
                   openData: openPdfSourceData),
               child: const Text('open'),
             ),
           ),
         ),
-      ));
+      )));
     }
 
     Future<void> tapOpen(WidgetTester tester) async {
@@ -151,8 +152,10 @@ void main() {
       expect(find.text(PdfSourceViewer.goneMessage), findsOneWidget);
     });
 
-    test('the default download is LinkFetcher\'s 50 MB / 60 s', () {
-      final f = pdfSourceLinkFetcher();
+    test('the download comes from linkFetcherProvider: LinkFetcher\'s 50 MB / 60 s', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final f = container.read(linkFetcherProvider);
       expect([f.maxBytes, f.downloadLimit], [50 * 1024 * 1024, const Duration(seconds: 60)]);
     });
   });

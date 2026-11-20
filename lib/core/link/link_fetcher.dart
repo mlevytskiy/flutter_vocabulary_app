@@ -74,13 +74,21 @@ class LinkFetcher {
     this.pageLimit = const Duration(seconds: 30),
     this.maxBytes = 50 * 1024 * 1024,
   })  : _client = client ?? http.Client(),
+        _ownsClient = client == null,
         _resolve = resolve ?? InternetAddress.lookup;
 
   final http.Client _client;
+  final bool _ownsClient;
   final Future<List<InternetAddress>> Function(String host) _resolve;
   final Duration downloadLimit;
   final Duration pageLimit;
   final int maxBytes;
+
+  /// Closes the HTTP client when this fetcher created it; a passed client
+  /// stays open (its owner closes it).
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   /// Opens [link] and says what it sends. Never throws.
   Future<LinkProbe> probe(Uri link, {CancelToken? cancel}) async {

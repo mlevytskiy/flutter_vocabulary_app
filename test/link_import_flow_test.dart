@@ -168,6 +168,8 @@ void main() {
     final container = ProviderContainer(overrides: [
       pdfWordsServiceProvider.overrideWithValue(service),
       sourcePhotoStoreProvider.overrideWithValue(FakePhotos()),
+      linkFetcherProvider.overrideWithValue(fetcher),
+      linkPageReaderProvider.overrideWithValue(reader),
     ]);
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
@@ -189,8 +191,6 @@ void main() {
                 addPageWordsTo: (id, words, source, row) async =>
                     pageAddedLate.add((id: id, words: words, source: source)),
                 readClipboard: () async => clipboard,
-                fetcher: fetcher,
-                reader: reader,
                 openPdf: (bytes, name) async {
                   openedPdf.add((bytes: bytes, name: name));
                   return (file: FakePdf(4), failure: null);

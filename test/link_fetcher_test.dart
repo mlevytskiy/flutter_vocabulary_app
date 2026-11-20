@@ -8,7 +8,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_vocabulary_app/core/link/link_fetcher.dart';
+import 'package:flutter_vocabulary_app/core/providers.dart';
 import 'package:http/http.dart' as http;
 
 const _docId = 'AAAAAAAAAAAAAAAAAAAA1';
@@ -353,6 +355,28 @@ void main() {
     test('a Drive file of another type is not a PDF', () async {
       final r = await fetcher().probe(Uri.parse('https://drive.google.com/open?id=$_driveDocx'));
       expect((r as LinkFailure).kind, LinkFailureKind.notPdfDrive);
+    });
+  });
+
+  group('closing (CLAUDE.md rule 2)', () {
+    test('close() closes a client the fetcher created; a later probe cannot open', () async {
+      final f = LinkFetcher(resolve: _resolve, pageLimit: const Duration(seconds: 2))..close();
+      final r = await f.probe(Uri.parse('https://example.com/page'));
+      expect((r as LinkFailure).kind, LinkFailureKind.cannotOpen);
+    });
+
+    test('close() leaves a passed client open', () async {
+      final f = fetcher()..close();
+      final r = await f.probe(Uri.parse('https://example.com/page'));
+      expect(r, isA<LinkPage>());
+    });
+
+    test('the provider closes its fetcher when disposed', () async {
+      final container = ProviderContainer();
+      final f = container.read(linkFetcherProvider);
+      container.dispose();
+      final r = await f.probe(Uri.parse('https://example.com/page'));
+      expect((r as LinkFailure).kind, LinkFailureKind.cannotOpen);
     });
   });
 }

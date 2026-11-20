@@ -14,6 +14,8 @@ import 'models/tag_library_entry.dart';
 import 'models/name_kind.dart';
 import 'models/word_collection.dart';
 import 'models/subtitle_import_options.dart';
+import 'link/link_fetcher.dart';
+import 'link/link_page_reader.dart';
 import 'pdf/pdf_default_rules.dart';
 import 'services/dictionary_service.dart';
 import 'services/exam_result_sink.dart';
@@ -258,6 +260,25 @@ SubtitleWordsService subtitleWordsService(Ref ref) => SubtitleWordsService();
 /// Word picking from a PDF's page text and highlights, via the Worker (words-from-pdf).
 @Riverpod(keepAlive: true)
 PdfWordsService pdfWordsService(Ref ref) => PdfWordsService();
+
+/// The checked HTTP probe for a pasted web link (words-from-link L2) and for
+/// opening a link PDF from Notes again (AC-14). Kept alive: a probe read with
+/// `ref.read` must not lose its client mid-download; the client is closed
+/// when the container goes.
+@Riverpod(keepAlive: true)
+LinkFetcher linkFetcher(Ref ref) {
+  final fetcher = LinkFetcher();
+  ref.onDispose(fetcher.close);
+  return fetcher;
+}
+
+/// Reads a web page's visible main text in a hidden WebView (words-from-link L3).
+@Riverpod(keepAlive: true)
+LinkPageReader linkPageReader(Ref ref) {
+  final reader = LinkPageReader();
+  ref.onDispose(reader.view.dispose);
+  return reader;
+}
 
 /// Subtitle files found by film name, through the Worker (OpenSubtitles).
 @Riverpod(keepAlive: true)

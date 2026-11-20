@@ -1418,6 +1418,107 @@ final class PdfWordsServiceProvider extends $FunctionalProvider<PdfWordsService,
 
 String _$pdfWordsServiceHash() => r'52f26476bfc4a405ccbf2abdb473a124e3e9587e';
 
+/// The checked HTTP probe for a pasted web link (words-from-link L2) and for
+/// opening a link PDF from Notes again (AC-14). Kept alive: a probe read with
+/// `ref.read` must not lose its client mid-download; the client is closed
+/// when the container goes.
+
+@ProviderFor(linkFetcher)
+final linkFetcherProvider = LinkFetcherProvider._();
+
+/// The checked HTTP probe for a pasted web link (words-from-link L2) and for
+/// opening a link PDF from Notes again (AC-14). Kept alive: a probe read with
+/// `ref.read` must not lose its client mid-download; the client is closed
+/// when the container goes.
+
+final class LinkFetcherProvider
+    extends $FunctionalProvider<LinkFetcher, LinkFetcher, LinkFetcher>
+    with $Provider<LinkFetcher> {
+  /// The checked HTTP probe for a pasted web link (words-from-link L2) and for
+  /// opening a link PDF from Notes again (AC-14). Kept alive: a probe read with
+  /// `ref.read` must not lose its client mid-download; the client is closed
+  /// when the container goes.
+  LinkFetcherProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'linkFetcherProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$linkFetcherHash();
+
+  @$internal
+  @override
+  $ProviderElement<LinkFetcher> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  LinkFetcher create(Ref ref) {
+    return linkFetcher(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LinkFetcher value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LinkFetcher>(value),
+    );
+  }
+}
+
+String _$linkFetcherHash() => r'63c6a97d8098cf033393e44f0beff4b147eedda1';
+
+/// Reads a web page's visible main text in a hidden WebView (words-from-link L3).
+
+@ProviderFor(linkPageReader)
+final linkPageReaderProvider = LinkPageReaderProvider._();
+
+/// Reads a web page's visible main text in a hidden WebView (words-from-link L3).
+
+final class LinkPageReaderProvider
+    extends $FunctionalProvider<LinkPageReader, LinkPageReader, LinkPageReader>
+    with $Provider<LinkPageReader> {
+  /// Reads a web page's visible main text in a hidden WebView (words-from-link L3).
+  LinkPageReaderProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'linkPageReaderProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$linkPageReaderHash();
+
+  @$internal
+  @override
+  $ProviderElement<LinkPageReader> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  LinkPageReader create(Ref ref) {
+    return linkPageReader(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LinkPageReader value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LinkPageReader>(value),
+    );
+  }
+}
+
+String _$linkPageReaderHash() => r'0dcc057919cea6a77a6a66125e7f9cef76e82dd3';
+
 /// Subtitle files found by film name, through the Worker (OpenSubtitles).
 
 @ProviderFor(subtitleSearchService)

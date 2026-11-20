@@ -2,10 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../core/link/link_fetcher.dart';
 import '../../core/link/link_import_messages.dart';
+import '../../core/providers.dart';
 
 /// What [PdfSourceOpener] found at a PDF source's link.
 sealed class PdfSourceFile {
@@ -77,24 +79,20 @@ Future<PdfSourceFile> _openDataInApp(Uint8List bytes, String name) async {
   return openPdfSourceData(bytes, name);
 }
 
-/// The download a link PDF source is opened with (words-from-link AC-14):
-/// [LinkFetcher]'s checked probe, at most 50 MB within 60 s.
-LinkFetcher pdfSourceLinkFetcher() => LinkFetcher();
-
 /// The PDF a PDF source links to (words-from-pdf AC-27, owner 2026-11-20),
 /// opened from its picture on the Notes page: a plain full-screen viewer,
 /// read-only, with Close and the source's [name] in the top bar, no
 /// highlights. [fileUrl] is the source's `url` (`file://…`); when it is
 /// missing or no file is there, or the file cannot be opened, a message
 /// says so instead. A PDF found by link keeps its web address
-/// (words-from-link AC-14, ADR-0006): it is downloaded again with [fetcher]
-/// ([pdfSourceLinkFetcher]), kept only in memory and opened with [openData];
+/// (words-from-link AC-14, ADR-0006): it is downloaded again with
+/// [linkFetcherProvider] (the checked probe, at most 50 MB within 60 s),
+/// kept only in memory and opened with [openData];
 /// when that fails, [PdfSourceViewer.linkGoneMessage] says so.
 Future<void> showPdfSourceViewer(BuildContext context,
     {required String name,
     String? fileUrl,
     PdfSourceOpener? open,
-    LinkFetcher? fetcher,
     PdfSourceDataOpener? openData}) async {
   void say(String message) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(message)));
@@ -105,7 +103,8 @@ Future<void> showPdfSourceViewer(BuildContext context,
   }
   final PdfSourceFile file;
   if (fromLink) {
-    final probe = await (fetcher ?? pdfSourceLinkFetcher()).probe(uri);
+    final fetcher = ProviderScope.containerOf(context, listen: false).read(linkFetcherProvider);
+    final probe = await fetcher.probe(uri);
     file = probe is LinkPdf
         ? await (openData ?? _openDataInApp)(probe.bytes, probe.name)
         : const PdfSourceGone();
