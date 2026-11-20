@@ -141,7 +141,8 @@ and the words already in the collection. No file, no pictures. The first-page JP
 Reply check (`src/pdf/check.ts`): the model's list is parsed strictly (`prompt.ts`); every highlighted
 text is kept, a model word is dropped unless it appears in the page text (simple form matching), words
 already in the collection are dropped, the list is cut to the maximum. An incomplete or timed-out reply
-is "words not picked"; the highlights stay.
+has its own message: `reply_too_long` (cut off at max_tokens), `ai_timeout` (the time limit),
+`too_large` / size `bad_request`, no connection, else "words not picked".
 
 Allowance (`src/pdf/allowance.ts`, D1 migration `0011_pdf_import_allowance.sql`): at most 10 imports per
 10 minutes per address and 20 per UTC day in all, counted apart from subtitles; the unit is taken before
@@ -151,8 +152,9 @@ The PDF source: `SourceKind.pdf` / `SourceType.pdf` (appended ordinals) with the
 same name reuses its source (`upsertPdfSource`, `addWordsTo(..., pdf:)`). It is never published, never
 uploaded and not part of "Include photos"; every `SourceKind` switch has a pdf case.
 
-Highlights and prefs: highlights are kept per file name + size in `shared_preferences`
-(`PdfHighlightStore`) and cleared when words were added; the PDF prefs (maximum, level, rules) are
+Highlights and prefs: highlights live only in memory for the current import (kept between the
+settings dialog and the highlight view, gone when the import is closed, finished or fails; owner,
+2026-11-20); the old `pdf_hl_*` keys are removed once when the PDF prefs load. The PDF prefs (maximum, level, rules) are
 `pdfImportPrefsProvider`, saved at Get words.
 
 Late results: cancel or back in the progress dialog drops the request and a reply that arrives later is

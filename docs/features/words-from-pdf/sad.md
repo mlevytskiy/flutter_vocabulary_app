@@ -17,7 +17,7 @@ target_surfaces: [mobile-app, backend-service]  # decided in §4 (ADR-0001) — 
 
 1. **The list obeys the learner** — every highlight, then only words from the chosen pages that are new to the collection, never over the maximum (AC-06, AC-08, AC-09, AC-12b, AC-14, AC-21, AC-26).
 2. **A bounded AI cost surface despite a free-text field** — only the learner's app, bounded text and rules, a fixed model, a reply that can only be a checked word list, a per-address and per-day allowance (AC-14, AC-15, AC-16, spec §6.1).
-3. **Nothing is lost, nothing is partial** — highlights survive closing and failures; a result is the whole list or a plain message (AC-17, AC-18, AC-24).
+3. **Nothing is lost, nothing is partial** — highlights stay between the settings dialog and the highlight view during one import and are never saved on the phone (owner, 2026-11-20); a result is the whole list or a plain message (AC-17, AC-18, AC-24).
 
 **Stakeholders.**
 
@@ -67,7 +67,7 @@ The learner works only in the app. The app reads the PDF from the phone's files 
 - **A new route `/pdf/words` with a checked reply** (ADR-0005): the learner's Rules (the editable picking prompt, ≤ 800 characters) go into a fenced block inside a fixed frame that adds the level, the maximum, the answer format and the highlight rule; the Worker parses a strict word list, keeps every highlight, drops AI words not found (or found in another form) in the text or already in the collection, trims to the maximum, and answers all or nothing.
 - **Allowance in D1 like subtitles, counted apart** (ADR-0006).
 - **The PDF source and its picture** (ADR-0007): `SourceKind.pdf`, a first-page JPEG kept by `SourcePhotoStore`, never published.
-- **Highlights and prefs on the phone** (ADR-0008): highlights per file name + size and the PDF prefs in `shared_preferences`.
+- **Prefs on the phone** (ADR-0008, superseded in part 2026-11-20): the PDF prefs in `shared_preferences`; highlights only in memory for the current import.
 
 ## 5. Building block view
 
@@ -77,7 +77,7 @@ C4Container
     Person(learner, "learner")
     System_Boundary(phone, "Learner's phone") {
         Container(app, "Vocabulary app", "Flutter", "Words screen, settings dialog, highlight view, results dialog, sources")
-        ContainerDb(prefs, "Preferences", "shared_preferences", "PDF prefs, highlights per file")
+        ContainerDb(prefs, "Preferences", "shared_preferences", "PDF prefs")
         ContainerDb(isar, "Collections", "Isar", "Collections with PDF sources and rows")
         ContainerDb(pics, "Source pictures", "files", "source_photos/ JPEGs incl. PDF first pages")
     }
@@ -108,9 +108,8 @@ On the phone the app reads and writes the PDF prefs and highlights in preference
 | `core/pdf/pdf_document_reader.dart` | wraps pdfrx: open bytes, password/damaged/no-text checks, page count, structured text per page, first-page JPEG |
 | `core/pdf/pdf_text_rules.dart` | pure: hyphen/ligature cleaning, word/phrase at a char index, 6-word trim, sentence around a place, page-range text and the 150 000 bound |
 | `core/pdf/pdf_highlights.dart` | pure model of highlight entries (one entry per text, places, tap/drag rules AC-25) + JSON |
-| `core/pdf/pdf_highlight_store.dart` | highlights per file name + size in `shared_preferences` |
 | `core/services/pdf_words_service.dart` | calls the Worker route; maps errors to messages |
-| `core/providers.dart` (changed) | `pdfWordsServiceProvider`, `pdfHighlightStoreProvider`, `pdfImportPrefsProvider` |
+| `core/providers.dart` (changed) | `pdfWordsServiceProvider`, `pdfImportPrefsProvider` |
 | `core/models/session_source.dart`, `word_origin.dart` (changed) | `SourceKind.pdf`, `SourceType.pdf` |
 | `words_notifier.dart` (changed) | `upsertPdfSource(name, picture)` like `upsertSubtitlesSource` for the current collection, and `addWordsTo(..., pdf: (name, picture))` for the collection the import started in when it is no longer current (AC-20), both reusing a PDF source of the same name (ADR-0007) |
 | `widgets/words_speed_dial.dart`, `words_screen.dart` (changed) | the "From PDF" item and its callback |
@@ -209,7 +208,7 @@ sequenceDiagram
 - **Privacy:** the PDF file is never copied into the app; only the first-page JPEG (≤ 300 KB) is kept; text is sent once and not stored or logged by the Worker (log lines carry counts only).
 - **Theming:** one new `AppDecor.dialPdf` slot set in all five themes (`appThemes`).
 - **Timeouts:** `PdfWordsService` gives up 120 s after Get words (AC-17); the Worker aborts the model call and answers by 110 s.
-- **Cancel (AC-24):** cancel or back in the progress dialog abandons the request; a reply arriving later is ignored; the allowance unit stays counted (clarify C8); highlights stay.
+- **Cancel (AC-24):** cancel or back in the progress dialog abandons the request; a reply arriving later is ignored; the allowance unit stays counted (clarify C8); the import's highlights are gone.
 - **In-collection highlights (AC-21, AC-09):** the app sends `collectionWords`; the Worker marks each highlight found there `inCollection: true`, leaves it out of the maximum, and the results dialog shows the mark and Done skips it. The app's Get-words gate counts only highlights not in the collection.
 - **No English text (AC-13):** decided by the model on the Worker — the prompt asks for `{"no_english": true}` when the chosen pages hold no English running text; the Worker answers `no_english_text`, mapped to "No English text found on these pages". It uses an allowance unit like any Get words (clarify C8).
 
@@ -224,7 +223,7 @@ sequenceDiagram
 | [0005](./adr/0005-check-the-model-reply-on-the-worker-before-answering.md) | Check the model reply on the Worker before answering | Accepted |
 | [0006](./adr/0006-count-pdf-imports-in-d1-apart-from-subtitles.md) | Count PDF imports in D1 apart from subtitles | Accepted |
 | [0007](./adr/0007-keep-a-first-page-jpeg-as-the-pdf-source-picture.md) | Keep a first-page JPEG as the PDF source picture | Accepted |
-| [0008](./adr/0008-keep-highlights-per-file-name-and-size-in-shared-preferences.md) | Keep highlights per file name and size in shared_preferences | Accepted |
+| [0008](./adr/0008-keep-highlights-per-file-name-and-size-in-shared-preferences.md) | Keep highlights per file name and size in shared_preferences | Accepted (superseded in part 2026-11-20: highlights are no longer stored) |
 
 ## 10. Quality requirements
 

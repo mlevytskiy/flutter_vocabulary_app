@@ -13,7 +13,7 @@ updated_at: "2026-11-20"
 
 - **Posture:** mobile-first, portrait (the app is locked to portrait except the story zoom); `docs/design-system.md` is absent, so this follows the existing import flows.
 - **Modality:** like the subtitle and Quizlet imports, everything happens over the Words screen in dialogs. The highlight view fills the screen because a page must be readable to highlight in it. There are no new routes.
-- **Messages:** a problem with the file shows as a message on the Words screen, the way the subtitle import's do. A problem found at Get words, or one the service reports, closes the progress dialog and shows the message on the Words screen. The file's highlights stay.
+- **Messages:** a problem with the file shows as a message on the Words screen, the way the subtitle import's do. A problem found at Get words, or one the service reports, closes the progress dialog and shows the message on the Words screen. The import's highlights are gone.
 - **Source views:** the photo panel and the Notes page are the existing ones; a PDF source is one more tile kind in them.
 
 ## Screen inventory
@@ -50,7 +50,7 @@ flowchart TD
     F -->|close or nothing kept| A
 ```
 
-From the Words screen the learner opens the + button and picks "From PDF", which opens the phone's file chooser. Cancelling there returns to the Words screen. A chosen file that is too large, isn't a PDF, is damaged, is password-protected or has no text never opens the settings dialog: the Words screen shows a message naming the reason, and for a scanned PDF it points to Get words from photo. A usable file opens the settings dialog; closing it returns to the Words screen. Next opens the highlight view, whose Back returns to the settings dialog with nothing lost; Get words there opens the progress dialog. If the list arrives, the results dialog opens, and Done adds the kept words to the collection the import started in. Otherwise the learner is back on the Words screen with a message: no English text on these pages, too many imports, no connection, no answer within 120 s, or an incomplete list. Cancel or back in the progress dialog returns to the Words screen with nothing added. In every case without Done the collection is unchanged and the file's highlights stay.
+From the Words screen the learner opens the + button and picks "From PDF", which opens the phone's file chooser. Cancelling there returns to the Words screen. A chosen file that is too large, isn't a PDF, is damaged, is password-protected or has no text never opens the settings dialog: the Words screen shows a message naming the reason, and for a scanned PDF it points to Get words from photo. A usable file opens the settings dialog; closing it returns to the Words screen. Next opens the highlight view, whose Back returns to the settings dialog with nothing lost; Get words there opens the progress dialog. If the list arrives, the results dialog opens, and Done adds the kept words to the collection the import started in. Otherwise the learner is back on the Words screen with a message: no English text on these pages, too many imports, no connection, no answer within 120 s, or an incomplete list. Cancel or back in the progress dialog returns to the Words screen with nothing added. In every case without Done the collection is unchanged, and once the import ends its highlights are gone.
 
 ### Flow: US-02 — Mark the words I want
 
@@ -102,23 +102,24 @@ The settings dialog opens with maximum 20, the subtitle import's level, all page
 flowchart TD
     A[SCR-05 results dialog] -->|remove some words| A
     A -->|Done with words kept| B{collection still there?}
-    B -->|yes| C[SCR-01 kept words added under the PDF source; highlights of the file cleared]
+    B -->|yes| C[SCR-01 kept words added under the PDF source]
     B -->|erased meanwhile| D[SCR-01 nothing added]
-    A -->|close, or Done with none kept| E[SCR-01 unchanged, highlights kept]
+    A -->|close, or Done with none kept| E[SCR-01 unchanged]
 ```
 
-The results dialog lists the highlights first, in PDF order, then the AI's words. Highlights already in the collection are marked, and the learner removes words they don't want. Done with words kept adds them to the collection the import started in, under its PDF source or under that file's existing source. The file's highlights are then cleared. If that collection was erased meanwhile, nothing is added. Closing the dialog, or Done with nothing kept, leaves the collection unchanged and keeps the highlights.
+The results dialog lists the highlights first, in PDF order, then the AI's words. Highlights already in the collection are marked, and the learner removes words they don't want. Done with words kept adds them to the collection the import started in, under its PDF source or under that file's existing source. If that collection was erased meanwhile, nothing is added. Closing the dialog, or Done with nothing kept, leaves the collection unchanged.
 
-### Flow: US-05 — Don't lose my highlighting
+### Flow: US-05 — Don't lose my highlighting during an import
 
 ```mermaid
 flowchart TD
-    A[SCR-07 highlight view with highlights] -->|Back then close, failed or cancelled import| B[SCR-01]
-    B -->|From PDF, same file name and size| C[SCR-07 opens with the same highlights]
-    B -->|From PDF, another file| D[SCR-07 opens with that file's own highlights or none]
+    A[SCR-07 highlight view with highlights] -->|Back| S[SCR-03 settings dialog]
+    S -->|Next| A2[SCR-07 with the same highlights]
+    A -->|Back then close, Done, failed or cancelled import| B[SCR-01, highlights gone]
+    B -->|From PDF, any file, the same one too| C[SCR-07 opens with no highlights]
 ```
 
-Leaving the settings dialog or the highlight view in any way except a Done that adds words keeps that file's highlights. Choosing the same file (same name and size) again reopens them; another file has its own.
+Back from the highlight view to the settings dialog and Next again keep the highlights (owner, 2026-11-20). They live only for the current import: once it is closed, finished or failed they are gone, and nothing about them is saved on the phone, so the same file opens again with no highlights.
 
 ### Flow: US-07 — See where the words came from
 

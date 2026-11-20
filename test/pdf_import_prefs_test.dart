@@ -28,6 +28,20 @@ void main() {
     expect(pdfDefaultRules.length <= 800, isTrue);
   });
 
+  test('owner, 2026-11-20: old saved PDF highlights are removed from the phone on first load', () async {
+    final c = fresh({
+      'pdf_hl_index': '["pdf_hl_a.pdf_10"]',
+      'pdf_hl_a.pdf_10': '{"entries": []}',
+      'pdf_level': 'A2',
+      'subtitle_level': 'B1',
+    });
+    expect((await read(c)).level, EnglishLevel.a2);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys().where((k) => k.startsWith('pdf_hl_')), isEmpty);
+    expect(prefs.getString('pdf_level'), 'A2');
+    expect(prefs.getString('subtitle_level'), 'B1');
+  });
+
   test('first open: 20, the subtitle import level, the default Rules (AC-02b)', () async {
     final c = fresh({'subtitle_level': 'B1'});
     final p = await read(c);

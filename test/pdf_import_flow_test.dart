@@ -12,7 +12,6 @@ import 'package:flutter_vocabulary_app/core/models/vocab_word.dart';
 import 'package:flutter_vocabulary_app/core/models/word_origin.dart';
 import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_document_reader.dart';
-import 'package:flutter_vocabulary_app/core/pdf/pdf_highlight_store.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_highlights.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
 import 'package:flutter_vocabulary_app/core/services/pdf_words_service.dart';
@@ -193,8 +192,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  Future<PdfHighlights> stored([String name = 'Biology notes.pdf', int size = 4]) =>
-      PdfHighlightStore().load(name, size);
+  /// Nothing about the highlights is ever saved on the phone (owner, 2026-11-20, AC-18).
+  Future<Iterable<String>> savedHighlightKeys() async =>
+      (await SharedPreferences.getInstance()).getKeys().where((k) => k.startsWith('pdf_hl'));
+
+  /// Closes the import from the highlight view: Back, then Close in the settings dialog.
+  Future<void> closeImport(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+  }
 
   group('AC-13: the file messages', () {
     testWidgets('over 50 MB: too large, the PDF is never opened; 50 MB exactly opens', (tester) async {
@@ -237,7 +245,7 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('no English text on the chosen pages: its message, highlights kept', (tester) async {
+    testWidgets('no English text on the chosen pages: its message, nothing saved', (tester) async {
       await pumpHost(tester);
       await toHighlightView(tester);
       await tester.tap(find.text('add osmosis'));
@@ -246,7 +254,7 @@ void main() {
       service.pending!.completeError(PdfWordsException(PdfWordsError.noEnglish, 'test'));
       await tester.pumpAndSettle();
       expect(find.text(PdfImportMessages.noEnglish), findsOneWidget);
-      expect((await stored()).entries.map((e) => e.text), ['osmosis']);
+      expect(await savedHighlightKeys(), isEmpty);
     });
   });
 
@@ -287,7 +295,7 @@ void main() {
     expect(row.origin.movieName, 'Biology notes');
     expect(row.context, 'The tide came.');
     expect(row.contextKind, ContextKind.source);
-    expect((await stored()).isEmpty, isTrue, reason: 'Done that adds words clears the highlights (AC-18)');
+    expect(await savedHighlightKeys(), isEmpty, reason: 'nothing saved on the phone (AC-18)');
     expect(pdf.disposed, isTrue);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('pdf_maximum'), 20, reason: 'Get words records the prefs');
@@ -358,7 +366,7 @@ void main() {
     expect(text, isNot(contains('Page 51 text.')));
   });
 
-  testWidgets('AC-17: the service fails: message, nothing added, highlights kept', (tester) async {
+  testWidgets('AC-17: the service fails: message, nothing added, nothing saved', (tester) async {
     await pumpHost(tester);
     await toHighlightView(tester);
     await tester.tap(find.text('add osmosis'));
@@ -370,7 +378,7 @@ void main() {
     expect(find.text('Picking words from the PDF…'), findsNothing);
     expect(added, isEmpty);
     expect(photos.kept, isEmpty);
-    expect((await stored()).entries.map((e) => e.text), ['osmosis']);
+    expect(await savedHighlightKeys(), isEmpty);
   });
 
   testWidgets('AC-16: too many imports has its own message', (tester) async {
@@ -400,56 +408,46 @@ void main() {
     });
   }
 
-  testWidgets('AC-18, AC-24: Back keeps the highlights; the same file reopens with them; Done clears them', (tester) async {
+  testWidgets('AC-18, AC-24: Back keeps the highlights within the import; closing it forgets them', (tester) async {
     await pumpHost(tester);
     await toHighlightView(tester);
     await tester.tap(find.text('add osmosis'));
     await tester.pump();
-    expect((await stored()).entries, hasLength(1), reason: 'saved on every change');
+    expect(await savedHighlightKeys(), isEmpty, reason: 'nothing is saved on the phone');
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Next'), findsOneWidget, reason: 'Back is the settings dialog');
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('1 highlighted · up to 20 words'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
+    expect(find.text('1 highlighted · up to 20 words'), findsOneWidget, reason: 'kept within the import');
+    await closeImport(tester);
     expect(find.text('Next'), findsNothing);
     expect(pdf.disposed, isTrue);
 
     pdf = FakePdf(3);
     await toHighlightView(tester);
-    expect(find.text('1 highlighted · up to 20 words'), findsOneWidget, reason: 'same name and size');
-    await getWords(tester);
-    service.pending!.complete(answer([osmosis]));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-
-    pdf = FakePdf(3);
-    await toHighlightView(tester);
-    expect(find.text('0 highlighted · up to 20 words'), findsOneWidget);
+    expect(find.text('0 highlighted · up to 20 words'), findsOneWidget, reason: 'the same file starts empty');
+    expect(await savedHighlightKeys(), isEmpty);
   });
 
-  testWidgets('AC-18: another file has its own highlights', (tester) async {
+  testWidgets('AC-18: after a failed import the same file starts with no highlights', (tester) async {
     await pumpHost(tester);
     await toHighlightView(tester);
     await tester.tap(find.text('add osmosis'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Back'));
+    await getWords(tester);
+    service.pending!.completeError(PdfWordsException(PdfWordsError.notPicked, 'test'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
-    picked = pdfFile(name: 'Other.pdf');
+
     pdf = FakePdf(3);
+    service.pending = null;
     await toHighlightView(tester);
     expect(find.text('0 highlighted · up to 20 words'), findsOneWidget);
+    expect(await savedHighlightKeys(), isEmpty);
   });
 
-  testWidgets('AC-19: closing the results dialog adds nothing and keeps the highlights', (tester) async {
+  testWidgets('AC-19: closing the results dialog adds nothing', (tester) async {
     await pumpHost(tester);
     await toHighlightView(tester);
     await tester.tap(find.text('add osmosis'));
@@ -461,10 +459,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(added, isEmpty);
     expect(photos.kept, isEmpty);
-    expect((await stored()).entries, hasLength(1));
+    expect(await savedHighlightKeys(), isEmpty);
   });
 
-  testWidgets('AC-19: Done with every word removed adds nothing and keeps the highlights', (tester) async {
+  testWidgets('AC-19: Done with every word removed adds nothing', (tester) async {
     await pumpHost(tester);
     await toHighlightView(tester);
     await tester.tap(find.text('add osmosis'));
@@ -477,10 +475,10 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(added, isEmpty);
-    expect((await stored()).entries, hasLength(1));
+    expect(await savedHighlightKeys(), isEmpty);
   });
 
-  testWidgets('AC-24: Cancel in the progress dialog: a late reply is ignored, highlights kept', (tester) async {
+  testWidgets('AC-24: Cancel in the progress dialog: a late reply is ignored', (tester) async {
     await pumpHost(tester);
     await toHighlightView(tester);
     await tester.tap(find.text('add osmosis'));
@@ -494,7 +492,7 @@ void main() {
     expect(find.text('Done'), findsNothing, reason: 'no results dialog after cancel');
     expect(added, isEmpty);
     expect(find.byType(SnackBar), findsNothing);
-    expect((await stored()).entries, hasLength(1));
+    expect(await savedHighlightKeys(), isEmpty);
   });
 
   testWidgets('AC-24: the back gesture in the progress dialog cancels too', (tester) async {

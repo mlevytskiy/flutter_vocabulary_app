@@ -974,8 +974,16 @@ class PdfImportPrefsNotifier extends _$PdfImportPrefsNotifier {
     );
   }
 
+  /// The keys the PDF highlights were saved under before 2026-11-20
+  /// (`pdf_hl_<name>_<size>`, `pdf_hl_index`); highlights are no longer saved.
+  static const oldHighlightKeyPrefix = 'pdf_hl_';
+
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    // Once after the update (owner, 2026-11-20): nothing about highlights stays on the phone.
+    for (final key in prefs.getKeys().where((k) => k.startsWith(oldHighlightKeyPrefix)).toList()) {
+      await prefs.remove(key);
+    }
     // Without its own level, the subtitle import's stored level is the default.
     final subtitle = ref.read(subtitleImportPrefsProvider.notifier);
     await subtitle.loaded;

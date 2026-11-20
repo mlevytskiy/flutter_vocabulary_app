@@ -27,14 +27,14 @@ Staged: [`migrations/01_create_pdf_imports.up.sql`](./migrations/01_create_pdf_i
 | `SessionSource` | no new field: a PDF source uses `kind = pdf`, `name` = file name without ".pdf", `fileName` = the kept first-page JPEG under `source_photos/`, `url` = null | reuse by (`kind`, `name`) within one collection (clarify C9) |
 | `WordPair` | no change: rows get `sourceId` of the PDF source, `origin` with `SourceType.pdf` and the PDF name, `context` = the sentence, `contextKind` = source | |
 
-## 3. App — shared_preferences (new keys, ADR-0008)
+## 3. App — shared_preferences (new keys, ADR-0008 as superseded in part)
 
 | Key | Value | Default |
 |---|---|---|
 | `pdf_maximum` | int 1–100 | 20 |
 | `pdf_level` | `EnglishLevel` name | the subtitle import's level |
 | `pdf_rules` | string 1–800 chars, the learner's edited Rules | absent = the default Rules text (`pdfDefaultRules`, spec AC-10) |
-| `pdf_hl_index` | JSON list of file keys, most recent last, ≤ 20 | [] |
-| `pdf_hl_<name>_<size>` | JSON `{entries:[{text, places:[{page, start, end}], sentence}]}` | absent |
-
-Dropping the oldest file key never drops the key of an import still running (owner proxy E8).
+Highlights are not stored (owner, 2026-11-20): they live in memory for one import only. The keys
+they were once saved under, `pdf_hl_index` and `pdf_hl_<name>_<size>`, are removed from
+shared_preferences the first time the PDF prefs load after the update
+(`PdfImportPrefsNotifier`).

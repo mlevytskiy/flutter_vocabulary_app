@@ -25,11 +25,12 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 - Decision (owner, 2026-11-20, after the board): variant B in reverse order — the settings dialog first, then the highlight view (the PDF full screen) with Get words (screens.md).
 - Decision (owner, 2026-11-20): instead of an extra-rules field, a Rules field holds the full word-picking prompt, filled with a default text the learner can edit, up to 800 characters, with Reset to default. The answer format and the checks (highlights kept, words only from the chosen pages, nothing but a word list) stay fixed on the service and are not part of the Rules, so an edit can't break the import or turn it into a general AI.
 - Decision (owner proxy D2, 2026-11-20): highlights count toward the maximum; with more highlights than the maximum, Get words stays off and says "Raise the maximum or remove highlights". No highlight is ever dropped silently.
-- Decision (owner proxy D3–D5, D7, D8, D10–D12, D15, 2026-11-20): the values in §5 and §6 — maximum 1–100 (default 20), Rules up to 800 characters, at most 50 pages and 150 000 characters of text, files up to 50 MB, highlights of up to 6 words, kept per file until that file's import adds words, the photo import's AI model, a separate import allowance, only a picture of the first page kept, the PDF itself never changed, saved or published.
+- Decision (owner proxy D3–D5, D7, D8, D10–D12, D15, 2026-11-20): the values in §5 and §6 — maximum 1–100 (default 20), Rules up to 800 characters, at most 50 pages and 150 000 characters of text, files up to 50 MB, highlights of up to 6 words (kept only for the current import since the owner's decision of 2026-11-20, below), the photo import's AI model, a separate import allowance, only a picture of the first page kept, the PDF itself never changed, saved or published.
 - Decision (owner proxy D10, 2026-11-20): the dialog has the English level from the subtitles import; it has no purpose choice — the Rules cover it.
 - Decision (critic resolution, 2026-11-20): the dialog layout is left to the screens board (§8), so the AC say what the learner can see and change before Get words, not where; highlights are listed in PDF order, then the AI's words most useful first; a highlight is kept whatever its level and page; one already in the collection is listed but not counted or added; the PDF import remembers its own maximum, level and rules (first use: 20, the subtitle import's level, no rules); late results follow collections-screen ADR-0006 like the subtitle import.
 - Decision (owner proxy D13, 2026-11-20): no KPIs are kept for this feature (§7).
 
+- Decision (owner, 2026-11-20): highlights last only for the current import — kept while the learner goes back and forth between the settings dialog and the highlight view, gone when the import is closed, finished or fails; nothing about them is saved on the phone (AC-18; ADR-0008 superseded in part).
 - Decision (owner, 2026-11-20): besides hold-and-drag, tapping a word right next to a highlight on the same line (only spaces or tabs between) extends it into a phrase of up to 6 words (AC-25).
 - Decision (owner, 2026-11-20): each known cause of a failed import has its own message (AC-17): no connection, too slow, the AI's answer cut off, too much text; the service answers a distinct code for each (contracts/openapi.yaml).
 
@@ -71,10 +72,10 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 **I want** to see the proposed words with translation, definition and the sentence from the PDF, and remove the ones I don't want
 **So that** only words I chose enter my collection
 
-### US-05: Don't lose my highlighting
+### US-05: Don't lose my highlighting during an import
 **As a** learner
-**I want** my highlights to still be there when I open the same PDF again after closing the dialog or after a failed import
-**So that** a long marking session is never wasted
+**I want** my highlights to stay while I go back from the highlight view to the settings dialog and on again
+**So that** I can change the settings without marking the words again, while nothing about my document is kept on the phone afterwards
 
 ### US-06: Understand what went wrong
 **As a** learner
@@ -178,7 +179,7 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 ### AC-16 (US-06) — authorization
 **Given** 10 PDF imports were started from this address in the last 10 minutes, or 20 PDF imports were run in this UTC day across all addresses
 **When** the learner starts one more
-**Then** that import is refused, the collection is unchanged, the highlights stay, and the app says to wait and try again later; every Get words that reached the service counts, cancelled and failed ones too; subtitle imports are counted apart and are not affected
+**Then** that import is refused, the collection is unchanged, and the app says to wait and try again later; every Get words that reached the service counts, cancelled and failed ones too; subtitle imports are counted apart and are not affected
 
 ### AC-17 (US-06) — error
 **Given** an import is running
@@ -186,14 +187,14 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 **Then** no partial list is shown, the collection is unchanged, and the app says what happened (owner, 2026-11-20): with no connection "No connection. Check the internet and try again."; with no list in time "The AI took too long. Choose fewer pages or a lower maximum and try again."; with the AI's answer cut off "The AI's answer didn't fit. Lower the maximum or choose fewer pages and try again."; when the service refuses the text or the highlights as too large "These pages hold too much for one import. Choose fewer pages."; otherwise that the words couldn't be picked and they can try again from the + button
 
 ### AC-18 (US-05) — happy
-**Given** a learner highlighted 7 words and then left the highlight view and closed the settings dialog, or the import failed
-**When** the learner chooses the same file (same name and size) again
-**Then** Next opens the highlight view with the same 7 words highlighted; once an import of that file adds words with Done, the next opening starts with no highlights
+**Given** a learner highlighted 7 words in the highlight view
+**When** the learner goes Back to the settings dialog and Next again, or closes the import, finishes it with Done, or it fails, and then chooses the same file again
+**Then** Back and Next keep the same 7 words highlighted; once the import is closed, finished or failed its highlights are gone and the same file opens with no highlights; highlights last only for the current import, and nothing about them is saved on the phone (owner, 2026-11-20)
 
 ### AC-19 (US-04) — happy
 **Given** the results dialog is open
 **When** the learner removes every word and taps Done, or closes it without Done
-**Then** the collection is unchanged, no PDF source is added, and the highlights of that file stay
+**Then** the collection is unchanged and no PDF source is added
 
 ### AC-20 (US-04) — cross-context
 **Given** a PDF import started in collection "Biology"
@@ -228,7 +229,7 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 ### AC-24 (US-05, US-06) — happy
 **Given** the settings dialog, the highlight view, the progress dialog or the results dialog is open
 **When** the learner goes back (the phone's back gesture or the dialog's close)
-**Then** from the settings dialog the learner is back on the Words screen; from the highlight view, back in the settings dialog with the highlights kept; from the progress dialog the import is cancelled and nothing is added; from the results dialog nothing is added (AC-19); in every case the collection is unchanged and the file's highlights stay for next time
+**Then** from the settings dialog the learner is back on the Words screen; from the highlight view, back in the settings dialog with the highlights kept; from the progress dialog the import is cancelled and nothing is added; from the results dialog nothing is added (AC-19); in every case the collection is unchanged; once the import is closed its highlights are gone (AC-18)
 
 ## 6. Non-functional requirements
 
@@ -247,7 +248,7 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 ## 6.1 Security / privacy
 
 - **Data classification:** confidential. Unlike subtitles, a PDF can be a private document (a contract, a medical letter, work papers); the text of the chosen pages is sent to the service and on to the AI provider.
-- **Personal data touched:** the chosen pages' text is sent once and not stored by the service. On the phone: the remembered maximum, level and rules (preferences), the highlights per file name and size, and a picture of the first page per PDF source. The PDF file itself is not copied into the app. The allowance counts a one-way hash of the caller's address, deleted within a day, as for subtitles.
+- **Personal data touched:** the chosen pages' text is sent once and not stored by the service. On the phone: the remembered maximum, level and rules (preferences) and a picture of the first page per PDF source; highlights live only in memory during one import and are never saved (owner, 2026-11-20). The PDF file itself is not copied into the app. The allowance counts a one-way hash of the caller's address, deleted within a day, as for subtitles.
 - **AuthZ/AuthN impact:** the PDF word picking accepts only requests from the learner's app, checked the same way as the photo and subtitle word picking. Nothing on the shared page can reach it. The source's name (from the file name) is shown only inside the app.
 - **Abuse cases:**
   - Free AI through the leaked app secret and the editable Rules (the sharpest vector): Rules up to 800 characters inside a fixed instruction frame, text up to the per-import bound, a fixed model, a reply checked to be only a word list whose added words appear in the sent text, a per-address allowance and a daily cap across all addresses (AC-14, AC-16).

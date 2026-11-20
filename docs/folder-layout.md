@@ -162,9 +162,8 @@ lib/
                                 phrase at a char index, 6-word trim, sentence around a place,
                                 page-range text and the 150 000 bound)
                                 pdf_hit_test.dart (pure: a point on a page to a character index)
-                                pdf_highlights.dart (pure model of highlight entries + JSON)
-                                pdf_highlight_store.dart (highlights per file name + size in
-                                shared_preferences)
+                                pdf_highlights.dart (pure model of highlight entries + JSON, adjacent
+                                taps joining into a phrase)
                                 pdf_default_rules.dart (the default Rules text)
     story/                      mnemonic-story logic shared by several features (rule 3 below):
                                 word_grouping.dart (pure: group sizes 7..19, "All words" / "New words",

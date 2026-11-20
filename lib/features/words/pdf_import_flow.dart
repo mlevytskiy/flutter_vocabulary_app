@@ -10,7 +10,6 @@ import '../../core/models/vocab_word.dart';
 import '../../core/models/word_origin.dart';
 import '../../core/models/word_pair.dart';
 import '../../core/pdf/pdf_document_reader.dart';
-import '../../core/pdf/pdf_highlight_store.dart';
 import '../../core/pdf/pdf_highlights.dart';
 import '../../core/pdf/pdf_text_rules.dart';
 import '../../core/providers.dart';
@@ -53,15 +52,14 @@ enum PdfAdded { newPicture, oldPicture, nothing }
 
 /// One PDF import (words-from-pdf sad §6), from the speed dial to Done: the
 /// file chooser, the size and open checks (AC-13), the settings dialog with
-/// the saved prefs and the highlight view with the file's saved highlights —
-/// Back goes from the view to the settings with both kept (AC-24), and every
-/// change is saved (AC-18) — then the progress dialog while [PdfWordsService]
+/// the saved prefs and the highlight view — Back goes from the view to the
+/// settings with both kept (AC-24); the highlights live only in this import
+/// and are never saved on the phone (AC-18) — then the progress dialog while [PdfWordsService]
 /// picks (Cancel abandons it, AC-24), then the results dialog. Only Done with
 /// kept words changes a collection: through [addWords], or [addWordsTo] when
 /// another collection was opened since Get words (AC-20); each row gets the
 /// PDF origin and its sentence ([pdfRow]); the first-page picture is kept
-/// for the source, and the file's highlights are cleared. Every other ending
-/// leaves the collection and the highlights as they were.
+/// for the source. Every other ending leaves the collection as it was.
 Future<void> runPdfImport({
   required BuildContext context,
   required WidgetRef ref,
@@ -98,16 +96,12 @@ Future<void> runPdfImport({
     });
   }
 
-  final fileName = file.name;
-  final store = PdfHighlightStore();
   try {
     await _run(
       context: context,
       ref: ref,
       pdf: pdf,
-      fileName: fileName,
-      size: size,
-      store: store,
+      fileName: file.name,
       currentCollectionId: currentCollectionId,
       collectionWords: collectionWords,
       addWords: addWords,
@@ -115,7 +109,6 @@ Future<void> runPdfImport({
       say: say,
     );
   } finally {
-    store.unmark(fileName, size);
     pdf.dispose();
   }
 }
@@ -125,8 +118,6 @@ Future<void> _run({
   required WidgetRef ref,
   required PdfImportFile pdf,
   required String fileName,
-  required int size,
-  required PdfHighlightStore store,
   required String? Function() currentCollectionId,
   required List<String> Function() collectionWords,
   required PdfAdded Function(List<VocabWord>, String, String, SubtitleFilmRow) addWords,
@@ -136,8 +127,9 @@ Future<void> _run({
   final pdfName = pdfNameOf(fileName);
   final prefsNotifier = ref.read(pdfImportPrefsProvider.notifier);
   await prefsNotifier.loaded;
-  var highlights = await store.load(fileName, size);
   if (!context.mounted) return;
+  // Only for this import (owner, 2026-11-20, AC-18): never saved on the phone.
+  var highlights = PdfHighlights.empty;
 
   // Settings ↔ highlight view, until Get words (AC-24: Back keeps both).
   PdfImportSettings? settings;
@@ -168,7 +160,6 @@ Future<void> _run({
           onHighlightsChanged: (h) {
             hooks.onHighlightsChanged(h);
             highlights = h;
-            store.save(fileName, size, h);
           },
           onTooManyWords: hooks.onTooManyWords,
           onPageChanged: hooks.onPageChanged,
@@ -176,14 +167,12 @@ Future<void> _run({
       ),
     );
     highlights = view.highlights;
-    await store.save(fileName, size, highlights);
     if (!context.mounted) return;
     if (view is PdfGetWords) break;
   }
 
   await prefsNotifier.recordUsed(settings.maximum, settings.level, settings.rules);
   if (!context.mounted) return;
-  store.markInProgress(fileName, size);
   final startedIn = currentCollectionId();
   final stopwatch = Stopwatch()..start();
   final request = ref
@@ -244,7 +233,7 @@ Future<void> _run({
       outputTokens: result.outputTokens,
     ),
   );
-  // AC-19: closed, or nothing kept: nothing added, the highlights stay.
+  // AC-19: closed, or nothing kept: nothing added.
   if (kept == null || kept.isEmpty || !context.mounted) return;
 
   final photos = ref.read(sourcePhotoStoreProvider);
@@ -279,7 +268,6 @@ Future<void> _run({
     added = addWords(words, pdfName, pictureFileName, row);
   }
   if (added != PdfAdded.newPicture && picture != null) await photos.delete(picture);
-  if (added != PdfAdded.nothing) await store.clear(fileName, size);
 }
 
 /// The clean text of pages [from]–[to], a blank line between pages.

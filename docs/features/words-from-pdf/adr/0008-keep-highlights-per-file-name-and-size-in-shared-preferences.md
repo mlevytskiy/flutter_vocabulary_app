@@ -9,6 +9,12 @@ ticket: "docs/features/words-from-pdf/spec.md"
 
 # 0008 — Keep highlights per file name and size in shared_preferences
 
+> **Superseded in part (owner, 2026-11-20): highlights are no longer stored.** They live in memory
+> for the current import only (kept between the settings dialog and the highlight view, gone when the
+> import is closed, finished or fails); `PdfHighlightStore` was removed and the old `pdf_hl_*` keys are
+> deleted once when the PDF prefs first load. The PDF prefs part (maximum, level, rules in
+> shared_preferences) still stands. See spec AC-18.
+
 - **Status:** Accepted
 - **Date:** 2026-11-20
 - **Deciders:** Maksym (owner) through an owner proxy, with Claude during the design walk
