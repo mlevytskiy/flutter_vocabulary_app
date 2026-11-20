@@ -49,7 +49,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PdfWordsResponse' }
         '400':
-          description: Body malformed or a bound exceeded (`bad_request`).
+          description: Body malformed or a bound exceeded (`bad_request`); `error` names the reason (e.g. "highlights must hold at most 100 entries").
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401':
           description: Missing or wrong app secret (AC-15); body is `{error}` only, from the shared fetch handler.
@@ -63,7 +63,10 @@ paths:
           description: Allowance used up — 10 per 10 min per address or 20 per UTC day (`too_many_imports`, AC-16).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '502':
-          description: Model failed, timed out, or the reply was cut off, unreadable, missed a highlight or a highlight's translation (`words_not_picked`, AC-17).
+          description: The reply was cut off at max_tokens (`reply_too_long`); or the model failed, or the reply was unreadable, missed a highlight or a highlight's translation (`words_not_picked`, AC-17).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '504':
+          description: The model call was aborted at the Worker's time limit (`ai_timeout`, AC-17).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
 components:
@@ -129,4 +132,4 @@ components:
       required: [error, code]
       properties:
         error: { type: string }
-        code: { type: string, enum: [bad_request, too_large, no_english_text, too_many_imports, words_not_picked] }
+        code: { type: string, enum: [bad_request, too_large, no_english_text, too_many_imports, reply_too_long, ai_timeout, words_not_picked] }

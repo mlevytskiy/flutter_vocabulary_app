@@ -23,7 +23,19 @@ const AI_TIMEOUT_MS = 105_000;
 /** The whole body: 150 000 characters of text plus highlights, Rules, collection words and JSON. */
 const MAX_BODY_BYTES = 400_000;
 
-type ErrorCode = "bad_request" | "too_large" | "no_english_text" | "too_many_imports" | "words_not_picked";
+type ErrorCode =
+  | "bad_request"
+  | "too_large"
+  | "no_english_text"
+  | "too_many_imports"
+  | "reply_too_long"
+  | "ai_timeout"
+  | "words_not_picked";
+
+/** The model's reply was cut off at max_tokens (the cause is known, so the app can say so). */
+class ReplyTooLongError extends Error {
+  override name = "ReplyTooLongError";
+}
 
 const fail = (status: number, code: ErrorCode, error: string) => jsonResponse({ error, code }, status);
 
@@ -65,6 +77,7 @@ async function callModel(env: Env, req: PdfWordsRequest): Promise<ModelReply> {
     throw new Error(`Anthropic API error (${response.status}): ${detail.slice(0, 300)}`);
   }
   const data = (await response.json()) as MessagesResponse;
+  if (data.stop_reason === "max_tokens") throw new ReplyTooLongError("reply cut off at max_tokens");
   if (data.stop_reason !== "end_turn") throw new Error(`reply did not finish (stop_reason ${data.stop_reason})`);
   const text = data.content?.find((block) => block.type === "text" && typeof block.text === "string")?.text;
   if (!text) throw new Error("reply has no text");
@@ -107,6 +120,11 @@ async function handlePdfWords({ request, env }: RouteContext): Promise<Response>
   } catch (err) {
     // The reason only -- never the text or the Rules.
     logEvent("pdf import failed", { model: PDF_MODEL, ...counts, reason: err instanceof Error ? err.name + ": " + err.message.slice(0, 200) : "unknown" });
+    if (err instanceof ReplyTooLongError) return fail(502, "reply_too_long", "The AI's answer did not fit, choose fewer pages or a lower maximum");
+    // AbortSignal.timeout rejects with a TimeoutError DOMException.
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      return fail(504, "ai_timeout", "The AI took too long, choose fewer pages or a lower maximum");
+    }
     return fail(502, "words_not_picked", "The words could not be picked, please try again");
   }
 

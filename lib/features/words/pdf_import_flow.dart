@@ -212,6 +212,10 @@ Future<void> _run({
       say(switch (error) {
         PdfWordsException(error: PdfWordsError.noEnglish) => PdfImportMessages.noEnglish,
         PdfWordsException(error: PdfWordsError.tooManyImports) => PdfImportMessages.tooManyImports,
+        PdfWordsException(error: PdfWordsError.tooLong) => PdfImportMessages.tooLong,
+        PdfWordsException(error: PdfWordsError.timedOut) => PdfImportMessages.timedOut,
+        PdfWordsException(error: PdfWordsError.tooMuchText) => PdfImportMessages.tooMuchText,
+        PdfWordsException(error: PdfWordsError.noConnection) => PdfImportMessages.noConnection,
         _ => PdfImportMessages.notPicked,
       });
       return;

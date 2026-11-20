@@ -111,8 +111,8 @@ test("422 no_english_text when the model finds no English running text", async (
   assert.equal(body.words, undefined);
 });
 
-test("502 words_not_picked for an essay, a cut-off or failed reply; never a partial list", async () => {
-  for (const marker of ["STUB:pdf-essay", "STUB:pdf-cutoff", "STUB:pdf-error"]) {
+test("502 words_not_picked for an essay or a failed reply; never a partial list", async () => {
+  for (const marker of ["STUB:pdf-essay", "STUB:pdf-error"]) {
     const { status, body } = await pick(request({ text: `${TEXT} ${marker}` }));
     assert.equal(status, 502, marker);
     assert.equal(body.code, "words_not_picked", marker);
@@ -120,11 +120,20 @@ test("502 words_not_picked for an essay, a cut-off or failed reply; never a part
   }
 });
 
-test("502 words_not_picked when the model is too slow, within the time limit", async () => {
+test("502 reply_too_long when the reply is cut off at max_tokens; never a partial list", async () => {
+  const { status, body } = await pick(request({ text: `${TEXT} STUB:pdf-cutoff` }));
+  assert.equal(status, 502);
+  assert.equal(body.code, "reply_too_long");
+  assert.equal(typeof body.error, "string");
+  assert.equal(body.words, undefined);
+});
+
+test("504 ai_timeout when the model is too slow, within the time limit", async () => {
   const startedAt = Date.now();
   const { status, body } = await pick(request({ text: `${TEXT} STUB:pdf-slow` }));
-  assert.equal(status, 502);
-  assert.equal(body.code, "words_not_picked");
+  assert.equal(status, 504);
+  assert.equal(body.code, "ai_timeout");
+  assert.equal(body.words, undefined);
   // The tests shorten the 105 s abort to 1 s; the stub answers after 2 s.
   assert.ok(Date.now() - startedAt < 1900, `answered after ${Date.now() - startedAt} ms`);
 });

@@ -382,6 +382,24 @@ void main() {
     expect(find.text(PdfImportMessages.tooManyImports), findsOneWidget);
   });
 
+  for (final c in [
+    (PdfWordsError.tooLong, PdfImportMessages.tooLong),
+    (PdfWordsError.timedOut, PdfImportMessages.timedOut),
+    (PdfWordsError.tooMuchText, PdfImportMessages.tooMuchText),
+    (PdfWordsError.noConnection, PdfImportMessages.noConnection),
+  ]) {
+    testWidgets('AC-17: ${c.$1.name} has its own message, nothing added', (tester) async {
+      await pumpHost(tester);
+      await toHighlightView(tester);
+      await getWords(tester);
+      service.pending!.completeError(PdfWordsException(c.$1, 'test'));
+      await tester.pumpAndSettle();
+      expect(find.text(c.$2), findsOneWidget);
+      expect(find.text(PdfImportMessages.notPicked), findsNothing);
+      expect(added, isEmpty);
+    });
+  }
+
   testWidgets('AC-18, AC-24: Back keeps the highlights; the same file reopens with them; Done clears them', (tester) async {
     await pumpHost(tester);
     await toHighlightView(tester);

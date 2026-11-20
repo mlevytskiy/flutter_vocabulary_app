@@ -30,6 +30,8 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 - Decision (critic resolution, 2026-11-20): the dialog layout is left to the screens board (§8), so the AC say what the learner can see and change before Get words, not where; highlights are listed in PDF order, then the AI's words most useful first; a highlight is kept whatever its level and page; one already in the collection is listed but not counted or added; the PDF import remembers its own maximum, level and rules (first use: 20, the subtitle import's level, no rules); late results follow collections-screen ADR-0006 like the subtitle import.
 - Decision (owner proxy D13, 2026-11-20): no KPIs are kept for this feature (§7).
 
+- Decision (owner, 2026-11-20): each known cause of a failed import has its own message (AC-17): no connection, too slow, the AI's answer cut off, too much text; the service answers a distinct code for each (contracts/openapi.yaml).
+
 - Decision (owner proxy, clarify C1–C12, 2026-11-20): the allowance counts per address, every Get words that reached the service included; an AI word passes when it or a form of it is on the chosen pages, and a failing or untranslated AI word is dropped quietly; "incomplete" is a cut-off or unreadable reply, a missing highlight or a highlight without its translation; the same highlighted text is one entry; a tap inside a phrase removes it and a drag replaces what it covers, within one page; outside-range highlight sentences are sent extra; "already in the collection" ignores capitals and end spaces only; a repeat import of the same file name joins that collection's existing PDF source; the app gives up at 120 s.
 
 ## 2. Goals
@@ -180,7 +182,7 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 ### AC-17 (US-06) — error
 **Given** an import is running
 **When** there is no connection, no list arrives within 120 seconds of Get words, or the list comes back incomplete — cut off or unreadable, a highlight missing, or a highlight without its translation
-**Then** no partial list is shown, the collection is unchanged, and the app says the words couldn't be picked and they can try again from the + button
+**Then** no partial list is shown, the collection is unchanged, and the app says what happened (owner, 2026-11-20): with no connection "No connection. Check the internet and try again."; with no list in time "The AI took too long. Choose fewer pages or a lower maximum and try again."; with the AI's answer cut off "The AI's answer didn't fit. Lower the maximum or choose fewer pages and try again."; when the service refuses the text or the highlights as too large "These pages hold too much for one import. Choose fewer pages."; otherwise that the words couldn't be picked and they can try again from the + button
 
 ### AC-18 (US-05) — happy
 **Given** a learner highlighted 7 words and then left the highlight view and closed the settings dialog, or the import failed

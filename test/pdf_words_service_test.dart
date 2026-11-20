@@ -107,32 +107,43 @@ void main() {
   });
 
   test('each error status maps to its outcome', () async {
-    Future<PdfWordsError> at(int status, String code) =>
-        failureOf(serviceAnswering(status, {'error': 'x', 'code': code}));
+    Future<PdfWordsError> at(int status, String code, [String error = 'x']) =>
+        failureOf(serviceAnswering(status, {'error': error, 'code': code}));
     expect(await at(422, 'no_english_text'), PdfWordsError.noEnglish);
     expect(await at(429, 'too_many_imports'), PdfWordsError.tooManyImports);
     expect(await at(502, 'words_not_picked'), PdfWordsError.notPicked);
+    expect(await at(502, 'reply_too_long'), PdfWordsError.tooLong);
+    expect(await at(504, 'ai_timeout'), PdfWordsError.timedOut);
+    expect(await at(413, 'too_large'), PdfWordsError.tooMuchText);
+    expect(await at(400, 'bad_request', 'text must hold 1 to 150000 characters'), PdfWordsError.tooMuchText);
+    expect(await at(400, 'bad_request', 'highlights must be at most 100 objects of a text of 1 to 100 characters'),
+        PdfWordsError.tooMuchText);
+    expect(await at(400, 'bad_request', 'maximum must be a whole number from 1 to 100'), PdfWordsError.notPicked);
     expect(await at(400, 'bad_request'), PdfWordsError.notPicked);
-    expect(await at(413, 'too_large'), PdfWordsError.notPicked);
     expect(await at(401, 'x'), PdfWordsError.notPicked);
     expect(await at(500, 'x'), PdfWordsError.notPicked);
+  });
+
+  test('a 504 without a readable body is timedOut, a 502 without one is notPicked', () async {
+    expect(await failureOf(serviceAnswering(504, 'gateway timeout')), PdfWordsError.timedOut);
+    expect(await failureOf(serviceAnswering(502, 'bad gateway')), PdfWordsError.notPicked);
   });
 
   test('an unreadable 200 is notPicked', () async {
     expect(await failureOf(serviceAnswering(200, '{"words": 5}')), PdfWordsError.notPicked);
   });
 
-  test('no answer in time is notPicked', () async {
+  test('no answer in time is timedOut', () async {
     final service = PdfWordsService(
       client: MockClient((_) => Future.delayed(const Duration(seconds: 2), () => http.Response('{}', 200))),
       timeout: const Duration(milliseconds: 50),
     );
-    expect(await failureOf(service), PdfWordsError.notPicked);
+    expect(await failureOf(service), PdfWordsError.timedOut);
   });
 
-  test('no connection is notPicked', () async {
+  test('no connection is noConnection', () async {
     final service = PdfWordsService(client: MockClient((_) async => throw http.ClientException('offline')));
-    expect(await failureOf(service), PdfWordsError.notPicked);
+    expect(await failureOf(service), PdfWordsError.noConnection);
   });
 
   test('default timeout is 120 s and the messages are fixed', () {
@@ -145,5 +156,10 @@ void main() {
     expect(PdfImportMessages.passwordProtected, 'This PDF is password-protected.');
     expect(PdfImportMessages.noText,
         'This PDF has no text to read — for paper pages use Get words from photo.');
+    expect(PdfImportMessages.tooLong,
+        "The AI's answer didn't fit. Lower the maximum or choose fewer pages and try again.");
+    expect(PdfImportMessages.timedOut, 'The AI took too long. Choose fewer pages or a lower maximum and try again.');
+    expect(PdfImportMessages.tooMuchText, 'These pages hold too much for one import. Choose fewer pages.');
+    expect(PdfImportMessages.noConnection, 'No connection. Check the internet and try again.');
   });
 }
