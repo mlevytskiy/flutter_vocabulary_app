@@ -72,4 +72,11 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('pdf_maximum'), 500); // untouched
   });
+
+  test('review-5: Rules of only spaces are not valid, as on the Worker (AC-11)', () async {
+    expect(PdfImportPrefs.isValidRules('  \n '), isFalse);
+    expect(PdfImportPrefs.isValidRules(' x '), isTrue);
+    final c = fresh({'pdf_rules': '   '});
+    expect((await read(c)).rules, pdfDefaultRules);
+  });
 }

@@ -113,7 +113,8 @@ class PdfWordsService {
                 for (final h in highlights) {'text': h.text, 'sentence': h.sentence},
               ],
               'rules': rules,
-              'level': level,
+              // The Worker accepts a1–c2 only.
+              'level': level.toLowerCase(),
               'maximum': maximum,
               'collectionWords': collectionWords,
             }),

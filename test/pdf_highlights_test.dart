@@ -81,6 +81,17 @@ void main() {
     expect(back.entries.length, 2);
     expect(PdfHighlights.fromJson(const {'entries': 5}).entries, isEmpty);
   });
+
+  test('review-7: the Worker limits: more than 100 entries, a text over 100 characters', () {
+    var h = PdfHighlights.empty;
+    for (var i = 0; i < 100; i++) {
+      h = h.tap(1, i * 10, i * 10 + 3, 'w$i', '');
+    }
+    expect(h.tooManyEntries, isFalse);
+    expect(h.tap(2, 0, 3, 'one more', '').tooManyEntries, isTrue);
+    expect(PdfHighlights.empty.tap(1, 0, 100, 'x' * 100, '').hasTooLongEntry, isFalse);
+    expect(PdfHighlights.empty.tap(1, 0, 101, 'x' * 101, '').hasTooLongEntry, isTrue);
+  });
 }
 
 PdfHighlights h0() => PdfHighlights.empty;

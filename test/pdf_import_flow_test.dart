@@ -69,13 +69,14 @@ class FakePhotos extends SourcePhotoStore {
 /// A PDF of [pageCount] pages; page n reads "Page n text."; the body is a
 /// row of buttons that highlight words.
 class FakePdf implements PdfImportFile {
-  FakePdf(this.pageCount);
+  FakePdf(this.pageCount, {this.blank = false});
   @override
   final int pageCount;
+  final bool blank;
   bool disposed = false;
 
   @override
-  Future<String?> pageText(int page) async => 'Page $page text.';
+  Future<String?> pageText(int page) async => blank ? '  \n ' : 'Page $page text.';
 
   @override
   Future<Uint8List?> firstPageJpeg() async => Uint8List.fromList([1, 2, 3]);
@@ -123,6 +124,7 @@ void main() {
   late List<({String id, List<VocabWord> words, String name, String picture})> addedLate;
   late PdfAdded addResult;
   late XFile? picked;
+  late List<String> collection;
 
   Future<void> pumpHost(WidgetTester tester, {int pageCount = 3}) async {
     tester.view.physicalSize = const Size(800, 1600);
@@ -139,6 +141,7 @@ void main() {
     addedLate = [];
     addResult = PdfAdded.newPicture;
     picked = pdfFile();
+    collection = ['Text', 'harbour'];
     final container = ProviderContainer(overrides: [
       pdfWordsServiceProvider.overrideWithValue(service),
       sourcePhotoStoreProvider.overrideWithValue(photos),
@@ -154,7 +157,7 @@ void main() {
                 context: context,
                 ref: ref,
                 currentCollectionId: () => collectionId,
-                collectionWords: () => ['tide'],
+                collectionWords: () => collection,
                 addWords: (words, name, picture, row) {
                   added.add((words: words, name: name, picture: picture, row: row));
                   return addResult;
@@ -260,8 +263,10 @@ void main() {
     expect(call['text'], 'Page 1 text.\n\nPage 2 text.\n\nPage 3 text.');
     expect(call['highlights'], [(text: 'osmosis', sentence: 'Osmosis is slow.')]);
     expect(call['maximum'], 20);
-    expect(call['collectionWords'], ['tide']);
-    expect(call['level'], isA<String>());
+    // review-3: only the collection words on the chosen pages or among the highlights.
+    expect(call['collectionWords'], ['Text']);
+    // review-1: the Worker accepts the level in lower case only.
+    expect(call['level'], 'b2');
 
     service.pending!.complete(answer([osmosis, tide]));
     await tester.pumpAndSettle();
@@ -286,6 +291,31 @@ void main() {
     expect(pdf.disposed, isTrue);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('pdf_maximum'), 20, reason: 'Get words records the prefs');
+  });
+
+  testWidgets('review-3, AC-21: Done skips a kept word the whole collection already holds', (tester) async {
+    await pumpHost(tester);
+    collection = ['Text', ' TIDE '];
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    await getWords(tester);
+    expect(service.calls.single['collectionWords'], ['Text'], reason: '"tide" is not on the chosen pages');
+    service.pending!.complete(answer([osmosis, tide]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(added.single.words.map((w) => w.word), ['osmosis']);
+  });
+
+  testWidgets('review-4, AC-13: chosen pages without characters: no English text, nothing sent', (tester) async {
+    await pumpHost(tester);
+    pdf = FakePdf(3, blank: true);
+    await toHighlightView(tester);
+    expect(find.text(PdfImportMessages.noEnglish), findsOneWidget);
+    await tester.tap(find.text('Get words'));
+    await tester.pump();
+    expect(service.calls, isEmpty);
   });
 
   testWidgets('AC-07: an existing PDF source is reused, so the new picture is dropped', (tester) async {
@@ -460,6 +490,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsNothing);
     expect(added, isEmpty);
+  });
+
+  test('review-3: pdfCollectionWordsToSend keeps the words on the pages or highlighted, at most 500', () {
+    final highlights = PdfHighlights.empty.tap(60, 0, 9, 'Reluctant', 'He was reluctant.');
+    expect(
+      pdfCollectionWordsToSend(
+        [' Tide ', 'moon', 'reluctant', 'came in', 'come in', 'ship', ''],
+        highlights: highlights,
+        text: 'The TIDE came\nin slowly; ships left.',
+      ),
+      ['Tide', 'reluctant', 'came in'],
+    );
+    final many = [for (var i = 0; i < 600; i++) 'w$i'];
+    expect(pdfCollectionWordsToSend(many, highlights: PdfHighlights.empty, text: many.join(' ')), hasLength(500));
   });
 
   test('pdfNameOf drops the .pdf ending', () {

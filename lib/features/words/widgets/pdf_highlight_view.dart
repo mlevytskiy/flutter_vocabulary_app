@@ -5,6 +5,7 @@ import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
 import '../../../core/pdf/pdf_highlights.dart';
 import '../../../core/pdf/pdf_text_rules.dart';
+import '../../../core/services/pdf_words_service.dart' show PdfImportMessages;
 import 'pdf_page_view.dart';
 
 /// How the highlight view closed: Back (to the settings dialog) or Get words,
@@ -126,9 +127,13 @@ class _PdfHighlightViewState extends State<_PdfHighlightView> {
 
   String? get _message {
     if (_noteTimer != null) return 'A highlight holds up to $pdfMaxHighlightWords words';
+    // AC-13: nothing to read on the chosen pages, so nothing is sent.
+    if (widget.chosenTextLength == 0) return PdfImportMessages.noEnglish;
     if (!isTextWithinLimit(widget.chosenTextLength)) {
       return 'These pages hold too much text — choose fewer pages';
     }
+    if (_highlights.tooManyEntries) return 'At most $pdfMaxHighlightEntries highlights per import';
+    if (_highlights.hasTooLongEntry) return 'A highlight holds up to $pdfMaxHighlightChars characters';
     if (_highlights.overMaximum(widget.maximum, widget.collectionWords)) {
       return 'Raise the maximum or remove highlights';
     }

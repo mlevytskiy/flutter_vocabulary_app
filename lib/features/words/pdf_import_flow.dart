@@ -11,6 +11,7 @@ import '../../core/models/word_origin.dart';
 import '../../core/models/word_pair.dart';
 import '../../core/pdf/pdf_document_reader.dart';
 import '../../core/pdf/pdf_highlight_store.dart';
+import '../../core/pdf/pdf_highlights.dart';
 import '../../core/pdf/pdf_text_rules.dart';
 import '../../core/providers.dart';
 import '../../core/services/pdf_words_service.dart';
@@ -192,9 +193,10 @@ Future<void> _run({
         // Every highlight, the ones outside the chosen pages too (AC-12b).
         highlights: [for (final e in highlights.entries) (text: e.text, sentence: e.sentence)],
         rules: settings.rules,
-        level: settings.level.wire,
+        // The Worker accepts the level in lower case only ("b2").
+        level: settings.level.name,
         maximum: settings.maximum,
-        collectionWords: collectionWords(),
+        collectionWords: pdfCollectionWordsToSend(collectionWords(), highlights: highlights, text: text),
       )
       .whenComplete(stopwatch.stop);
 
@@ -248,8 +250,12 @@ Future<void> _run({
     if (picture != null) await photos.delete(picture);
     return;
   }
+  // AC-21: a word the collection already holds is never added twice.
+  final held = {for (final w in collectionWords()) w.trim().toLowerCase()};
+  final fresh = [for (final w in kept) if (!held.contains(w.word.trim().toLowerCase())) w];
+  if (fresh.isEmpty) return;
   final words = [
-    for (final w in kept)
+    for (final w in fresh)
       VocabWord(
         word: w.word,
         translation: w.translation.isEmpty ? null : w.translation,
@@ -257,7 +263,7 @@ Future<void> _run({
         context: w.context.isEmpty ? null : w.context,
       ),
   ];
-  final contexts = {for (final w in kept) w.word.trim().toLowerCase(): w.context};
+  final contexts = {for (final w in fresh) w.word.trim().toLowerCase(): w.context};
   WordPair row(WordPair r) => pdfRow(r, pdfName: pdfName, contexts: contexts);
   final pictureFileName = picture?.fileName ?? '';
 
@@ -282,6 +288,40 @@ Future<String> _chosenText(PdfImportFile pdf, int from, int to) async {
   }
   return pages.join('\n\n');
 }
+
+/// The most collection words one import sends (contracts/openapi.yaml).
+const pdfMaxCollectionWords = 500;
+
+/// The collection words worth sending with an import (AC-21): those among
+/// [highlights] or on the chosen pages' [text] (a phrase as a run of its
+/// words), compared trimmed and case-insensitive; trimmed, at most
+/// [pdfMaxCollectionWords] of at most 500 characters each.
+List<String> pdfCollectionWordsToSend(
+  Iterable<String> collection, {
+  required PdfHighlights highlights,
+  required String text,
+}) {
+  List<String> tokensOf(String s) => [for (final m in _token.allMatches(s.toLowerCase())) m[0]!];
+  final textTokens = tokensOf(text);
+  final textWords = textTokens.toSet();
+  final textLine = ' ${textTokens.join(' ')} ';
+  final highlighted = {for (final e in highlights.entries) e.key};
+  final out = <String>[];
+  for (final raw in collection) {
+    final word = raw.trim();
+    if (word.isEmpty || word.length > 500) continue;
+    final parts = tokensOf(word);
+    final onPages = parts.length == 1
+        ? textWords.contains(parts.single)
+        : parts.isNotEmpty && textLine.contains(' ${parts.join(' ')} ');
+    if (!highlighted.contains(word.toLowerCase()) && !onPages) continue;
+    out.add(word);
+    if (out.length == pdfMaxCollectionWords) break;
+  }
+  return out;
+}
+
+final _token = RegExp(r"[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*", unicode: true);
 
 /// The PDF's name as the learner sees it: the file name without ".pdf".
 String pdfNameOf(String fileName) {

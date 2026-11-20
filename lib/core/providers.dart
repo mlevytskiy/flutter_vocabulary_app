@@ -949,7 +949,7 @@ class PdfImportPrefs {
   final String rules;
 
   static bool isValidMaximum(int m) => m >= 1 && m <= 100;
-  static bool isValidRules(String r) => r.isNotEmpty && r.length <= 800;
+  static bool isValidRules(String r) => r.trim().isNotEmpty && r.length <= 800;
 }
 
 /// The PDF import's own maximum, level and Rules: starts at 20, the subtitle

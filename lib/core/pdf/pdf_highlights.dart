@@ -52,6 +52,11 @@ class PdfHighlightEntry {
   }
 }
 
+/// The most highlights one import sends, and the longest highlight text
+/// (the Worker's bounds, contracts/openapi.yaml `PdfWordsRequest`).
+const pdfMaxHighlightEntries = 100;
+const pdfMaxHighlightChars = 100;
+
 /// What two highlights share when they are "the same text" (trimmed, lower case).
 String pdfHighlightKey(String text) => text.trim().toLowerCase();
 
@@ -121,6 +126,12 @@ class PdfHighlights {
   /// True when the counted entries are more than [maximum] (AC-09).
   bool overMaximum(int maximum, Iterable<String> collectionWords) =>
       countedFor(collectionWords) > maximum;
+
+  /// More entries than one import may send (review-7).
+  bool get tooManyEntries => entries.length > pdfMaxHighlightEntries;
+
+  /// An entry's text is longer than the Worker accepts (review-7).
+  bool get hasTooLongEntry => entries.any((e) => e.text.length > pdfMaxHighlightChars);
 
   Map<String, dynamic> toJson() => {
         'entries': [for (final e in entries) e.toJson()],

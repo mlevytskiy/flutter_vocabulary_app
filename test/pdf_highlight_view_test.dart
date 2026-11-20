@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_vocabulary_app/core/pdf/pdf_highlights.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_text_rules.dart';
+import 'package:flutter_vocabulary_app/core/services/pdf_words_service.dart';
 import 'package:flutter_vocabulary_app/features/words/widgets/pdf_highlight_view.dart';
 
 /// words-from-pdf T12: the highlight view (SCR-07) with a fake page view —
@@ -134,6 +135,45 @@ void main() {
   testWidgets('chosen pages of exactly 150 000 characters are accepted (AC-12)', (tester) async {
     await openView(tester, textLength: pdfTextLimit);
     expect(find.text('These pages hold too much text — choose fewer pages'), findsNothing);
+    expect(getWords(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('review-4: chosen pages with no characters: no English text, Get words off (AC-13)', (tester) async {
+    await openView(tester, textLength: 0);
+    final msg = tester.widget<Text>(find.text(PdfImportMessages.noEnglish));
+    expect(msg.style?.color, errorColour(tester));
+    expect(getWords(tester).onPressed, isNull);
+  });
+
+  PdfHighlights highlightsOf(Iterable<String> texts) {
+    var h = PdfHighlights.empty;
+    var i = 0;
+    for (final t in texts) {
+      h = h.tap(2, i * 200, i * 200 + t.length, t, 'Sentence.');
+      i++;
+    }
+    return h;
+  }
+
+  testWidgets('review-7: more than 100 highlights turn Get words off', (tester) async {
+    final hundred = [for (var i = 0; i < 100; i++) 'w$i'];
+    await openView(tester, maximum: 100, initial: highlightsOf(hundred), collectionWords: const ['w0', 'w1']);
+    expect(getWords(tester).onPressed, isNotNull);
+    await add(tester, 1);
+    final msg = tester.widget<Text>(find.text('At most 100 highlights per import'));
+    expect(msg.style?.color, errorColour(tester));
+    expect(getWords(tester).onPressed, isNull);
+  });
+
+  testWidgets('review-7: a highlight over 100 characters turns Get words off', (tester) async {
+    await openView(tester, initial: highlightsOf(['x' * 101]));
+    final msg = tester.widget<Text>(find.text('A highlight holds up to 100 characters'));
+    expect(msg.style?.color, errorColour(tester));
+    expect(getWords(tester).onPressed, isNull);
+  });
+
+  testWidgets('review-7: a highlight of exactly 100 characters is accepted', (tester) async {
+    await openView(tester, initial: highlightsOf(['x' * 100]));
     expect(getWords(tester).onPressed, isNotNull);
   });
 

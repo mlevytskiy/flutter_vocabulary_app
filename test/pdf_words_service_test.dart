@@ -59,6 +59,14 @@ void main() {
     });
   });
 
+  test('review-1: the level arrives lowercase, as the Worker accepts it', () async {
+    final service = serviceAnswering(
+        200, {'words': [], 'model': 'm', 'aiMs': 1, 'inputTokens': 1, 'outputTokens': 1});
+    await service.pickWords(
+        text: 't', highlights: const [], rules: 'r', level: 'B2', maximum: 1, collectionWords: const []);
+    expect((jsonDecode(sent.body) as Map)['level'], 'b2');
+  });
+
   test('200 becomes the words with flags, the model, the AI time and the tokens', () async {
     final result = await pick(serviceAnswering(200, {
       'words': [

@@ -777,10 +777,12 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
         context: context,
         ref: ref,
         currentCollectionId: () => ref.read(wordsProvider).value?.collectionId,
+        // The whole collection: the flow sends only the words on the chosen
+        // pages or highlighted, and skips held words at Done (AC-21).
         collectionWords: () => [
           for (final pair in ref.read(wordsProvider).value?.words ?? const <WordPair>[])
-            if (pair.word.trim().isNotEmpty && pair.word.trim().length <= 500) pair.word.trim(),
-        ].take(500).toList(),
+            if (pair.word.trim().isNotEmpty) pair.word.trim(),
+        ],
         addWords: (words, name, picture, pdfRow) {
           if (!mounted) return PdfAdded.nothing;
           final reused = _hasPdfSource(ref.read(wordsProvider).value?.sources, name);
