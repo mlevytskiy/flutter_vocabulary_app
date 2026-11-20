@@ -33,7 +33,7 @@ Staged: [`migrations/01_create_pdf_imports.up.sql`](./migrations/01_create_pdf_i
 |---|---|---|
 | `pdf_maximum` | int 1–100 | 20 |
 | `pdf_level` | `EnglishLevel` name | the subtitle import's level |
-| `pdf_rules` | string ≤ 300 chars | "" |
+| `pdf_rules` | string 1–800 chars, the learner's edited Rules | absent = the default Rules text (`pdfDefaultRules`, spec AC-10) |
 | `pdf_hl_index` | JSON list of file keys, most recent last, ≤ 20 | [] |
 | `pdf_hl_<name>_<size>` | JSON `{entries:[{text, places:[{page, start, end}], sentence}]}` | absent |
 

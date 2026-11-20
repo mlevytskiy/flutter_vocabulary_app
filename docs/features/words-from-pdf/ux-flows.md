@@ -7,12 +7,12 @@ updated_at: "2026-11-20"
 # UX flows — words-from-pdf
 
 > User flows for every UI-touching §4 user story of [spec.md](./spec.md). Flow altitude only — the
-> PDF dialog's layout (variant A, B or C, spec §8) is picked on the screens board.
+> layout is the owner's pick (variant B in reverse order): the settings dialog first, then the highlight view.
 
 ## Platform decisions
 
 - **Posture:** mobile-first, portrait (the app is locked to portrait except the story zoom); `docs/design-system.md` is absent, so this follows the existing import flows.
-- **Modality:** like the subtitle and Quizlet imports, everything happens over the Words screen in dialogs. The PDF dialog fills the screen because a page must be readable to highlight in it. There are no new routes.
+- **Modality:** like the subtitle and Quizlet imports, everything happens over the Words screen in dialogs. The highlight view fills the screen because a page must be readable to highlight in it. There are no new routes.
 - **Messages:** a problem with the file shows as a message on the Words screen, the way the subtitle import's do. A problem found at Get words, or one the service reports, closes the progress dialog and shows the message on the Words screen. The file's highlights stay.
 - **Source views:** the photo panel and the Notes page are the existing ones; a PDF source is one more tile kind in them.
 
@@ -22,7 +22,8 @@ updated_at: "2026-11-20"
 |---|---|---|---|---|
 | SCR-01 | Words screen with the + speed dial | the existing collection screen; "From PDF" item; shows import messages | app | SCR-02, SCR-06 |
 | SCR-02 | Phone file chooser | the system's picker, limited to PDFs where the phone allows | SCR-01 "From PDF" | SCR-03, or SCR-01 (cancelled / file refused) |
-| SCR-03 | PDF dialog | pages to scroll and zoom; tap/drag highlights; counter "N highlighted · up to M words"; maximum, level, page range, extra rules, privacy note; Get words | SCR-02 file accepted | SCR-04 (Get words), SCR-01 (back / close) |
+| SCR-03 | Settings dialog | maximum, level, page range, Rules (full prompt, ≤ 800, Reset to default), privacy note; Next | SCR-02 file accepted, SCR-07 Back | SCR-07 (Next), SCR-01 (close) |
+| SCR-07 | Highlight view | the PDF full screen; tap/drag highlights; counter "N highlighted · up to M words"; message line; Get words; Back | SCR-03 Next | SCR-04 (Get words), SCR-03 (Back) |
 | SCR-04 | Progress dialog | words being picked; cancel | SCR-03 Get words | SCR-05, SCR-01 (failure / cancel) |
 | SCR-05 | Results dialog | the existing import results dialog: highlights first, then AI words; remove; "already in the collection" mark; model/time/cost line; Done | SCR-04 list arrived | SCR-01 |
 | SCR-06 | Photo panel and Notes page | the existing source views; the PDF tile with its badge, "N words", first-page picture; rename | SCR-01 | SCR-01 |
@@ -37,8 +38,11 @@ flowchart TD
     B -->|cancelled| A
     B -->|file chosen| C{file usable?}
     C -->|over 50 MB, not a PDF, damaged, locked, no text| M1[SCR-01 message names the reason]
-    C -->|yes| D[SCR-03 PDF dialog]
-    D -->|Get words| E[SCR-04 progress dialog]
+    C -->|yes| D[SCR-03 settings dialog]
+    D -->|close| A
+    D -->|Next| H[SCR-07 highlight view]
+    H -->|Back| D
+    H -->|Get words| E[SCR-04 progress dialog]
     E -->|list arrives| F[SCR-05 results dialog]
     E -->|no English text, refused by allowance, no connection, 120 s, incomplete| M2[SCR-01 message, highlights kept]
     E -->|cancel or back| A
@@ -46,13 +50,13 @@ flowchart TD
     F -->|close or nothing kept| A
 ```
 
-From the Words screen the learner opens the + button and picks "From PDF", which opens the phone's file chooser. Cancelling there returns to the Words screen. A chosen file that is too large, isn't a PDF, is damaged, is password-protected or has no text never opens the PDF dialog: the Words screen shows a message naming the reason, and for a scanned PDF it points to Get words from photo. A usable file opens the PDF dialog. Get words opens the progress dialog. If the list arrives, the results dialog opens, and Done adds the kept words to the collection the import started in. Otherwise the learner is back on the Words screen with a message: no English text on these pages, too many imports, no connection, no answer within 120 s, or an incomplete list. Cancel or back in the progress dialog returns to the Words screen with nothing added. In every case without Done the collection is unchanged and the file's highlights stay.
+From the Words screen the learner opens the + button and picks "From PDF", which opens the phone's file chooser. Cancelling there returns to the Words screen. A chosen file that is too large, isn't a PDF, is damaged, is password-protected or has no text never opens the settings dialog: the Words screen shows a message naming the reason, and for a scanned PDF it points to Get words from photo. A usable file opens the settings dialog; closing it returns to the Words screen. Next opens the highlight view, whose Back returns to the settings dialog with nothing lost; Get words there opens the progress dialog. If the list arrives, the results dialog opens, and Done adds the kept words to the collection the import started in. Otherwise the learner is back on the Words screen with a message: no English text on these pages, too many imports, no connection, no answer within 120 s, or an incomplete list. Cancel or back in the progress dialog returns to the Words screen with nothing added. In every case without Done the collection is unchanged and the file's highlights stay.
 
 ### Flow: US-02 — Mark the words I want
 
 ```mermaid
 flowchart TD
-    A[SCR-03 PDF dialog] -->|tap a plain word| B[word highlighted, counter +1]
+    A[SCR-07 highlight view] -->|tap a plain word| B[word highlighted, counter +1]
     A -->|tap a highlighted word or inside a phrase| C[whole entry removed, counter -1]
     A -->|long-press drag on one page| D{more than 6 words?}
     D -->|no| E[phrase highlighted, covered highlights replaced]
@@ -65,27 +69,27 @@ flowchart TD
     G --> A
 ```
 
-In the PDF dialog a tap on a plain word highlights it and raises the counter. A tap on a highlighted word, or inside a highlighted phrase, removes the whole entry. A long-press drag on one page highlights a phrase and replaces any highlights it covers. A drag over more than 6 words keeps the first 6 and shows a short note. Highlighting text that is already an entry somewhere else keeps one entry. Broken-line words and joined letters show as clean words in the counter's list.
+In the highlight view a tap on a plain word highlights it and raises the counter. A tap on a highlighted word, or inside a highlighted phrase, removes the whole entry. A long-press drag on one page highlights a phrase and replaces any highlights it covers. A drag over more than 6 words keeps the first 6 and shows a short note. Highlighting text that is already an entry somewhere else keeps one entry. Broken-line words and joined letters show as clean words in the counter's list.
 
 ### Flow: US-03 — Tell the AI what I need
 
 ```mermaid
 flowchart TD
-    A[SCR-03 PDF dialog opens] -->|first PDF import| B[maximum 20, level from subtitles, all pages, no rules]
-    A -->|later imports| C[last maximum, level and rules]
+    A[SCR-03 settings dialog opens] -->|first PDF import| B[maximum 20, level from subtitles, all pages, default Rules]
+    A -->|later imports| C[last maximum, level and Rules]
     A -->|PDF over 50 pages| D[pages 1-50 with note]
     B --> E{values valid?}
     C --> E
     D --> E
-    E -->|maximum outside 1-100, rules over 300, pages outside or over 50, text over 150 000| F[Get words off, says what is allowed]
-    E -->|highlights over the maximum| G[Get words off: Raise the maximum or remove highlights]
+    E -->|maximum outside 1-100, Rules empty or over 800, pages outside or over 50| F[Next off, says what is allowed]
+    E -->|SCR-07: highlights over the maximum or text over 150 000| G[Get words off with the message]
     E -->|valid| H[Get words on]
     F -->|learner fixes the value| E
     G -->|raise maximum or remove highlights| E
-    H -->|Get words| I[SCR-04 progress dialog]
+    H -->|Next, highlight, Get words| I[SCR-04 progress dialog]
 ```
 
-The PDF dialog opens with maximum 20, the subtitle import's level, all pages and no rules the first time. After that it opens with the last maximum, level and rules. A PDF of more than 50 pages opens at pages 1–50 with a note. If the chosen pages hold more than 150 000 characters, Get words stays off and the dialog asks to pick fewer pages. While a value is out of bounds, Get words stays off and the dialog says what is allowed. With more highlights than the maximum, it says "Raise the maximum or remove highlights". Once every value is valid, Get words turns on.
+The settings dialog opens with maximum 20, the subtitle import's level, all pages and the default Rules the first time. After that it opens with the last maximum, level and Rules; Reset to default puts the default Rules back. A PDF of more than 50 pages opens at pages 1–50 with a note. If the chosen pages hold more than 150 000 characters, Get words in the highlight view stays off and asks to pick fewer pages. While a value is out of bounds, Next stays off and the dialog says what is allowed. In the highlight view, with more highlights than the maximum, Get words stays off and the message line says "Raise the maximum or remove highlights". Once every value is valid, Get words turns on.
 
 ### Flow: US-04 — Review before adding
 
@@ -104,12 +108,12 @@ The results dialog lists the highlights first, in PDF order, then the AI's words
 
 ```mermaid
 flowchart TD
-    A[SCR-03 PDF dialog with highlights] -->|back, close, failed or cancelled import| B[SCR-01]
-    B -->|From PDF, same file name and size| C[SCR-03 opens with the same highlights]
-    B -->|From PDF, another file| D[SCR-03 opens with that file's own highlights or none]
+    A[SCR-07 highlight view with highlights] -->|Back then close, failed or cancelled import| B[SCR-01]
+    B -->|From PDF, same file name and size| C[SCR-07 opens with the same highlights]
+    B -->|From PDF, another file| D[SCR-07 opens with that file's own highlights or none]
 ```
 
-Leaving the PDF dialog in any way except a Done that adds words keeps that file's highlights. Choosing the same file (same name and size) again reopens them; another file has its own.
+Leaving the settings dialog or the highlight view in any way except a Done that adds words keeps that file's highlights. Choosing the same file (same name and size) again reopens them; another file has its own.
 
 ### Flow: US-07 — See where the words came from
 
@@ -136,7 +140,7 @@ After Done, the photo panel and the Notes page show the PDF source as a tile wit
 | AC-07 | Flow US-04 → Done with words kept | |
 | AC-08 | N/A: the service's picking rule; seen in SCR-05's content | |
 | AC-09 | Flow US-03 → highlights over the maximum | |
-| AC-10 | Flow US-03 → later imports (rules prefilled) | Clear button is screen detail |
+| AC-10 | Flow US-03 → later imports (Rules kept) | Reset to default is screen detail |
 | AC-11 | Flow US-03 → values valid? no | |
 | AC-12 | Flow US-03 → PDF over 50 pages; text over 150 000 | |
 | AC-12b | N/A: what is sent; seen in SCR-05's content | |

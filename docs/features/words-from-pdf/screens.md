@@ -7,7 +7,7 @@ board: https://claude.ai/artifact/XWqQoNtak1JL4QEW2LDUYZ
 
 # Screens — words-from-pdf
 
-> Variant **A** picked by the owner proxy (S1–S5, 2026-11-20) from the board above (A, B, C; drawn in the Classic theme).
+> Variant **B in reverse order**, picked by the owner (2026-11-20) on the board above: the settings dialog first, then the highlight view. Messages, badge and "in collection" label per owner proxy S3–S5.
 > Reuse first: the import dialogs' Material widgets, `vocab_result_dialog.dart`, the photo panel tile, `AppDecor`.
 
 ## SCR-01 Words screen — speed dial (changed)
@@ -19,16 +19,24 @@ board: https://claude.ai/artifact/XWqQoNtak1JL4QEW2LDUYZ
 
 ## SCR-02 File chooser — system (`file_selector` `openFile`, `XTypeGroup` pdf)
 
-## SCR-03 PDF dialog (new, full-screen `showDialog` / `Dialog.fullscreen`)
+## SCR-03 Settings dialog (new, `AlertDialog` like the subtitle import dialog)
 
 | Part | Content |
 |---|---|
-| top bar (56 px) | close ✕ (48 px), file name without ".pdf" (ellipsis), "N pages · page P" |
-| body | pdfrx viewer on the theme's surface-variant background, pages with a light shadow; highlights drawn under the text in `AppDecor.pdfHighlight` (amber `#FFE082` in Classic) with 3 px radius |
-| bottom panel — collapsed (default, S2) | drag handle; "N highlighted · up to M words" + expand chevron; message line (S3); Get words (filled button, 48 px, full width) |
-| bottom panel — expanded | + highlight chips (each with ×, in `pdfHighlight`), a row of three fields: Maximum (number), Level (A1–C2 dropdown), Pages ("all (1–N)" or "a–b"); "Extra rules (optional)" field with a Clear ✕, hint "e.g. only phrasal verbs, skip medical terms", counter at 300; note "The text of the chosen pages is sent to the AI to pick words." |
-| message line (S3) | directly under the counter line, theme error colour, in both panel states: "Raise the maximum or remove highlights" · "At most 50 pages are read at a time" · "These pages hold too much text — choose fewer pages" · "A highlight holds up to 6 words" (2 s) · field limits (AC-11); the faulty field is also marked when expanded |
-| states | loading (spinner over the body until page 1 renders), Get words disabled (any message above, or 0 pages) |
+| title | "Words from PDF", the file name without ".pdf" under it |
+| fields | My English level (A1–C2 dropdown, as the subtitle dialog); Maximum (number 1–100); Pages ("all (1–N)" or "a–b"; "At most 50 pages are read at a time" when the PDF is longer) |
+| Rules | multi-line field labelled "Rules", holding the learner's last Rules or the default text (spec AC-10), "N / 800" counter, a "Reset to default" text button |
+| note | "The text of the chosen pages is sent to the AI to pick words." |
+| actions | Close, Next (off while a value is invalid; the message under the field in the error colour) |
+
+## SCR-07 Highlight view (new, full-screen `Dialog.fullscreen`)
+
+| Part | Content |
+|---|---|
+| top bar (56 px) | Back ← (to SCR-03, nothing lost), file name, "N pages · page P" |
+| body | pdfrx viewer; highlights drawn under the text in `AppDecor.pdfHighlight` (amber `#FFE082` in Classic), 3 px radius |
+| bottom bar | "N highlighted · up to M words"; the message line in the error colour ("Raise the maximum or remove highlights", "These pages hold too much text — choose fewer pages", "A highlight holds up to 6 words" for 2 s); Get words (filled button) off while a message stands |
+| states | loading (spinner until page 1 renders) |
 
 ## SCR-04 Progress dialog (new, like the subtitle progress dialog without word preview)
 

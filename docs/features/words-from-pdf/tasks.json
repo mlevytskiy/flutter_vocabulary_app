@@ -65,12 +65,13 @@
         "AC-10",
         "AC-18"
       ],
-      "dod": "Tests pass: PdfHighlightStore saves/loads/clears entries per name+size, keeps at most 20 files dropping the oldest but never a file marked in progress; PdfImportPrefsNotifier first opens with maximum 20, the subtitle import's level and no rules, remembers its own maximum/level/rules on record, and never changes the subtitle prefs.",
+      "dod": "Tests pass: PdfHighlightStore saves/loads/clears entries per name+size, keeps at most 20 files dropping the oldest but never a file marked in progress; PdfImportPrefsNotifier first opens with maximum 20, the subtitle import's level and the default Rules, remembers its own maximum/level/Rules on record, and never changes the subtitle prefs.",
       "files_hint": [
         "lib/core/pdf/pdf_highlight_store.dart",
         "lib/core/providers.dart",
         "test/pdf_highlight_store_test.dart",
-        "test/pdf_import_prefs_test.dart"
+        "test/pdf_import_prefs_test.dart",
+        "lib/core/pdf/pdf_default_rules.dart"
       ]
     },
     {
@@ -100,7 +101,7 @@
         "AC-21",
         "AC-26"
       ],
-      "dod": "Worker unit tests pass for buildPdfPrompt (text and rules fenced as data) and checkPdfReply: strict parse (anything but the word array or no_english fails), every highlight present and translated else words_not_picked, highlights first in sent order with inCollection marks, AI words kept only when their seen form (case-insensitive) or the ending-stripped word is in the text (not the sentences), untranslated/repeated/in-collection AI words dropped, trimmed to the maximum minus counted highlights.",
+      "dod": "Worker unit tests pass for buildPdfPrompt (the text and the learner's Rules fenced as data inside a fixed frame with the level, the maximum, the answer format and the highlight rule; Rules over 800 refused) and checkPdfReply: strict parse (anything but the word array or no_english fails), every highlight present and translated else words_not_picked, highlights first in sent order with inCollection marks, AI words kept only when their seen form (case-insensitive) or the ending-stripped word is in the text (not the sentences), untranslated/repeated/in-collection AI words dropped, trimmed to the maximum minus counted highlights.",
       "files_hint": [
         "vocab-photo-api/src/pdf/prompt.ts",
         "vocab-photo-api/src/pdf/check.ts",
@@ -205,7 +206,7 @@
     },
     {
       "id": "T12",
-      "title": "Build the PDF dialog's bottom panel",
+      "title": "Build the PDF settings dialog and the highlight view's bottom bar",
       "layer": "ui",
       "deps": [
         "T2",
@@ -219,11 +220,13 @@
         "AC-11",
         "AC-12"
       ],
-      "dod": "Widget tests on SCR-03's panel with a fake page view: starts collapsed with 'N highlighted · up to M words', expands to chips, Maximum/Level/Pages, rules with Clear and counter, and the privacy note; the message line shows each spec message in the error colour and Get words is off for every invalid state (maximum, rules, pages, 150 000, highlights over maximum) and on otherwise; Get words returns the request.",
+      "dod": "Widget tests: SCR-03 opens with the remembered or default maximum, level, pages and Rules (default text from pdf_default_rules.dart), shows 'N / 800', Reset to default restores the text, Next is off with the spec message for each invalid value (maximum, Rules empty or over 800, pages, over 50 pages) and returns the settings; SCR-07's bottom bar (with a fake page view) shows 'N highlighted · up to M words', the message line in the error colour, Get words off for highlights over the maximum or text over 150 000, and Back returns to SCR-03 with the settings kept.",
       "files_hint": [
-        "lib/features/words/widgets/pdf_import_dialog.dart",
-        "lib/features/words/widgets/pdf_import_panel.dart",
-        "test/pdf_import_dialog_test.dart"
+        "lib/core/pdf/pdf_default_rules.dart",
+        "lib/features/words/widgets/pdf_settings_dialog.dart",
+        "lib/features/words/widgets/pdf_highlight_view.dart",
+        "test/pdf_settings_dialog_test.dart",
+        "test/pdf_highlight_view_test.dart"
       ]
     },
     {
@@ -241,10 +244,10 @@
         "AC-04",
         "AC-25"
       ],
-      "dod": "The dialog shows the pdfrx viewer; a tap highlights/removes a word, a long-press drag on one page highlights up to 6 words with the note, highlights draw in AppDecor.pdfHighlight under the text; the hit-test from a point to a character index is a pure tested function; device check listed in the task file (QG-7).",
+      "dod": "The highlight view shows the pdfrx viewer; a tap highlights/removes a word, a long-press drag on one page highlights up to 6 words with the note, highlights draw in AppDecor.pdfHighlight under the text; the hit-test from a point to a character index is a pure tested function; device check listed in the task file (QG-7).",
       "files_hint": [
         "lib/features/words/widgets/pdf_page_view.dart",
-        "lib/features/words/widgets/pdf_import_dialog.dart",
+        "lib/features/words/widgets/pdf_highlight_view.dart",
         "lib/core/pdf/pdf_hit_test.dart",
         "test/pdf_hit_test_test.dart"
       ]
@@ -290,7 +293,7 @@
         "AC-23",
         "AC-24"
       ],
-      "dod": "runPdfImport: file chooser → size/open checks with messages → dialog with saved highlights and prefs → progress dialog with Cancel (late reply ignored) → results → Done adds rows (origin pdf, sentence context) under the PDF source with the first-page JPEG to the start collection and clears the file's highlights; failures keep highlights; flow tests with fakes cover AC-13, AC-17, AC-18, AC-19, AC-24; the other imports' flow tests still pass.",
+      "dod": "runPdfImport: file chooser → size/open checks with messages → settings dialog with saved prefs → Next → highlight view with saved highlights (Back keeps both) → progress dialog with Cancel (late reply ignored) → results → Done adds rows (origin pdf, sentence context) under the PDF source with the first-page JPEG to the start collection and clears the file's highlights; failures keep highlights; flow tests with fakes cover AC-13, AC-17, AC-18, AC-19, AC-24; the other imports' flow tests still pass.",
       "files_hint": [
         "lib/features/words/pdf_import_flow.dart",
         "lib/features/words/widgets/pdf_progress_dialog.dart",

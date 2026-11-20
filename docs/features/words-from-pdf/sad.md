@@ -11,7 +11,7 @@ target_surfaces: [mobile-app, backend-service]  # decided in §4 (ADR-0001) — 
 
 ## 1. Introduction and goals
 
-**Intent.** Let the learner turn a PDF on the phone into a reviewed word list in a collection (spec §2). A fourth speed-dial item, "From PDF", opens the phone's file chooser; the app opens the chosen PDF on the phone, shows it full screen in the PDF dialog where the learner taps and drags highlights, sets the maximum, level, page range and optional extra rules, and taps Get words. The app sends only text — the chosen pages' text and the highlights with their sentences — to a new Worker route, which asks the photo import's AI model to translate the highlights and add up to the maximum more words from that text, and checks the reply before answering. The words open in the existing results dialog; Done adds them to the collection the import started in under a PDF source whose tile shows a picture of the first page. Reading scanned pages, password-protected files, editing the PDF and keeping the PDF in the app stay out (spec §3).
+**Intent.** Let the learner turn a PDF on the phone into a reviewed word list in a collection (spec §2). A fourth speed-dial item, "From PDF", opens the phone's file chooser; the app opens the chosen PDF on the phone, shows a settings dialog first (maximum, level, page range and the Rules — the full word-picking prompt, editable, ≤ 800 characters), then the highlight view, the PDF full screen, where the learner taps and drags highlights and taps Get words. The app sends only text — the chosen pages' text and the highlights with their sentences — to a new Worker route, which asks the photo import's AI model to translate the highlights and add up to the maximum more words from that text, and checks the reply before answering. The words open in the existing results dialog; Done adds them to the collection the import started in under a PDF source whose tile shows a picture of the first page. Reading scanned pages, password-protected files, editing the PDF and keeping the PDF in the app stay out (spec §3).
 
 **Top-3 quality goals (full scenarios in §10):**
 
@@ -60,11 +60,11 @@ The learner works only in the app. The app reads the PDF from the phone's files 
 ## 4. Solution strategy
 
 - **Target surfaces: `mobile-app` + `backend-service`** (ADR-0001) — the dialog, highlighting and text reading on the phone; the bounded, checked word picking on the Worker, like subtitles.
-- **UI architecture (mobile-app):** the existing Flutter app; no new route — the PDF dialog is a full-screen `showDialog` like the other import dialogs (ux-flows Platform decisions). Layout variant chosen on the screens board (spec §8).
+- **UI architecture (mobile-app):** the existing Flutter app; no new route — the settings dialog is an `AlertDialog` like the subtitle import dialog and the highlight view a full-screen `showDialog` (ux-flows Platform decisions). Layout variant chosen on the screens board (spec §8).
 - **Reading the PDF on the phone with pdfrx 2.11.0, pinned** (ADR-0002): open, check password/text layer, render pages in its viewer, read structured text with character boxes.
 - **Own highlight gestures on top of the viewer** (ADR-0003): tap and long-press-drag are hit-tested against each page's character boxes and drawn in a page overlay; pdfrx's own text selection stays off.
 - **Text, not the file, goes to the Worker** (ADR-0004): the app extracts and cleans the chosen pages' text (hyphen breaks, ligatures), enforces 50 pages / 150 000 characters, and sends it with the highlights and their sentences.
-- **A new route `/pdf/words` with a checked reply** (ADR-0005): the rules go into a fenced block the prompt names as word-picking preferences only; the Worker parses a strict word list, keeps every highlight, drops AI words not found (or found in another form) in the text or already in the collection, trims to the maximum, and answers all or nothing.
+- **A new route `/pdf/words` with a checked reply** (ADR-0005): the learner's Rules (the editable picking prompt, ≤ 800 characters) go into a fenced block inside a fixed frame that adds the level, the maximum, the answer format and the highlight rule; the Worker parses a strict word list, keeps every highlight, drops AI words not found (or found in another form) in the text or already in the collection, trims to the maximum, and answers all or nothing.
 - **Allowance in D1 like subtitles, counted apart** (ADR-0006).
 - **The PDF source and its picture** (ADR-0007): `SourceKind.pdf`, a first-page JPEG kept by `SourcePhotoStore`, never published.
 - **Highlights and prefs on the phone** (ADR-0008): highlights per file name + size and the PDF prefs in `shared_preferences`.
@@ -76,7 +76,7 @@ C4Container
     title words-from-pdf — containers
     Person(learner, "learner")
     System_Boundary(phone, "Learner's phone") {
-        Container(app, "Vocabulary app", "Flutter", "Words screen, PDF dialog, results dialog, sources")
+        Container(app, "Vocabulary app", "Flutter", "Words screen, settings dialog, highlight view, results dialog, sources")
         ContainerDb(prefs, "Preferences", "shared_preferences", "PDF prefs, highlights per file")
         ContainerDb(isar, "Collections", "Isar", "Collections with PDF sources and rows")
         ContainerDb(pics, "Source pictures", "files", "source_photos/ JPEGs incl. PDF first pages")
@@ -101,8 +101,10 @@ On the phone the app reads and writes the PDF prefs and highlights in preference
 
 | Block | Responsibility |
 |---|---|
-| `features/words/pdf_import_flow.dart` | `runPdfImport`: pick file → open/check → PDF dialog → progress → results → Done (mirrors `runSubtitleImport`) |
-| `features/words/widgets/pdf_import_dialog.dart` (+ parts) | the full-screen PDF dialog: viewer, highlight overlay, counter, maximum, level, pages, rules, note, Get words |
+| `features/words/pdf_import_flow.dart` | `runPdfImport`: pick file → open/check → settings dialog → highlight view → progress → results → Done (mirrors `runSubtitleImport`) |
+| `features/words/widgets/pdf_settings_dialog.dart` | SCR-03: maximum, level, pages, Rules with counter and Reset to default, note, Next |
+| `features/words/widgets/pdf_highlight_view.dart` (+ parts) | SCR-07: full-screen viewer, highlight overlay, counter, message line, Back, Get words |
+| `core/pdf/pdf_default_rules.dart` | the default Rules text (spec AC-10) |
 | `core/pdf/pdf_document_reader.dart` | wraps pdfrx: open bytes, password/damaged/no-text checks, page count, structured text per page, first-page JPEG |
 | `core/pdf/pdf_text_rules.dart` | pure: hyphen/ligature cleaning, word/phrase at a char index, 6-word trim, sentence around a place, page-range text and the 150 000 bound |
 | `core/pdf/pdf_highlights.dart` | pure model of highlight entries (one entry per text, places, tap/drag rules AC-25) + JSON |
@@ -132,7 +134,7 @@ sequenceDiagram
     alt file unusable
         A-->>L: message on Words screen
     else usable
-        A-->>L: PDF dialog with saved highlights and prefs
+        A-->>L: settings dialog, then highlight view with saved prefs and highlights
         L->>A: highlight, set rules, maximum, pages; Get words
         A->>A: clean text, check bounds, save prefs
         A->>W: page text, highlights with sentences, rules, level, maximum, collection words
@@ -252,4 +254,4 @@ sequenceDiagram
 
 ## 12. Glossary
 
-Canonical terms in [CONTEXT.md](../../../CONTEXT.md): learner, partner, collection, current collection, highlight, translation, word row, origin tag. Feature terms: **PDF dialog** — the full-screen dialog of SCR-03; **chosen pages** — the page range the learner set; **AI word** — a word the model added beyond the highlights.
+Canonical terms in [CONTEXT.md](../../../CONTEXT.md): learner, partner, collection, current collection, highlight, translation, word row, origin tag. Feature terms: **settings dialog** — SCR-03; **highlight view** — the full-screen PDF of SCR-07; **chosen pages** — the page range the learner set; **AI word** — a word the model added beyond the highlights.

@@ -12,7 +12,7 @@ info:
   version: 0.1.0
   description: |
     The app sends the cleaned text of the chosen pages of a PDF (never the file), the learner's
-    highlights each with its sentence, optional extra rules, the English level, the maximum and the
+    highlights each with its sentence, the learner's Rules (the editable word-picking prompt), the English level, the maximum and the
     words already in the collection. The Worker checks the secret and the bounds, takes one import
     from the allowance (ADR-0006), asks the photo import's model once, and checks the reply
     (ADR-0005): every highlight translated and first, in the order sent; then AI words found in the
@@ -92,7 +92,7 @@ components:
             properties:
               text: { type: string, minLength: 1, maxLength: 100, description: 'A word or a phrase of up to 6 words.' }
               sentence: { type: string, maxLength: 300, description: 'The sentence around its first place; may be outside the chosen pages (AC-12b).' }
-        rules: { type: string, maxLength: 300, description: 'Extra rules; only steer which AI words are picked (AC-14).' }
+        rules: { type: string, minLength: 1, maxLength: 800, description: 'The learner''s Rules: the full word-picking instructions (default text in spec AC-10). The Worker puts them inside a fixed frame: the text and the Rules are data; the level and maximum lines, the answer format and the checks are its own and not editable (AC-14).' }
         level: { type: string, enum: [a1, a2, b1, b2, c1, c2] }
         maximum: { type: integer, minimum: 1, maximum: 100 }
         collectionWords:

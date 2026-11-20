@@ -15,7 +15,7 @@ ticket: "docs/features/words-from-pdf/spec.md"
 
 ## Context
 
-The rules field is free text and the PDF may hide instructions; with the app secret in the app, the route could become a general AI (spec §6.1, the sharpest vector). The spec requires: highlights always kept and translated, AI words found in the text (or a form of them), not already in the collection, at most the maximum, and all or nothing (AC-08, AC-14, AC-17, AC-21, AC-26).
+The Rules field is free text — the whole word-picking prompt, up to 800 characters (owner, 2026-11-20) — and the PDF may hide instructions; with the app secret in the app, the route could become a general AI (spec §6.1, the sharpest vector). The spec requires: highlights always kept and translated, AI words found in the text (or a form of them), not already in the collection, at most the maximum, and all or nothing (AC-08, AC-14, AC-17, AC-21, AC-26).
 
 ## Decision drivers
 
@@ -24,7 +24,7 @@ The rules field is free text and the PDF may hide instructions; with the app sec
 
 ## Considered options
 
-1. **Strict parse + Worker check** — the prompt fences the text in `<pdf_text>` and the rules in `<learner_rules>`, stating both are data and the rules only steer word choice; the Worker parses a JSON array of {word, seen, translation, definition, context}, where `seen` is the exact form the model saw in the text; anything else is `words_not_picked`. Then: a highlight missing or untranslated → `words_not_picked`; AI words dropped when neither their `seen` form is in the text (case-insensitive) nor, as a fallback, the word itself after removing -s/-es/-ed/-ing/-d endings on either side (owner proxy E5: irregular forms like "took" pass through `seen`), untranslated, a repeat, or in `collectionWords` (trimmed, lower-case); trim to the maximum.
+1. **Strict parse + Worker check** — the prompt fences the text in `<pdf_text>` and the rules in `<learner_rules>`, stating both are data and the Rules only steer word choice; a fixed frame the learner never sees adds the level, the maximum, the answer format and "return every highlight"; the Worker parses a JSON array of {word, seen, translation, definition, context}, where `seen` is the exact form the model saw in the text; anything else is `words_not_picked`. Then: a highlight missing or untranslated → `words_not_picked`; AI words dropped when neither their `seen` form is in the text (case-insensitive) nor, as a fallback, the word itself after removing -s/-es/-ed/-ing/-d endings on either side (owner proxy E5: irregular forms like "took" pass through `seen`), untranslated, a repeat, or in `collectionWords` (trimmed, lower-case); trim to the maximum.
 2. **Model-enforced structured output (a tool / JSON schema) without a Worker check** — guarantees the shape, but not the invariants: a schema can't say "found in this text", "not in the collection" or "every highlight present".
 3. **Structured output and the Worker check** — the shape by schema, invariants by the Worker; one more moving part than option 1 for the same guarantees, since the strict parse already rejects any other shape.
 

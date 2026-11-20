@@ -13,7 +13,7 @@
 | T9 | Add the app's PDF words service | app | — | todo |
 | T10 | Add PDF sources to the words notifier | app | T8 | todo |
 | T11 | Add the From PDF speed-dial item and the two theme slots | ui | — | todo |
-| T12 | Build the PDF dialog's bottom panel | ui | T2, T3, T11 | todo |
+| T12 | Build the PDF settings dialog and the highlight view's bottom bar | ui | T2, T3, T11 | todo |
 | T13 | Add the PDF page view with tap and drag highlights | ui | T1, T2, T3, T12 | todo |
 | T14 | Add the PDF results dialog | ui | — | todo |
 | T15 | Wire the PDF import flow into the Words screen | wiring | T1, T4, T9, T10, T11, T12, T13, T14 | todo |
