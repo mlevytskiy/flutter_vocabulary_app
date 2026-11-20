@@ -4,7 +4,7 @@
 // from the TypeScript source.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_PDF_RULES, buildPdfPrompt, validatePdfRequest } from "../src/pdf/prompt.ts";
+import { DEFAULT_PDF_RULES, buildPdfPrompt, pdfMaxTokens, validatePdfRequest } from "../src/pdf/prompt.ts";
 
 const highlights = [
   { text: "osmosis", sentence: "Water moves by osmosis across the membrane." },
@@ -78,11 +78,27 @@ test("the frame asks for seen, the exact form as written, and only a strict JSON
   assert.match(system, /"seen"/);
   assert.match(system, /exact form/i);
   assert.match(system, /ONLY a strict JSON array/);
-  assert.ok(
-    system.includes(
-      '[{"word": "...", "seen": "...", "translation": "...", "definition": "...", "context": "...", "highlight": true}]'
-    )
-  );
+  // review-2: a highlight carries its context; an AI word none (the Worker sets it from the text).
+  assert.ok(system.includes('{"word": "...", "translation": "...", "definition": "...", "context": "...", "highlight": true}'));
+  assert.ok(system.includes('{"word": "...", "seen": "...", "translation": "...", "definition": "...", "highlight": false}'));
+});
+
+test("review-2: the frame no longer asks for a context for the AI's own words", () => {
+  const { system } = buildPdfPrompt(input);
+  assert.doesNotMatch(system, /where it appears as the context/);
+  assert.match(system, /no "context" for the words you add/);
+});
+
+test("review-6: max_tokens is (every highlight + the room left) x 90 + 400, below the model's cap", () => {
+  const req = (n, maximum, collectionWords = []) => ({
+    highlights: Array.from({ length: n }, (_, i) => ({ text: `w${i}`, sentence: "" })),
+    maximum,
+    collectionWords,
+  });
+  assert.equal(pdfMaxTokens(req(2, 10, ["W1"])), (2 + 9) * 90 + 400); // 1 counted, room 9
+  assert.equal(pdfMaxTokens(req(0, 20)), 20 * 90 + 400);
+  assert.equal(pdfMaxTokens(req(100, 100, Array.from({ length: 100 }, (_, i) => `w${i}`))), 200 * 90 + 400);
+  assert.equal(pdfMaxTokens(req(5000, 100)), 64_000);
 });
 
 test("the frame asks for exactly {\"no_english\": true} when the text has no English running text (AC-13)", () => {

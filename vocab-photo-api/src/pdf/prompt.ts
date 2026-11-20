@@ -50,6 +50,18 @@ export function countedHighlights(highlights: PdfHighlight[], collectionWords: s
   return highlights.filter((h) => !collection.has(wordKey(h.text))).length;
 }
 
+/** The model's output cap (Sonnet 5 answers at most 64 000 tokens). */
+export const MODEL_MAX_OUTPUT_TOKENS = 64_000;
+
+/**
+ * The output budget (ADR-0005): about 90 tokens for each highlight and each AI word the room
+ * leaves (an AI word carries no context now), plus 400 for the array, never above the model's cap.
+ */
+export function pdfMaxTokens(req: Pick<PdfWordsRequest, "highlights" | "maximum" | "collectionWords">): number {
+  const room = Math.max(0, req.maximum - countedHighlights(req.highlights, req.collectionWords));
+  return Math.min((req.highlights.length + room) * 90 + 400, MODEL_MAX_OUTPUT_TOKENS);
+}
+
 export interface PdfPromptInput {
   text: string;
   highlights: PdfHighlight[];
@@ -92,10 +104,11 @@ and whatever its level, with "highlight": true, a Ukrainian translation that fit
 definition, and its sentence as the context.
 
 ${aiLine} Give each added word a Ukrainian translation that fits how it is used in the text, a short English \
-definition, the sentence from <pdf_text> where it appears as the context, and "highlight": false.
+definition and "highlight": false, and no "context" for the words you add.
 
 Answer with ONLY a strict JSON array, no prose, no markdown code fences, in this exact shape:
-[{"word": "...", "seen": "...", "translation": "...", "definition": "...", "context": "...", "highlight": true}]
+[{"word": "...", "translation": "...", "definition": "...", "context": "...", "highlight": true}, \
+{"word": "...", "seen": "...", "translation": "...", "definition": "...", "highlight": false}]
 
 If <pdf_text> holds no English running text, answer exactly {"no_english": true} and nothing else.`;
 

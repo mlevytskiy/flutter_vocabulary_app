@@ -3,8 +3,9 @@ import { jsonResponse } from "../http";
 import { logEvent } from "../log";
 import type { RouteContext, RouteDefinition } from "../routing";
 import { takePdfImport } from "./allowance";
+import { readBodyWithin } from "./body";
 import { checkPdfReply } from "./check";
-import { buildPdfPrompt, validatePdfRequest, type PdfWordsRequest } from "./prompt";
+import { buildPdfPrompt, pdfMaxTokens, validatePdfRequest, type PdfWordsRequest } from "./prompt";
 
 // POST /pdf/words (words-from-pdf, docs/features/words-from-pdf/contracts/openapi.yaml). The app
 // sends the cleaned text of the chosen pages, the highlights, the Rules, the level, the maximum
@@ -52,8 +53,8 @@ async function callModel(env: Env, req: PdfWordsRequest): Promise<ModelReply> {
     },
     body: JSON.stringify({
       model: PDF_MODEL,
-      // About 120 tokens a word plus room for the array (ADR-0005).
-      max_tokens: req.maximum * 120 + 400,
+      // About 90 tokens a word plus room for the array (ADR-0005).
+      max_tokens: pdfMaxTokens(req),
       system,
       messages: [{ role: "user", content: user }],
     }),
@@ -77,8 +78,9 @@ async function callModel(env: Env, req: PdfWordsRequest): Promise<ModelReply> {
 }
 
 async function handlePdfWords({ request, env }: RouteContext): Promise<Response> {
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+  // The declared length first, then the stream, never read past the limit.
+  const text = await readBodyWithin(request, MAX_BODY_BYTES);
+  if (text === null) {
     return fail(413, "too_large", "The PDF text is too large");
   }
   let body: unknown;

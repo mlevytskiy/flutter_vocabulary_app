@@ -92,7 +92,9 @@ test("200: highlights first in the order sent, the in-collection one marked, the
   assert.equal(body.outputTokens, 340);
   const { last } = await stub();
   assert.equal(last.model, "claude-sonnet-5");
-  assert.equal(last.max_tokens, 10 * 120 + 400);
+  // review-6: (2 highlights + room 9) x 90 + 400; review-2: an AI word's context is the text's sentence.
+  assert.equal(last.max_tokens, (2 + 9) * 90 + 400);
+  assert.equal(body.words[2].context, "The harbour was quiet.");
   assert.equal(d1("SELECT used FROM all_pdf_imports")[0].used, 1);
 });
 

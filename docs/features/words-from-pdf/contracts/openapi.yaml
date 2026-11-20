@@ -107,7 +107,7 @@ components:
         word: { type: string }
         translation: { type: string, minLength: 1 }
         definition: { type: string, description: 'May be empty.' }
-        context: { type: string, description: 'The sentence from the PDF; may be empty for an AI word.' }
+        context: { type: string, description: 'The sentence from the PDF: the app''s sentence for a highlight; for an AI word the Worker''s sentence around it in the text (at most 300 characters).' }
         highlight: { type: boolean, description: 'True for the learner''s highlight.' }
         inCollection: { type: boolean, description: 'True only for a highlight already in the collection (AC-21); not counted, not added.' }
 

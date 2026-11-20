@@ -30,7 +30,7 @@ The Rules field is free text — the whole word-picking prompt, up to 800 charac
 
 ## Decision outcome
 
-**Chosen:** option 1 in `src/pdf/check.ts`, pure and unit-tested. The text check uses the chosen pages' `text` only, never the highlight sentences (AC-12b). Highlights found in `collectionWords` are returned with `inCollection: true` and not counted toward the maximum (AC-21). When the pages hold no English running text the model answers `{"no_english": true}` and the Worker returns `no_english_text` (AC-13). Highlights come first in PDF order, then AI words in the model's order. Output tokens are capped for the call (maximum × ~120 tokens).
+**Chosen:** option 1 in `src/pdf/check.ts`, pure and unit-tested. The text check uses the chosen pages' `text` only, never the highlight sentences (AC-12b). Highlights found in `collectionWords` are returned with `inCollection: true` and not counted toward the maximum (AC-21). When the pages hold no English running text the model answers `{"no_english": true}` and the Worker returns `no_english_text` (AC-13). Highlights come first in PDF order, then AI words in the model's order. Output tokens are capped for the call ((all highlights + room left) × ~90 + 400 tokens, below the model's cap; review-6).
 
 ## Consequences
 
@@ -38,7 +38,7 @@ The Rules field is free text — the whole word-picking prompt, up to 800 charac
 - The route can only ever return a checked word list.
 
 **Negative**
-- The check trusts the model to report `seen`; a wrong `seen` only drops a word, it never lets in text that is not on the pages.
+- The check trusts the model to report `seen`, but `word` is tied to it (review-2): at most 6 words and 100 characters, as many words as `seen`, each equal or the same once an ending is stripped; only a one-word `seen` may stand for another one-word base form (took → take). Translations over 150 and definitions over 300 characters drop an AI word (a highlight's definition is cut, its long translation is `words_not_picked`). An AI word's `context` is set by the Worker from the sentence around `seen` in the text (≤ 300 characters), never the model's, so a wrong `seen` only drops a word or lets in one short word, never free text.
 
 ## Links
 
