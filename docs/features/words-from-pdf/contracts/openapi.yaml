@@ -1,0 +1,132 @@
+# words-from-pdf — the Worker's PDF word-picking route.
+# DERIVED, not hand-written:
+#   fields + constraints  ← data-model.md, sad.md §8, ADR-0004 (bounds), ADR-0005 (reply check), ADR-0006 (allowance)
+#   error responses       ← sad.md §6 alt branches, §8 (no English text, timeouts)
+#   endpoint + shape      ← spec.md §5 AC-06, AC-08, AC-12, AC-12b, AC-13, AC-14, AC-16, AC-17, AC-21, AC-26
+# Wire conventions are the Worker's own (as words-from-subtitles): `x-app-secret` header, unversioned
+# path, camelCase JSON, error body `{error, code}`.
+openapi: 3.1.0
+
+info:
+  title: vocab-photo-api — PDF words
+  version: 0.1.0
+  description: |
+    The app sends the cleaned text of the chosen pages of a PDF (never the file), the learner's
+    highlights each with its sentence, optional extra rules, the English level, the maximum and the
+    words already in the collection. The Worker checks the secret and the bounds, takes one import
+    from the allowance (ADR-0006), asks the photo import's model once, and checks the reply
+    (ADR-0005): every highlight translated and first, in the order sent; then AI words found in the
+    text (by the form the model saw, or by the ending rule), not in the collection, not repeated,
+    up to `maximum` minus the highlights not in the collection. Complete or an error, never partial.
+
+servers:
+  - url: https://vocab-photo-api.<account>.workers.dev
+  - url: http://localhost:8787
+
+security:
+  - AppSecret: []
+
+paths:
+  /pdf/words:
+    post:
+      summary: Pick words from a PDF's page text and the learner's highlights
+      description: |
+        Order of checks: app secret → per-IP rate limit (shared) → body size and bounds →
+        allowance (one atomic D1 batch) → one AI call (aborted so the Worker answers by 110 s) →
+        strict reply parse → reply check → answer. A unit taken at the allowance step is never
+        given back. Not idempotent; the app gives up at 120 s and does not retry.
+      operationId: pickPdfWords
+      tags: [pdf]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PdfWordsRequest' }
+      responses:
+        '200':
+          description: The checked word list (AC-06, AC-08, AC-21).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PdfWordsResponse' }
+        '400':
+          description: Body malformed or a bound exceeded (`bad_request`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401':
+          description: Missing or wrong app secret (AC-15); body is `{error}` only, from the shared fetch handler.
+        '413':
+          description: Body larger than 400 000 bytes (`too_large`).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '422':
+          description: The chosen pages hold no English running text (`no_english_text`, AC-13).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: Allowance used up — 10 per 10 min per address or 20 per UTC day (`too_many_imports`, AC-16).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '502':
+          description: Model failed, timed out, or the reply was cut off, unreadable, missed a highlight or a highlight's translation (`words_not_picked`, AC-17).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+components:
+  securitySchemes:
+    AppSecret: { type: apiKey, in: header, name: x-app-secret }
+
+  schemas:
+    PdfWordsRequest:
+      type: object
+      required: [text, highlights, rules, level, maximum, collectionWords]
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 150000
+          description: Cleaned text of the chosen pages (≤ 50 pages), hyphen breaks joined, ligatures replaced (ADR-0004).
+        highlights:
+          type: array
+          maxItems: 100
+          description: In PDF order; one entry per text (AC-25). Count of those not in collectionWords must be ≤ maximum (AC-09).
+          items:
+            type: object
+            required: [text, sentence]
+            additionalProperties: false
+            properties:
+              text: { type: string, minLength: 1, maxLength: 100, description: 'A word or a phrase of up to 6 words.' }
+              sentence: { type: string, maxLength: 300, description: 'The sentence around its first place; may be outside the chosen pages (AC-12b).' }
+        rules: { type: string, maxLength: 300, description: 'Extra rules; only steer which AI words are picked (AC-14).' }
+        level: { type: string, enum: [a1, a2, b1, b2, c1, c2] }
+        maximum: { type: integer, minimum: 1, maximum: 100 }
+        collectionWords:
+          type: array
+          maxItems: 500
+          items: { type: string, maxLength: 500 }
+
+    PdfWord:
+      type: object
+      required: [word, translation, definition, context, highlight, inCollection]
+      properties:
+        word: { type: string }
+        translation: { type: string, minLength: 1 }
+        definition: { type: string, description: 'May be empty.' }
+        context: { type: string, description: 'The sentence from the PDF; may be empty for an AI word.' }
+        highlight: { type: boolean, description: 'True for the learner''s highlight.' }
+        inCollection: { type: boolean, description: 'True only for a highlight already in the collection (AC-21); not counted, not added.' }
+
+    PdfWordsResponse:
+      type: object
+      required: [words, model, aiMs, inputTokens, outputTokens]
+      properties:
+        words:
+          type: array
+          description: Highlights first in the order sent, then AI words most useful first; counted words ≤ maximum.
+          items: { $ref: '#/components/schemas/PdfWord' }
+        model: { type: string, description: 'The model id, for the model · time · cost line.' }
+        aiMs: { type: integer }
+        inputTokens: { type: integer }
+        outputTokens: { type: integer }
+
+    Error:
+      type: object
+      required: [error, code]
+      properties:
+        error: { type: string }
+        code: { type: string, enum: [bad_request, too_large, no_english_text, too_many_imports, words_not_picked] }

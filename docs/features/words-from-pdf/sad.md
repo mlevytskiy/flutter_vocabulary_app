@@ -158,7 +158,39 @@ sequenceDiagram
     end
 ```
 
-Cancel, back and late results are decided in §8; their sequence diagrams are added by `sequences`.
+**Cancel during picking (AC-24, §8):**
+
+```mermaid
+sequenceDiagram
+    actor L as learner
+    participant A as App
+    participant W as Worker
+    L->>A: Get words
+    A->>W: page text, highlights, rules
+    L->>A: Cancel or back in the progress dialog
+    A-->>L: Words screen, collection unchanged, highlights kept
+    W-->>A: word list arrives later
+    A->>A: reply ignored, allowance unit stays counted
+```
+
+**Late result (AC-20, §8):**
+
+```mermaid
+sequenceDiagram
+    actor L as learner
+    participant A as App
+    participant N as WordsNotifier
+    L->>A: Done in the results dialog
+    A->>N: is the start collection still current?
+    alt current
+        N->>N: upsertPdfSource, add rows
+    else another collection is current
+        N->>N: addWordsTo start collection with the PDF source
+    else start collection erased
+        N-->>A: nothing written, logged
+    end
+    A->>A: clear the file's highlights when words were added
+```
 
 ## 7. Deployment view
 
