@@ -49,6 +49,8 @@ final aurora = AppThemeSpec(
         dialPhoto: const Color(0xFF1DE9B6),
         dialSubtitles: const Color(0xFFB388FF),
         dialQuizlet: const Color(0xFF448AFF),
+        dialPdf: const Color(0xFFFF8A80),
+        pdfHighlight: const Color(0x88FFD166),
         dialFolder: const Color(0xFFFFD166),
         onDial: const Color(0xFF07131A),
         barButton: Colors.white.withValues(alpha: 0.1),

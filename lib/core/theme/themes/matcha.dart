@@ -50,6 +50,8 @@ final matcha = AppThemeSpec(
         dialPhoto: leaf,
         dialSubtitles: Color(0xFFC0564B),
         dialQuizlet: Color(0xFF4F8A8B),
+        dialPdf: Color(0xFFB5651D),
+        pdfHighlight: Color(0xFFFFE082),
         dialFolder: honey,
         onDial: Colors.white,
         barButton: Color(0xFFF7FAF2),

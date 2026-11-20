@@ -768,6 +768,9 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
         );
   }
 
+  // TODO(words-from-pdf T15): wire the PDF import flow here; the dial item does nothing until then.
+  void _importFromPdf() {}
+
   /// words-from-subtitles: the "From subtitles" speed-dial item. Kept words
   /// go through [_addWordsFromPhoto] with no source photo, so they are
   /// ordinary rows (AC-17).
@@ -1299,6 +1302,7 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
             WordsSpeedDial(
               onTakePhoto: _takePhotoForVocabulary,
               onFromSubtitles: _importFromSubtitles,
+              onFromPdf: _importFromPdf,
               onImportFromQuizlet: _importFromQuizlet,
             ),
           ],

@@ -43,8 +43,10 @@ class AppDecor extends ThemeExtension<AppDecor> {
     this.dialPhoto = Colors.green,
     this.dialSubtitles = const Color(0xFF7E57C2),
     this.dialQuizlet = Colors.blue,
+    this.dialPdf = const Color(0xFFD84315),
     this.dialFolder = const Color(0xFFFFA000),
     this.onDial = Colors.white,
+    this.pdfHighlight = const Color(0xFFFFE082),
     this.barButton = Colors.white,
     this.onBarButton,
     this.paper = Colors.white,
@@ -137,8 +139,13 @@ class AppDecor extends ThemeExtension<AppDecor> {
   final Color dialPhoto;
   final Color dialSubtitles;
   final Color dialQuizlet;
+  final Color dialPdf;
   final Color dialFolder;
   final Color onDial;
+
+  /// The marker over a highlighted word or phrase on a PDF page (words-from-pdf);
+  /// dark text must stay readable under it.
+  final Color pdfHighlight;
 
   /// The buttons on a top bar (Rename, Next, Start); [onBarButton] null is
   /// the scheme's primary.

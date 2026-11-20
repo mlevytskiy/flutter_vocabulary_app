@@ -89,6 +89,7 @@ void main() {
             floatingActionButton: WordsSpeedDial(
               onTakePhoto: () {},
               onFromSubtitles: () {},
+              onFromPdf: () {},
               onImportFromQuizlet: onQuizlet,
             ),
           ),
@@ -101,7 +102,7 @@ void main() {
       final children =
           tester.widget<SpeedDial>(find.byType(SpeedDial)).children;
       expect(children.map((c) => c.label),
-          ['Get words from photo', 'From subtitles', 'Import from Quizlet']);
+          ['Get words from photo', 'From subtitles', 'From PDF', 'Import from Quizlet']);
       expect(children.last.backgroundColor, Colors.blue);
       expect(children.first.backgroundColor, Colors.green);
       expect(children.last.foregroundColor, Colors.white);

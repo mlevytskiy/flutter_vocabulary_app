@@ -467,6 +467,7 @@ void main() {
         floatingActionButton: WordsSpeedDial(
           onTakePhoto: () {},
           onFromSubtitles: () => tapped = true,
+          onFromPdf: () {},
           onImportFromQuizlet: () {},
         ),
       ),
