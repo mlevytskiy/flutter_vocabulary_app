@@ -16,7 +16,7 @@
 | T12 | Build the PDF settings dialog and the highlight view's bottom bar | ui | T2, T3, T11 | done |
 | T13 | Add the PDF page view with tap and drag highlights | ui | T1, T2, T3, T12 | done |
 | T14 | Add the PDF results dialog | ui | — | done |
-| T15 | Wire the PDF import flow into the Words screen | wiring | T1, T4, T9, T10, T11, T12, T13, T14 | todo |
+| T15 | Wire the PDF import flow into the Words screen | wiring | T1, T4, T9, T10, T11, T12, T13, T14 | done |
 | T16 | Document the feature and the deploy order | docs | T7, T15 | todo |
 
 ## Release notes

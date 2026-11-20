@@ -1,0 +1,341 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
+
+import '../../core/models/subtitle_import_options.dart';
+import '../../core/models/vocab_word.dart';
+import '../../core/models/word_origin.dart';
+import '../../core/models/word_pair.dart';
+import '../../core/pdf/pdf_document_reader.dart';
+import '../../core/pdf/pdf_highlight_store.dart';
+import '../../core/pdf/pdf_text_rules.dart';
+import '../../core/providers.dart';
+import '../../core/services/pdf_words_service.dart';
+import 'subtitle_import_flow.dart' show SubtitleFilmRow;
+import 'widgets/pdf_highlight_view.dart';
+import 'widgets/pdf_page_view.dart';
+import 'widgets/pdf_progress_dialog.dart';
+import 'widgets/pdf_settings_dialog.dart';
+import 'widgets/vocab_result_dialog.dart';
+
+/// The largest PDF accepted (spec AC-13, §6).
+const pdfMaxFileBytes = 50 * 1024 * 1024;
+
+/// What the PDF import needs from an opened PDF: its pages' text, the
+/// first-page picture and the pages to highlight on. A fake in tests.
+abstract interface class PdfImportFile {
+  int get pageCount;
+
+  /// Page [page]'s raw text (1-based); null when it cannot be read.
+  Future<String?> pageText(int page);
+
+  Future<Uint8List?> firstPageJpeg();
+
+  /// The highlight view's body.
+  Widget pages(BuildContext context, PdfPageViewHooks hooks);
+
+  void dispose();
+}
+
+/// Opens the chosen bytes: a usable [PdfImportFile], or the [PdfOpenResult]
+/// that says why not.
+typedef PdfFileOpener = Future<({PdfImportFile? file, PdfOpenResult? failure})> Function(
+    Uint8List bytes, String fileName);
+
+/// Where Done put the words: under a new PDF source with the new first-page
+/// picture, under an existing one that keeps its own, or nowhere (the start
+/// collection was erased, AC-20).
+enum PdfAdded { newPicture, oldPicture, nothing }
+
+/// One PDF import (words-from-pdf sad §6), from the speed dial to Done: the
+/// file chooser, the size and open checks (AC-13), the settings dialog with
+/// the saved prefs and the highlight view with the file's saved highlights —
+/// Back goes from the view to the settings with both kept (AC-24), and every
+/// change is saved (AC-18) — then the progress dialog while [PdfWordsService]
+/// picks (Cancel abandons it, AC-24), then the results dialog. Only Done with
+/// kept words changes a collection: through [addWords], or [addWordsTo] when
+/// another collection was opened since Get words (AC-20); each row gets the
+/// PDF origin and its sentence ([pdfRow]); the first-page picture is kept
+/// for the source, and the file's highlights are cleared. Every other ending
+/// leaves the collection and the highlights as they were.
+Future<void> runPdfImport({
+  required BuildContext context,
+  required WidgetRef ref,
+  required String? Function() currentCollectionId,
+  required List<String> Function() collectionWords,
+  required PdfAdded Function(List<VocabWord> words, String pdfName, String pictureFileName, SubtitleFilmRow pdfRow)
+      addWords,
+  Future<PdfAdded> Function(
+          String collectionId, List<VocabWord> words, String pdfName, String pictureFileName, SubtitleFilmRow pdfRow)?
+      addWordsTo,
+  Future<XFile?> Function()? pickFile,
+  PdfFileOpener? openPdf,
+}) async {
+  final file = await (pickFile ?? _pickPdf)();
+  if (file == null || !context.mounted) return;
+  void say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+  final size = await file.length();
+  if (!context.mounted) return;
+  if (size > pdfMaxFileBytes) return say(PdfImportMessages.tooLarge);
+
+  final bytes = await file.readAsBytes();
+  final opened = await (openPdf ?? _openWithPdfrx)(bytes, file.name);
+  if (!context.mounted) {
+    opened.file?.dispose();
+    return;
+  }
+  final pdf = opened.file;
+  if (pdf == null) {
+    return say(switch (opened.failure) {
+      PdfPasswordProtected() => PdfImportMessages.passwordProtected,
+      PdfNoText() => PdfImportMessages.noText,
+      _ => PdfImportMessages.cannotOpen,
+    });
+  }
+
+  final fileName = file.name;
+  final store = PdfHighlightStore();
+  try {
+    await _run(
+      context: context,
+      ref: ref,
+      pdf: pdf,
+      fileName: fileName,
+      size: size,
+      store: store,
+      currentCollectionId: currentCollectionId,
+      collectionWords: collectionWords,
+      addWords: addWords,
+      addWordsTo: addWordsTo,
+      say: say,
+    );
+  } finally {
+    store.unmark(fileName, size);
+    pdf.dispose();
+  }
+}
+
+Future<void> _run({
+  required BuildContext context,
+  required WidgetRef ref,
+  required PdfImportFile pdf,
+  required String fileName,
+  required int size,
+  required PdfHighlightStore store,
+  required String? Function() currentCollectionId,
+  required List<String> Function() collectionWords,
+  required PdfAdded Function(List<VocabWord>, String, String, SubtitleFilmRow) addWords,
+  required Future<PdfAdded> Function(String, List<VocabWord>, String, String, SubtitleFilmRow)? addWordsTo,
+  required void Function(String) say,
+}) async {
+  final pdfName = pdfNameOf(fileName);
+  final prefsNotifier = ref.read(pdfImportPrefsProvider.notifier);
+  await prefsNotifier.loaded;
+  var highlights = await store.load(fileName, size);
+  if (!context.mounted) return;
+
+  // Settings ↔ highlight view, until Get words (AC-24: Back keeps both).
+  PdfImportSettings? settings;
+  String text;
+  while (true) {
+    settings = await showPdfSettingsDialog(
+      context,
+      fileName: pdfName,
+      pageCount: pdf.pageCount,
+      initial: ref.read(pdfImportPrefsProvider),
+      previous: settings,
+    );
+    if (settings == null || !context.mounted) return;
+    text = await _chosenText(pdf, settings.pageFrom, settings.pageTo);
+    if (!context.mounted) return;
+    final view = await showPdfHighlightView(
+      context,
+      fileName: pdfName,
+      pageCount: pdf.pageCount,
+      maximum: settings.maximum,
+      initial: highlights,
+      collectionWords: collectionWords(),
+      chosenTextLength: text.length,
+      pageView: (context, hooks) => pdf.pages(
+        context,
+        PdfPageViewHooks(
+          highlights: hooks.highlights,
+          onHighlightsChanged: (h) {
+            hooks.onHighlightsChanged(h);
+            highlights = h;
+            store.save(fileName, size, h);
+          },
+          onTooManyWords: hooks.onTooManyWords,
+          onPageChanged: hooks.onPageChanged,
+        ),
+      ),
+    );
+    highlights = view.highlights;
+    await store.save(fileName, size, highlights);
+    if (!context.mounted) return;
+    if (view is PdfGetWords) break;
+  }
+
+  await prefsNotifier.recordUsed(settings.maximum, settings.level, settings.rules);
+  if (!context.mounted) return;
+  store.markInProgress(fileName, size);
+  final startedIn = currentCollectionId();
+  final stopwatch = Stopwatch()..start();
+  final request = ref
+      .read(pdfWordsServiceProvider)
+      .pickWords(
+        text: text,
+        // Every highlight, the ones outside the chosen pages too (AC-12b).
+        highlights: [for (final e in highlights.entries) (text: e.text, sentence: e.sentence)],
+        rules: settings.rules,
+        level: settings.level.wire,
+        maximum: settings.maximum,
+        collectionWords: collectionWords(),
+      )
+      .whenComplete(stopwatch.stop);
+
+  final outcome = await showPdfProgressDialog(context, words: request);
+  if (!context.mounted) return;
+  final PdfWordsResult result;
+  switch (outcome) {
+    case PdfProgressCancelled():
+      debugPrint('PDF: cancelled');
+      return;
+    case PdfProgressFailed(:final error):
+      debugPrint('PDF: $error');
+      say(switch (error) {
+        PdfWordsException(error: PdfWordsError.noEnglish) => PdfImportMessages.noEnglish,
+        PdfWordsException(error: PdfWordsError.tooManyImports) => PdfImportMessages.tooManyImports,
+        _ => PdfImportMessages.notPicked,
+      });
+      return;
+    case PdfProgressDone(result: final done):
+      result = done;
+  }
+
+  final kept = await showPdfResultDialog(
+    context,
+    words: [
+      for (final w in result.words)
+        PdfResultWord(
+          word: w.word,
+          translation: w.translation,
+          definition: w.definition,
+          context: w.context,
+          highlight: w.highlight,
+          inCollection: w.inCollection,
+        ),
+    ],
+    pdfName: pdfName,
+    infoLine: pdfInfoLine(
+      model: SubtitleModel.byId(result.model) ?? SubtitleModel.sonnet5,
+      elapsed: stopwatch.elapsed,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+    ),
+  );
+  // AC-19: closed, or nothing kept: nothing added, the highlights stay.
+  if (kept == null || kept.isEmpty || !context.mounted) return;
+
+  final photos = ref.read(sourcePhotoStoreProvider);
+  final jpeg = await pdf.firstPageJpeg();
+  final picture = jpeg == null ? null : await photos.keep(jpeg);
+  if (!context.mounted) {
+    if (picture != null) await photos.delete(picture);
+    return;
+  }
+  final words = [
+    for (final w in kept)
+      VocabWord(
+        word: w.word,
+        translation: w.translation.isEmpty ? null : w.translation,
+        description: w.definition.isEmpty ? null : w.definition,
+        context: w.context.isEmpty ? null : w.context,
+      ),
+  ];
+  final contexts = {for (final w in kept) w.word.trim().toLowerCase(): w.context};
+  WordPair row(WordPair r) => pdfRow(r, pdfName: pdfName, contexts: contexts);
+  final pictureFileName = picture?.fileName ?? '';
+
+  final PdfAdded added;
+  if (startedIn != null && currentCollectionId() != startedIn) {
+    // Another collection was opened since Get words (AC-20, ADR-0006).
+    added = await addWordsTo?.call(startedIn, words, pdfName, pictureFileName, row) ?? PdfAdded.nothing;
+  } else {
+    added = addWords(words, pdfName, pictureFileName, row);
+  }
+  if (added != PdfAdded.newPicture && picture != null) await photos.delete(picture);
+  if (added != PdfAdded.nothing) await store.clear(fileName, size);
+}
+
+/// The clean text of pages [from]–[to], a blank line between pages.
+Future<String> _chosenText(PdfImportFile pdf, int from, int to) async {
+  final pages = <String>[];
+  for (var p = from; p <= to; p++) {
+    final raw = await pdf.pageText(p);
+    final clean = raw == null ? '' : cleanText(raw);
+    if (clean.isNotEmpty) pages.add(clean);
+  }
+  return pages.join('\n\n');
+}
+
+/// The PDF's name as the learner sees it: the file name without ".pdf".
+String pdfNameOf(String fileName) {
+  final bare = fileName.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '').trim();
+  return bare.isEmpty ? fileName : bare;
+}
+
+/// [row] with the PDF origin named [pdfName] and, as its `source` context,
+/// the sentence the word came from in [contexts] (keyed by the lower-case
+/// word); returns the same row.
+WordPair pdfRow(WordPair row, {required String pdfName, required Map<String, String> contexts}) {
+  final sentence = (contexts[row.word.trim().toLowerCase()] ?? '').trim();
+  return row
+    ..origin = (WordOrigin()
+      ..typeOfSource = SourceType.pdf
+      ..movieName = pdfName)
+    ..context = sentence
+    ..contextKind = sentence.isEmpty ? ContextKind.none : ContextKind.source;
+}
+
+Future<XFile?> _pickPdf() => openFile(acceptedTypeGroups: const [
+      XTypeGroup(
+        label: 'PDF',
+        extensions: ['pdf'],
+        mimeTypes: ['application/pdf'],
+        uniformTypeIdentifiers: ['com.adobe.pdf'],
+      ),
+    ]);
+
+Future<({PdfImportFile? file, PdfOpenResult? failure})> _openWithPdfrx(Uint8List bytes, String fileName) async {
+  await pdfrxFlutterInitialize();
+  final result = await PdfDocumentReader().open(bytes, sourceName: fileName);
+  return switch (result) {
+    PdfOpened() => (file: _PdfrxFile(result), failure: null),
+    _ => (file: null, failure: result),
+  };
+}
+
+class _PdfrxFile implements PdfImportFile {
+  _PdfrxFile(this._opened);
+  final PdfOpened _opened;
+
+  @override
+  int get pageCount => _opened.pageCount;
+
+  @override
+  Future<String?> pageText(int page) async => (await _opened.pageText(page))?.fullText;
+
+  @override
+  Future<Uint8List?> firstPageJpeg() => _opened.firstPageJpeg();
+
+  @override
+  Widget pages(BuildContext context, PdfPageViewHooks hooks) => PdfPagesView(document: _opened.document, hooks: hooks);
+
+  @override
+  void dispose() => _opened.dispose();
+}

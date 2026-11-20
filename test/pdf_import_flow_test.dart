@@ -1,0 +1,470 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:flutter_vocabulary_app/core/models/session_source.dart';
+import 'package:flutter_vocabulary_app/core/models/vocab_word.dart';
+import 'package:flutter_vocabulary_app/core/models/word_origin.dart';
+import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
+import 'package:flutter_vocabulary_app/core/pdf/pdf_document_reader.dart';
+import 'package:flutter_vocabulary_app/core/pdf/pdf_highlight_store.dart';
+import 'package:flutter_vocabulary_app/core/pdf/pdf_highlights.dart';
+import 'package:flutter_vocabulary_app/core/providers.dart';
+import 'package:flutter_vocabulary_app/core/services/pdf_words_service.dart';
+import 'package:flutter_vocabulary_app/core/services/source_photo_store.dart';
+import 'package:flutter_vocabulary_app/features/words/pdf_import_flow.dart';
+import 'package:flutter_vocabulary_app/features/words/subtitle_import_flow.dart' show SubtitleFilmRow;
+import 'package:flutter_vocabulary_app/features/words/widgets/pdf_highlight_view.dart';
+
+/// words-from-pdf T15: the From PDF flow — file checks, settings ↔ highlight
+/// view, progress, results, Done (sad §6) — with a fake PDF, service and pick.
+class FakePdfWords extends PdfWordsService {
+  final calls = <Map<String, Object>>[];
+  Completer<PdfWordsResult>? pending;
+
+  @override
+  Future<PdfWordsResult> pickWords({
+    required String text,
+    required List<({String text, String sentence})> highlights,
+    required String rules,
+    required String level,
+    required int maximum,
+    required List<String> collectionWords,
+  }) {
+    calls.add({
+      'text': text,
+      'highlights': highlights,
+      'rules': rules,
+      'level': level,
+      'maximum': maximum,
+      'collectionWords': collectionWords,
+    });
+    pending = Completer();
+    return pending!.future;
+  }
+}
+
+class FakePhotos extends SourcePhotoStore {
+  final kept = <SessionSource>[];
+  final deleted = <SessionSource>[];
+
+  @override
+  Future<SessionSource?> keep(Uint8List bytes, {DateTime? takenAt}) async {
+    final s = SessionSource()
+      ..id = 'pic${kept.length}'
+      ..fileName = 'pic${kept.length}.jpg';
+    kept.add(s);
+    return s;
+  }
+
+  @override
+  Future<void> delete(SessionSource photo) async => deleted.add(photo);
+}
+
+/// A PDF of [pageCount] pages; page n reads "Page n text."; the body is a
+/// row of buttons that highlight words.
+class FakePdf implements PdfImportFile {
+  FakePdf(this.pageCount);
+  @override
+  final int pageCount;
+  bool disposed = false;
+
+  @override
+  Future<String?> pageText(int page) async => 'Page $page text.';
+
+  @override
+  Future<Uint8List?> firstPageJpeg() async => Uint8List.fromList([1, 2, 3]);
+
+  @override
+  Widget pages(BuildContext context, PdfPageViewHooks hooks) => Column(children: [
+        TextButton(
+          onPressed: () => hooks.onHighlightsChanged(hooks.highlights.tap(1, 0, 7, 'osmosis', 'Osmosis is slow.')),
+          child: const Text('add osmosis'),
+        ),
+        TextButton(
+          onPressed: () => hooks.onHighlightsChanged(hooks.highlights.tap(60, 0, 9, 'reluctant', 'He was reluctant.')),
+          child: const Text('add page 60'),
+        ),
+      ]);
+
+  @override
+  void dispose() => disposed = true;
+}
+
+PdfWordsResult answer(List<PdfPickedWord> words) => PdfWordsResult(
+      words: words,
+      model: 'claude-sonnet-5',
+      aiDuration: const Duration(seconds: 3),
+      inputTokens: 5000,
+      outputTokens: 1000,
+    );
+
+const osmosis = PdfPickedWord(
+    word: 'osmosis', translation: 'осмос', definition: 'Water moving.', context: 'Osmosis is slow.', highlight: true, inCollection: false);
+const tide = PdfPickedWord(
+    word: 'tide', translation: 'приплив', definition: 'Sea rising.', context: 'The tide came.', highlight: false, inCollection: false);
+
+XFile pdfFile({String name = 'Biology notes.pdf', int? length}) =>
+    XFile.fromData(Uint8List.fromList([37, 80, 68, 70]), name: name, path: name, length: length);
+
+void main() {
+  late FakePdfWords service;
+  late FakePhotos photos;
+  late FakePdf pdf;
+  late PdfOpenResult? failure;
+  late int opened;
+  late String collectionId;
+  late List<({List<VocabWord> words, String name, String picture, SubtitleFilmRow row})> added;
+  late List<({String id, List<VocabWord> words, String name, String picture})> addedLate;
+  late PdfAdded addResult;
+  late XFile? picked;
+
+  Future<void> pumpHost(WidgetTester tester, {int pageCount = 3}) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    service = FakePdfWords();
+    photos = FakePhotos();
+    pdf = FakePdf(pageCount);
+    failure = null;
+    opened = 0;
+    collectionId = 'col-A';
+    added = [];
+    addedLate = [];
+    addResult = PdfAdded.newPicture;
+    picked = pdfFile();
+    final container = ProviderContainer(overrides: [
+      pdfWordsServiceProvider.overrideWithValue(service),
+      sourcePhotoStoreProvider.overrideWithValue(photos),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () => runPdfImport(
+                context: context,
+                ref: ref,
+                currentCollectionId: () => collectionId,
+                collectionWords: () => ['tide'],
+                addWords: (words, name, picture, row) {
+                  added.add((words: words, name: name, picture: picture, row: row));
+                  return addResult;
+                },
+                addWordsTo: (id, words, name, picture, row) async {
+                  addedLate.add((id: id, words: words, name: name, picture: picture));
+                  return addResult;
+                },
+                pickFile: () async => picked,
+                openPdf: (bytes, name) async {
+                  opened++;
+                  return failure == null ? (file: pdf, failure: null) : (file: null, failure: failure);
+                },
+              ),
+              child: const Text('import'),
+            ),
+          ),
+        ),
+      ),
+    ));
+  }
+
+  Future<void> toHighlightView(WidgetTester tester) async {
+    await tester.tap(find.text('import'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> getWords(WidgetTester tester) async {
+    await tester.tap(find.text('Get words'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<PdfHighlights> stored([String name = 'Biology notes.pdf', int size = 4]) =>
+      PdfHighlightStore().load(name, size);
+
+  group('AC-13: the file messages', () {
+    testWidgets('over 50 MB: too large, the PDF is never opened; 50 MB exactly opens', (tester) async {
+      await pumpHost(tester);
+      picked = pdfFile(length: 50 * 1024 * 1024 + 1);
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(find.text(PdfImportMessages.tooLarge), findsOneWidget);
+      expect(opened, 0);
+
+      picked = pdfFile(length: 50 * 1024 * 1024);
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+      expect(find.text('Next'), findsOneWidget, reason: 'the settings dialog opens');
+    });
+
+    for (final c in [
+      (const PdfDamaged(), PdfImportMessages.cannotOpen),
+      (const PdfPasswordProtected(), PdfImportMessages.passwordProtected),
+      (const PdfNoText(2), PdfImportMessages.noText),
+    ]) {
+      testWidgets('${c.$1.runtimeType}: "${c.$2}", no settings dialog', (tester) async {
+        await pumpHost(tester);
+        failure = c.$1;
+        await tester.tap(find.text('import'));
+        await tester.pumpAndSettle();
+        expect(find.text(c.$2), findsOneWidget);
+        expect(find.text('Next'), findsNothing);
+        expect(added, isEmpty);
+      });
+    }
+
+    testWidgets('no file chosen: nothing happens', (tester) async {
+      await pumpHost(tester);
+      picked = null;
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(opened, 0);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('no English text on the chosen pages: its message, highlights kept', (tester) async {
+      await pumpHost(tester);
+      await toHighlightView(tester);
+      await tester.tap(find.text('add osmosis'));
+      await tester.pump();
+      await getWords(tester);
+      service.pending!.completeError(PdfWordsException(PdfWordsError.noEnglish, 'test'));
+      await tester.pumpAndSettle();
+      expect(find.text(PdfImportMessages.noEnglish), findsOneWidget);
+      expect((await stored()).entries.map((e) => e.text), ['osmosis']);
+    });
+  });
+
+  testWidgets('AC-06, AC-07: progress, results, Done adds the kept rows under one PDF source', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    await getWords(tester);
+    expect(find.text('Picking words from the PDF…'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    final call = service.calls.single;
+    expect(call['text'], 'Page 1 text.\n\nPage 2 text.\n\nPage 3 text.');
+    expect(call['highlights'], [(text: 'osmosis', sentence: 'Osmosis is slow.')]);
+    expect(call['maximum'], 20);
+    expect(call['collectionWords'], ['tide']);
+    expect(call['level'], isA<String>());
+
+    service.pending!.complete(answer([osmosis, tide]));
+    await tester.pumpAndSettle();
+    expect(find.text('Picking words from the PDF…'), findsNothing);
+    expect(find.text('Biology notes'), findsOneWidget, reason: 'the results dialog names the PDF');
+    expect(find.textContaining('Sonnet 5 · '), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    final a = added.single;
+    expect(a.name, 'Biology notes');
+    expect(a.words.map((w) => w.word), ['osmosis', 'tide']);
+    expect(a.picture, 'pic0.jpg');
+    expect(photos.kept, hasLength(1));
+    expect(photos.deleted, isEmpty);
+    final row = a.row(WordPair(word: 'tide', translation: 'приплив'));
+    expect(row.origin.typeOfSource, SourceType.pdf);
+    expect(row.origin.movieName, 'Biology notes');
+    expect(row.context, 'The tide came.');
+    expect(row.contextKind, ContextKind.source);
+    expect((await stored()).isEmpty, isTrue, reason: 'Done that adds words clears the highlights (AC-18)');
+    expect(pdf.disposed, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('pdf_maximum'), 20, reason: 'Get words records the prefs');
+  });
+
+  testWidgets('AC-07: an existing PDF source is reused, so the new picture is dropped', (tester) async {
+    await pumpHost(tester);
+    addResult = PdfAdded.oldPicture;
+    await toHighlightView(tester);
+    await getWords(tester);
+    service.pending!.complete(answer([tide]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(added, hasLength(1));
+    expect(photos.deleted.map((p) => p.fileName), ['pic0.jpg']);
+  });
+
+  testWidgets('AC-20: another collection is current at Done: the words go to the start one', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await getWords(tester);
+    service.pending!.complete(answer([tide]));
+    await tester.pumpAndSettle();
+    collectionId = 'col-B';
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(added, isEmpty);
+    expect(addedLate.single.id, 'col-A');
+    expect(addedLate.single.name, 'Biology notes');
+  });
+
+  testWidgets('AC-12b: a highlight outside the chosen pages is sent with its sentence', (tester) async {
+    await pumpHost(tester, pageCount: 80);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add page 60'));
+    await tester.pump();
+    await getWords(tester);
+    final call = service.calls.single;
+    expect(call['highlights'], [(text: 'reluctant', sentence: 'He was reluctant.')]);
+    final text = call['text'] as String;
+    expect(text, contains('Page 50 text.'));
+    expect(text, isNot(contains('Page 51 text.')));
+  });
+
+  testWidgets('AC-17: the service fails: message, nothing added, highlights kept', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    await getWords(tester);
+    service.pending!.completeError(PdfWordsException(PdfWordsError.notPicked, 'timeout'));
+    await tester.pumpAndSettle();
+    expect(find.text(PdfImportMessages.notPicked), findsOneWidget);
+    expect(find.text('Picking words from the PDF…'), findsNothing);
+    expect(added, isEmpty);
+    expect(photos.kept, isEmpty);
+    expect((await stored()).entries.map((e) => e.text), ['osmosis']);
+  });
+
+  testWidgets('AC-16: too many imports has its own message', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await getWords(tester);
+    service.pending!.completeError(PdfWordsException(PdfWordsError.tooManyImports, '429'));
+    await tester.pumpAndSettle();
+    expect(find.text(PdfImportMessages.tooManyImports), findsOneWidget);
+  });
+
+  testWidgets('AC-18, AC-24: Back keeps the highlights; the same file reopens with them; Done clears them', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    expect((await stored()).entries, hasLength(1), reason: 'saved on every change');
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsOneWidget, reason: 'Back is the settings dialog');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 highlighted · up to 20 words'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next'), findsNothing);
+    expect(pdf.disposed, isTrue);
+
+    pdf = FakePdf(3);
+    await toHighlightView(tester);
+    expect(find.text('1 highlighted · up to 20 words'), findsOneWidget, reason: 'same name and size');
+    await getWords(tester);
+    service.pending!.complete(answer([osmosis]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    pdf = FakePdf(3);
+    await toHighlightView(tester);
+    expect(find.text('0 highlighted · up to 20 words'), findsOneWidget);
+  });
+
+  testWidgets('AC-18: another file has its own highlights', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    picked = pdfFile(name: 'Other.pdf');
+    pdf = FakePdf(3);
+    await toHighlightView(tester);
+    expect(find.text('0 highlighted · up to 20 words'), findsOneWidget);
+  });
+
+  testWidgets('AC-19: closing the results dialog adds nothing and keeps the highlights', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    await getWords(tester);
+    service.pending!.complete(answer([osmosis, tide]));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+    expect(added, isEmpty);
+    expect(photos.kept, isEmpty);
+    expect((await stored()).entries, hasLength(1));
+  });
+
+  testWidgets('AC-19: Done with every word removed adds nothing and keeps the highlights', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    await getWords(tester);
+    service.pending!.complete(answer([tide]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(added, isEmpty);
+    expect((await stored()).entries, hasLength(1));
+  });
+
+  testWidgets('AC-24: Cancel in the progress dialog: a late reply is ignored, highlights kept', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await tester.tap(find.text('add osmosis'));
+    await tester.pump();
+    await getWords(tester);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Picking words from the PDF…'), findsNothing);
+    service.pending!.complete(answer([osmosis, tide]));
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing, reason: 'no results dialog after cancel');
+    expect(added, isEmpty);
+    expect(find.byType(SnackBar), findsNothing);
+    expect((await stored()).entries, hasLength(1));
+  });
+
+  testWidgets('AC-24: the back gesture in the progress dialog cancels too', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await getWords(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Picking words from the PDF…'), findsNothing);
+    service.pending!.complete(answer([tide]));
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing);
+    expect(added, isEmpty);
+  });
+
+  test('pdfNameOf drops the .pdf ending', () {
+    expect(pdfNameOf('Biology notes.pdf'), 'Biology notes');
+    expect(pdfNameOf('Notes.PDF'), 'Notes');
+    expect(pdfNameOf('plain'), 'plain');
+  });
+}

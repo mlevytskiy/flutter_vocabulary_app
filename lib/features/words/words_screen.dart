@@ -33,6 +33,7 @@ import 'photo_panel/photo_panel.dart';
 import 'photo_panel/photo_panel_host.dart';
 import 'photo_panel/photos_with_words.dart';
 import 'photo_panel/row_jump.dart';
+import 'pdf_import_flow.dart';
 import 'quizlet_import_flow.dart';
 import 'subtitle_import_flow.dart';
 import 'widgets/photo_source_dialog.dart';
@@ -768,8 +769,41 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
         );
   }
 
-  // TODO(words-from-pdf T15): wire the PDF import flow here; the dial item does nothing until then.
-  void _importFromPdf() {}
+  /// words-from-pdf: the "From PDF" speed-dial item. On Done the PDF joins
+  /// the session's sources with its first-page picture (or the source of the
+  /// same name is reused, keeping its own picture), and the kept words are
+  /// appended pointing at it (AC-07, AC-20).
+  Future<void> _importFromPdf() => runPdfImport(
+        context: context,
+        ref: ref,
+        currentCollectionId: () => ref.read(wordsProvider).value?.collectionId,
+        collectionWords: () => [
+          for (final pair in ref.read(wordsProvider).value?.words ?? const <WordPair>[])
+            if (pair.word.trim().isNotEmpty && pair.word.trim().length <= 500) pair.word.trim(),
+        ].take(500).toList(),
+        addWords: (words, name, picture, pdfRow) {
+          if (!mounted) return PdfAdded.nothing;
+          final reused = _hasPdfSource(ref.read(wordsProvider).value?.sources, name);
+          final sourceId =
+              ref.read(wordsProvider.notifier).upsertPdfSource(name, pictureFileName: picture);
+          _addWordsFromPhoto(words, sourceId: sourceId, filmRow: pdfRow);
+          return reused ? PdfAdded.oldPicture : PdfAdded.newPicture;
+        },
+        addWordsTo: (collectionId, words, name, picture, pdfRow) async {
+          if (!mounted) return PdfAdded.nothing;
+          final before = await (await ref.read(collectionStoreProvider.future)).byId(collectionId);
+          final added = await ref.read(wordsProvider.notifier).addWordsTo(
+                collectionId,
+                [for (final w in words) pdfRow(wordPairFromPhoto(w))],
+                pdf: (name: name, pictureFileName: picture),
+              );
+          if (!added) return PdfAdded.nothing;
+          return _hasPdfSource(before?.sources, name) ? PdfAdded.oldPicture : PdfAdded.newPicture;
+        },
+      );
+
+  static bool _hasPdfSource(List<SessionSource>? sources, String name) =>
+      sources?.any((s) => s.kind == SourceKind.pdf && s.name == name) ?? false;
 
   /// words-from-subtitles: the "From subtitles" speed-dial item. Kept words
   /// go through [_addWordsFromPhoto] with no source photo, so they are
