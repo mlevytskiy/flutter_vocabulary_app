@@ -1,0 +1,21 @@
+{
+ "title": "My travel blog",
+ "blocks": [
+  {
+   "tag": "P",
+   "text": "Last summer I took the night train from Vienna to Venice and wrote down everything I saw on the way."
+  },
+  {
+   "tag": "P",
+   "text": "The conductor brought coffee at dawn, and the Alps appeared in the window like a painting nobody had finished."
+  },
+  {
+   "tag": "H3",
+   "text": "Day two"
+  },
+  {
+   "tag": "P",
+   "text": "Venice was crowded, but the small streets behind the fish market stayed calm and smelled of bread."
+  }
+ ]
+}

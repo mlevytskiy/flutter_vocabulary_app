@@ -1,0 +1,21 @@
+{
+ "title": "Before you continue",
+ "blocks": [
+  {
+   "tag": "H1",
+   "text": "Before you continue"
+  },
+  {
+   "tag": "P",
+   "text": "We use cookies and data to deliver and maintain our services."
+  },
+  {
+   "tag": "P",
+   "text": "Accept all"
+  },
+  {
+   "tag": "P",
+   "text": "Reject all"
+  }
+ ]
+}
