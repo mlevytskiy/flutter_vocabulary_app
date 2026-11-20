@@ -62,14 +62,19 @@ flowchart TD
     D -->|no| E[phrase highlighted, covered highlights replaced]
     D -->|yes| F[first 6 words highlighted, note: up to 6 words]
     A -->|same text highlighted again| G[still one entry, counts once]
+    A -->|tap a word right next to a highlight, same line| H{phrase up to 6 words?}
+    H -->|yes| I[joined into one phrase]
+    H -->|no| J[new one-word entry, note: up to 6 words]
     B --> A
     C --> A
     E --> A
     F --> A
     G --> A
+    I --> A
+    J --> A
 ```
 
-In the highlight view a tap on a plain word highlights it and raises the counter. A tap on a highlighted word, or inside a highlighted phrase, removes the whole entry. A long-press drag on one page highlights a phrase and replaces any highlights it covers. A drag over more than 6 words keeps the first 6 and shows a short note. Highlighting text that is already an entry somewhere else keeps one entry. Broken-line words and joined letters show as clean words in the counter's list.
+In the highlight view a tap on a plain word highlights it and raises the counter. A tap on a highlighted word, or inside a highlighted phrase, removes the whole entry. A long-press drag on one page highlights a phrase and replaces any highlights it covers. A drag over more than 6 words keeps the first 6 and shows a short note. Highlighting text that is already an entry somewhere else keeps one entry. A tap on a word that stands right next to a highlight on the same line, with only spaces between, joins it into one phrase (either side, or both sides at once) while the phrase stays within 6 words; a 7th word starts a new entry and shows the 6-word note; a comma, a full stop or a line break between keeps the words apart (owner, 2026-11-20). Broken-line words and joined letters show as clean words in the counter's list.
 
 ### Flow: US-03 — Tell the AI what I need
 
@@ -156,5 +161,5 @@ After Done, the photo panel and the Notes page show the PDF source as a tile wit
 | AC-22 | Flow US-07 | |
 | AC-23 | N/A: the other imports' flows are unchanged | |
 | AC-24 | Flow US-01 → cancel or back; Flow US-05 | |
-| AC-25 | Flow US-02 → same text again / tap inside a phrase / drag replaces | |
+| AC-25 | Flow US-02 → same text again / tap inside a phrase / drag replaces / tap next to a highlight | |
 | AC-26 | N/A: limit and matching rules; seen as Get words on/off and the SCR-05 mark | |

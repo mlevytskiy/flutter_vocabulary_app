@@ -100,6 +100,16 @@ void main() {
     expect(h.highlights.isEmpty, isTrue);
   });
 
+  testWidgets('adjacent taps join into one phrase (owner, 2026-11-20, AC-25)', (tester) async {
+    final h = await pumpView(tester);
+    for (final w in ['take', 'into', 'account']) {
+      await tester.tapAt(at(h, indexOf(w) + 1));
+      await settle(tester);
+    }
+    expect(h.highlights.entries.map((e) => e.text), ['take into account']);
+    expect(h.highlights.entries.single.sentence, _sentence);
+  });
+
   testWidgets('a long press and a drag highlight the phrase (AC-04)', (tester) async {
     final h = await pumpView(tester);
     final g = await tester.startGesture(at(h, indexOf('take') + 1));

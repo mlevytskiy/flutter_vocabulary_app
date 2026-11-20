@@ -11,7 +11,9 @@ import 'pdf_highlight_view.dart';
 
 /// The highlight view's body (words-from-pdf SCR-07, ADR-0003): the pdfrx
 /// viewer with its text selection off. A tap highlights or removes the word
-/// under it; a long press and a drag highlight up to 6 words on one page.
+/// under it, and a word tapped right next to a highlight on the same line
+/// joins it into a phrase; a long press and a drag highlight up to 6 words on
+/// one page.
 /// Highlights are painted under the text in [AppDecor.pdfHighlight]; the PDF
 /// itself is never changed.
 class PdfPagesView extends StatefulWidget {
@@ -84,8 +86,10 @@ class _PdfPagesViewState extends State<PdfPagesView> {
     if (word == null) return;
     final (s, e) = word;
     final hooks = widget.hooks;
-    hooks.onHighlightsChanged(hooks.highlights.tap(hit.page.pageNumber, s, e,
-        cleanText(text.fullText.substring(s, e)), sentenceAround(text.fullText, s, e)));
+    // A word next to a highlight on the same line joins it (owner, 2026-11-20).
+    final tapped = hooks.highlights.tapOnPage(hit.page.pageNumber, s, e, text.fullText);
+    if (tapped.tooManyWords) hooks.onTooManyWords();
+    hooks.onHighlightsChanged(tapped.highlights);
   }
 
   Future<void> _startDrag(PdfPageHitTestResult hit) async {

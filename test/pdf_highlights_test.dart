@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_highlights.dart';
+import 'package:flutter_vocabulary_app/core/pdf/pdf_text_rules.dart';
 
 PdfHighlights tap(PdfHighlights h, int page, int s, int e, String text,
         [String sentence = 'S.']) =>
@@ -91,6 +92,97 @@ void main() {
     expect(h.tap(2, 0, 3, 'one more', '').tooManyEntries, isTrue);
     expect(PdfHighlights.empty.tap(1, 0, 100, 'x' * 100, '').hasTooLongEntry, isFalse);
     expect(PdfHighlights.empty.tap(1, 0, 101, 'x' * 101, '').hasTooLongEntry, isTrue);
+  });
+
+  group('adjacent taps make a phrase (owner, 2026-11-20, AC-25)', () {
+    const page = 'We must take into account the cost. Water moves by osmosis, slowly here.\nNext line.';
+    (int, int) at(String word) {
+      final s = page.indexOf(word);
+      return (s, s + word.length);
+    }
+
+    ({PdfHighlights highlights, bool tooManyWords}) tapWord(PdfHighlights h, String word, {int p = 1}) {
+      final (s, e) = at(word);
+      return h.tapOnPage(p, s, e, page);
+    }
+
+    PdfHighlights tapAll(List<String> words, [PdfHighlights h = PdfHighlights.empty]) {
+      for (final w in words) {
+        h = tapWord(h, w).highlights;
+      }
+      return h;
+    }
+
+    test('"take" then "into" then "account" is one entry "take into account"', () {
+      final h = tapAll(['take', 'into', 'account']);
+      expect(h.entries.map((e) => e.text), ['take into account']);
+      final place = h.entries.single.first;
+      expect((place.start, place.end), (at('take').$1, at('account').$2));
+      expect(h.entries.single.sentence, 'We must take into account the cost.');
+    });
+
+    test('joins on the left side too', () {
+      final h = tapAll(['account', 'into', 'take']);
+      expect(h.entries.map((e) => e.text), ['take into account']);
+    });
+
+    test('a word between two adjacent entries joins all three', () {
+      final h = tapAll(['take', 'account', 'into']);
+      expect(h.entries.map((e) => e.text), ['take into account']);
+    });
+
+    test('"osmosis," then the next word stay separate', () {
+      final h = tapAll(['osmosis', 'slowly']);
+      expect(h.entries.map((e) => e.text), ['osmosis', 'slowly']);
+    });
+
+    test('words on two lines stay separate', () {
+      final h = tapAll(['here', 'Next']);
+      expect(h.entries.map((e) => e.text), ['here', 'Next']);
+    });
+
+    test('the same offsets on another page do not join', () {
+      var h = tapWord(PdfHighlights.empty, 'take').highlights;
+      h = tapWord(h, 'into', p: 2).highlights;
+      expect(h.entries, hasLength(2));
+    });
+
+    test('a 7th adjacent word starts a new entry and says so', () {
+      const seven = 'one two three four five six seven';
+      var h = PdfHighlights.empty;
+      var too = false;
+      for (final w in seven.split(' ')) {
+        final s = seven.indexOf(w);
+        final r = h.tapOnPage(1, s, s + w.length, seven);
+        h = r.highlights;
+        too = r.tooManyWords;
+      }
+      expect(h.entries.map((e) => e.text), ['one two three four five six', 'seven']);
+      expect(too, isTrue);
+    });
+
+    test('a joined word keeps its other places as their own entry', () {
+      const twice = 'osmosis here. Then osmosis again.';
+      var h = PdfHighlights.empty.tapOnPage(1, 0, 7, twice).highlights;
+      h = h.tapOnPage(1, 19, 26, twice).highlights; // same text: one entry, two places
+      expect(h.entries.single.places, hasLength(2));
+      h = h.tapOnPage(1, 27, 32, twice).highlights; // "again" next to the second place
+      expect(h.entries.map((e) => e.text), ['osmosis', 'osmosis again']);
+      expect(h.entries.first.places, hasLength(1));
+    });
+
+    test('a tap on a word inside a joined phrase removes the whole entry', () {
+      final h = tapWord(tapAll(['take', 'into', 'account']), 'into').highlights;
+      expect(h.entries, isEmpty);
+    });
+
+    test('isWordGap: only spaces or tabs', () {
+      expect(isWordGap('a b', 1, 2), isTrue);
+      expect(isWordGap('a \t b', 1, 4), isTrue);
+      expect(isWordGap('a, b', 1, 3), isFalse);
+      expect(isWordGap('a\nb', 1, 2), isFalse);
+      expect(isWordGap('ab', 1, 1), isFalse);
+    });
   });
 }
 

@@ -129,7 +129,8 @@ The + menu's "From PDF" (speed-dial item, `AppDecor.dialPdf`) runs `runPdfImport
 `features/words/pdf_import_flow.dart`: choose a file, `PdfDocumentReader` (pdfrx 2.11.0) opens it and
 refuses a password-protected, damaged or text-less file with a message on the Words screen. Then
 the settings dialog (maximum, level, pages, an editable Rules prompt of 800 characters with Reset to
-default), the highlight view (a tap highlights a word, a long-press drag up to 6 words; the highlight is
+default), the highlight view (a tap highlights a word, and a tap right next to a highlight on the same line joins it into a
+phrase, `PdfHighlights.tapOnPage`; a long-press drag up to 6 words; the highlight is
 drawn under the text in `AppDecor.pdfHighlight`), a progress dialog, the results dialog and Done.
 
 What goes to the Worker (`POST /pdf/words`, `PdfWordsService`): the cleaned text of the chosen pages

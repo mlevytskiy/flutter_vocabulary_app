@@ -1,6 +1,8 @@
 // The learner's highlights in one PDF (words-from-pdf T3): one entry per
 // text, in PDF order. Immutable; every change returns a new value.
 
+import 'pdf_text_rules.dart';
+
 /// Where a highlight stands: a page (1-based) and a character range in that
 /// page's text, end exclusive.
 class PdfPlace {
@@ -77,6 +79,64 @@ class PdfHighlights {
       return PdfHighlights._([for (final e in entries) if (!hit.contains(e)) e]);
     }
     return _add(page, start, end, text, sentence, entries);
+  }
+
+  /// A tap on the word at [start, end) of [page], whose text is [pageText]
+  /// (owner, 2026-11-20, AC-25): a word inside an entry removes that entry;
+  /// a word standing right next to an entry's place on the same line (only
+  /// spaces or tabs between, see [isWordGap]) extends it into one phrase —
+  /// on either side, or both when the word sits between two — while the
+  /// phrase stays within [pdfMaxHighlightWords]; else the word is added on
+  /// its own. [tooManyWords] is true when a join was refused for the limit.
+  ({PdfHighlights highlights, bool tooManyWords}) tapOnPage(int page, int start, int end, String pageText) {
+    PdfHighlights word() =>
+        tap(page, start, end, cleanText(pageText.substring(start, end)), sentenceAround(pageText, start, end));
+    if (entries.any((e) => e.places.any((p) => p.overlaps(page, start, end)))) {
+      return (highlights: word(), tooManyWords: false);
+    }
+    PdfPlace? left, right;
+    for (final e in entries) {
+      for (final p in e.places) {
+        if (p.page != page) continue;
+        if (p.end <= start && isWordGap(pageText, p.end, start)) left = p;
+        if (p.start >= end && isWordGap(pageText, end, p.start)) right = p;
+      }
+    }
+    if (left == null && right == null) return (highlights: word(), tooManyWords: false);
+    bool fits(PdfPlace? l, PdfPlace? r) =>
+        wordCount(pageText, l?.start ?? start, r?.end ?? end) <= pdfMaxHighlightWords;
+    final (PdfPlace?, PdfPlace?)? join = fits(left, right)
+        ? (left, right)
+        : left != null && fits(left, null)
+            ? (left, null)
+            : right != null && fits(null, right)
+                ? (null, right)
+                : null;
+    if (join == null) return (highlights: word(), tooManyWords: true);
+    final (l, r) = join;
+    final joined = [l, r].whereType<PdfPlace>().toSet();
+    // The joined places leave their entries; an entry with no place left goes.
+    final kept = <PdfHighlightEntry>[];
+    for (final e in entries) {
+      final rest = [for (final p in e.places) if (!joined.contains(p)) p];
+      if (rest.length == e.places.length) {
+        kept.add(e);
+      } else if (rest.isNotEmpty) {
+        kept.add(PdfHighlightEntry(
+          text: e.text,
+          places: rest,
+          // Only this page's text is at hand: another page's place keeps the sentence.
+          sentence: e.first == rest.first || rest.first.page != page
+              ? e.sentence
+              : sentenceAround(pageText, rest.first.start, rest.first.end),
+        ));
+      }
+    }
+    final s = l?.start ?? start, t = r?.end ?? end;
+    return (
+      highlights: _add(page, s, t, cleanText(pageText.substring(s, t)), sentenceAround(pageText, s, t), kept),
+      tooManyWords: false,
+    );
   }
 
   /// A drag over the phrase at [start, end) of [page]: the entries with a

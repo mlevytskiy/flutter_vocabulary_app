@@ -50,6 +50,18 @@ String cleanText(String text) {
 
 bool _isSpace(String ch) => ch.trim().isEmpty;
 
+/// True when [from, to) of [text] is one or more spaces or tabs only — two
+/// words on the same line with nothing else between them (owner, 2026-11-20).
+bool isWordGap(String text, int from, int to) =>
+    from >= 0 && to <= text.length && from < to && RegExp(r'^[ \t]+$').hasMatch(text.substring(from, to));
+
+/// How many words [start, end) of [text] holds.
+int wordCount(String text, int start, int end) {
+  final a = start < 0 ? 0 : start;
+  final b = end > text.length ? text.length : end;
+  return a >= b ? 0 : _word.allMatches(text.substring(a, b)).length;
+}
+
 /// The words inside [start, end) cut to the first [pdfMaxHighlightWords]:
 /// the span's own start and end, and whether words were cut off. Null when
 /// the range holds no word.
