@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -59,16 +60,19 @@ enum PdfAdded { newPicture, oldPicture, nothing }
 /// kept words changes a collection: through [addWords], or [addWordsTo] when
 /// another collection was opened since Get words (AC-20); each row gets the
 /// PDF origin and its sentence ([pdfRow]); the first-page picture is kept
-/// for the source. Every other ending leaves the collection as it was.
+/// for the source, and a link to the picked file ([pdfFileUrl]) — never a
+/// copy — so Notes can open it later (owner, 2026-11-20, AC-27). Every other
+/// ending leaves the collection as it was.
 Future<void> runPdfImport({
   required BuildContext context,
   required WidgetRef ref,
   required String? Function() currentCollectionId,
   required List<String> Function() collectionWords,
-  required PdfAdded Function(List<VocabWord> words, String pdfName, String pictureFileName, SubtitleFilmRow pdfRow)
+  required PdfAdded Function(
+          List<VocabWord> words, String pdfName, String pictureFileName, SubtitleFilmRow pdfRow, String? fileUrl)
       addWords,
-  Future<PdfAdded> Function(
-          String collectionId, List<VocabWord> words, String pdfName, String pictureFileName, SubtitleFilmRow pdfRow)?
+  Future<PdfAdded> Function(String collectionId, List<VocabWord> words, String pdfName, String pictureFileName,
+          SubtitleFilmRow pdfRow, String? fileUrl)?
       addWordsTo,
   Future<XFile?> Function()? pickFile,
   PdfFileOpener? openPdf,
@@ -102,6 +106,7 @@ Future<void> runPdfImport({
       ref: ref,
       pdf: pdf,
       fileName: file.name,
+      fileUrl: pdfFileUrl(file.path),
       currentCollectionId: currentCollectionId,
       collectionWords: collectionWords,
       addWords: addWords,
@@ -118,10 +123,11 @@ Future<void> _run({
   required WidgetRef ref,
   required PdfImportFile pdf,
   required String fileName,
+  required String? fileUrl,
   required String? Function() currentCollectionId,
   required List<String> Function() collectionWords,
-  required PdfAdded Function(List<VocabWord>, String, String, SubtitleFilmRow) addWords,
-  required Future<PdfAdded> Function(String, List<VocabWord>, String, String, SubtitleFilmRow)? addWordsTo,
+  required PdfAdded Function(List<VocabWord>, String, String, SubtitleFilmRow, String?) addWords,
+  required Future<PdfAdded> Function(String, List<VocabWord>, String, String, SubtitleFilmRow, String?)? addWordsTo,
   required void Function(String) say,
 }) async {
   final pdfName = pdfNameOf(fileName);
@@ -263,9 +269,9 @@ Future<void> _run({
   final PdfAdded added;
   if (startedIn != null && currentCollectionId() != startedIn) {
     // Another collection was opened since Get words (AC-20, ADR-0006).
-    added = await addWordsTo?.call(startedIn, words, pdfName, pictureFileName, row) ?? PdfAdded.nothing;
+    added = await addWordsTo?.call(startedIn, words, pdfName, pictureFileName, row, fileUrl) ?? PdfAdded.nothing;
   } else {
-    added = addWords(words, pdfName, pictureFileName, row);
+    added = addWords(words, pdfName, pictureFileName, row, fileUrl);
   }
   if (added != PdfAdded.newPicture && picture != null) await photos.delete(picture);
 }
@@ -314,6 +320,14 @@ List<String> pdfCollectionWordsToSend(
 }
 
 final _token = RegExp(r"[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*", unicode: true);
+
+/// The link a PDF source keeps to the picked file at [path] (owner,
+/// 2026-11-20, AC-27): `file://` and the absolute path, or null when the
+/// chooser gave no path. Only the link is kept; the file is never copied.
+String? pdfFileUrl(String path) {
+  if (path.isEmpty) return null;
+  return Uri.file(File(path).absolute.path).toString();
+}
 
 /// The PDF's name as the learner sees it: the file name without ".pdf".
 String pdfNameOf(String fileName) {

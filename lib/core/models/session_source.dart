@@ -42,7 +42,11 @@ class SessionSource {
 
   /// A set's plain address, `https://quizlet.com/<id>/<slug>/` (set
   /// sources), or a film's poster address from the subtitle search, when it
-  /// was found by name (subtitles sources; owner, 2026-10-15).
+  /// was found by name (subtitles sources; owner, 2026-10-15), or, for
+  /// [SourceKind.pdf], the picked file's location on the phone as
+  /// `file://<absolute path>` — a link, never a copy — which the Notes page
+  /// opens (words-from-pdf AC-27, owner 2026-11-20); null for a PDF imported
+  /// before that.
   String? url;
 
   /// The learner's note on this source, edited on the Notes page (owner,

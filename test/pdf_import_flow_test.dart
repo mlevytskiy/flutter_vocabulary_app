@@ -110,7 +110,7 @@ const tide = PdfPickedWord(
     word: 'tide', translation: 'приплив', definition: 'Sea rising.', context: 'The tide came.', highlight: false, inCollection: false);
 
 XFile pdfFile({String name = 'Biology notes.pdf', int? length}) =>
-    XFile.fromData(Uint8List.fromList([37, 80, 68, 70]), name: name, path: name, length: length);
+    XFile.fromData(Uint8List.fromList([37, 80, 68, 70]), name: name, path: '/docs/$name', length: length);
 
 void main() {
   late FakePdfWords service;
@@ -119,8 +119,8 @@ void main() {
   late PdfOpenResult? failure;
   late int opened;
   late String collectionId;
-  late List<({List<VocabWord> words, String name, String picture, SubtitleFilmRow row})> added;
-  late List<({String id, List<VocabWord> words, String name, String picture})> addedLate;
+  late List<({List<VocabWord> words, String name, String picture, SubtitleFilmRow row, String? fileUrl})> added;
+  late List<({String id, List<VocabWord> words, String name, String picture, String? fileUrl})> addedLate;
   late PdfAdded addResult;
   late XFile? picked;
   late List<String> collection;
@@ -157,12 +157,12 @@ void main() {
                 ref: ref,
                 currentCollectionId: () => collectionId,
                 collectionWords: () => collection,
-                addWords: (words, name, picture, row) {
-                  added.add((words: words, name: name, picture: picture, row: row));
+                addWords: (words, name, picture, row, fileUrl) {
+                  added.add((words: words, name: name, picture: picture, row: row, fileUrl: fileUrl));
                   return addResult;
                 },
-                addWordsTo: (id, words, name, picture, row) async {
-                  addedLate.add((id: id, words: words, name: name, picture: picture));
+                addWordsTo: (id, words, name, picture, row, fileUrl) async {
+                  addedLate.add((id: id, words: words, name: name, picture: picture, fileUrl: fileUrl));
                   return addResult;
                 },
                 pickFile: () async => picked,
@@ -351,6 +351,25 @@ void main() {
     expect(added, isEmpty);
     expect(addedLate.single.id, 'col-A');
     expect(addedLate.single.name, 'Biology notes');
+    expect(addedLate.single.fileUrl, 'file:///docs/Biology%20notes.pdf',
+        reason: 'a late Done keeps the link too (owner, 2026-11-20, AC-27)');
+  });
+
+  testWidgets('AC-27: Done hands over a link to the picked file, never a copy', (tester) async {
+    await pumpHost(tester);
+    await toHighlightView(tester);
+    await getWords(tester);
+    service.pending!.complete(answer([tide]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(added.single.fileUrl, 'file:///docs/Biology%20notes.pdf');
+  });
+
+  test('AC-27: pdfFileUrl is a file:// link to the absolute path; none without a path', () {
+    expect(pdfFileUrl('/var/mobile/tmp/Biology notes.pdf'), 'file:///var/mobile/tmp/Biology%20notes.pdf');
+    expect(Uri.parse(pdfFileUrl('/a/b c.pdf')!).toFilePath(), '/a/b c.pdf');
+    expect(pdfFileUrl(''), isNull);
   });
 
   testWidgets('AC-12b: a highlight outside the chosen pages is sent with its sentence', (tester) async {

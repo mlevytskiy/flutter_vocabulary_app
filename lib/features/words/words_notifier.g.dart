@@ -45,7 +45,7 @@ final class WordsNotifierProvider
   WordsNotifier create() => WordsNotifier();
 }
 
-String _$wordsNotifierHash() => r'130bed9e5fed86c01df04bee9b978e079cced4a5';
+String _$wordsNotifierHash() => r'e249abaf6c3b2371946c551f011f3fe66d10baa2';
 
 /// Owns the current [WordCollection]. `WordsScreen` keeps mirroring the words into
 /// its own `_wordPairs` field (controllers, focus nodes and the rest of its

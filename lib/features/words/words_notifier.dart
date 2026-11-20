@@ -535,31 +535,39 @@ class WordsNotifier extends _$WordsNotifier {
   /// lists under the same [name] is reused with its id and its first-page
   /// picture; the caller then drops the [pictureFileName] it just kept, since
   /// the source keeps the old one. A new one goes after the existing sources.
-  String upsertPdfSource(String name, {required String pictureFileName}) {
+  /// [fileUrl] is the link to the picked file (AC-27): a reused source gets
+  /// the newest one.
+  String upsertPdfSource(String name, {required String pictureFileName, String? fileUrl}) {
     final collection = state.value;
     if (collection == null) return 'pdf-${uuidV4()}';
     final before = collection.sources.length;
-    final id = _putPdfSource(collection, name, pictureFileName);
-    if (collection.sources.length != before) {
+    final urlBefore = _pdfSource(collection, name)?.url;
+    final id = _putPdfSource(collection, name, pictureFileName, fileUrl);
+    if (collection.sources.length != before || _pdfSource(collection, name)?.url != urlBefore) {
       state = AsyncData(collection);
       _scheduleSave();
     }
     return id;
   }
 
+  static SessionSource? _pdfSource(WordCollection collection, String name) =>
+      collection.sources.where((s) => s.kind == SourceKind.pdf && s.name == name).firstOrNull;
+
   static String _putPdfSource(
-      WordCollection collection, String name, String pictureFileName) {
-    final existing = collection.sources
-        .where((s) => s.kind == SourceKind.pdf && s.name == name)
-        .firstOrNull;
-    if (existing != null) return existing.id;
+      WordCollection collection, String name, String pictureFileName, String? fileUrl) {
+    final existing = _pdfSource(collection, name);
+    if (existing != null) {
+      if (fileUrl != null) existing.url = fileUrl;
+      return existing.id;
+    }
     final id = 'pdf-${uuidV4()}';
     collection.sources.add(SessionSource()
       ..id = id
       ..takenAt = DateTime.now()
       ..kind = SourceKind.pdf
       ..name = name
-      ..fileName = pictureFileName);
+      ..fileName = pictureFileName
+      ..url = fileUrl);
     return id;
   }
 
@@ -591,7 +599,7 @@ class WordsNotifier extends _$WordsNotifier {
   /// started in [collectionId] and finished after another collection was
   /// opened (ADR-0006). They are shaped as the screen shapes them in the open
   /// collection: the [photo], [set] or [film] source joins that collection's
-  /// sources first (a [pdf] with a name the collection lists reuses that source and its picture) and the rows point at it, they go after its last word,
+  /// sources first (a [pdf] with a name the collection lists reuses that source and its picture, and takes the newest [pdfFileUrl]) and the rows point at it, they go after its last word,
   /// each with a row id, and the subtitle [dialogues] follow the rows. False
   /// when the collection was erased for good.
   Future<bool> addWordsTo(
@@ -602,6 +610,7 @@ class WordsNotifier extends _$WordsNotifier {
     String? film,
     String? poster,
     ({String name, String pictureFileName})? pdf,
+    String? pdfFileUrl,
     List<ImportedDialogue> dialogues = const [],
   }) async {
     final store = await ref.read(collectionStoreProvider.future);
@@ -618,7 +627,7 @@ class WordsNotifier extends _$WordsNotifier {
         sourceId = _putSubtitlesSource(c, film, poster);
       } else if (pdf != null) {
         c.sources = c.sources.toList();
-        sourceId = _putPdfSource(c, pdf.name, pdf.pictureFileName);
+        sourceId = _putPdfSource(c, pdf.name, pdf.pictureFileName, pdfFileUrl);
       }
       for (final p in pairs) {
         if (sourceId != null) p.sourceId = sourceId;

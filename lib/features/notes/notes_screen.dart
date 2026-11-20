@@ -17,6 +17,7 @@ import '../words/widgets/word_row_morph.dart';
 import '../words/words_notifier.dart';
 import '../words/words_screen.dart' show showSourceWordsDialog;
 import '../../router/routes.dart';
+import 'pdf_source_viewer.dart';
 import 'photo_viewer_screen.dart';
 import '../../core/models/effective_tags.dart';
 import '../tags/typed_tag_field.dart';
@@ -29,9 +30,15 @@ import '../tags/tag_suggestions.dart';
 /// note — a title, a description, links and tags, kept with the session
 /// (notes-editing, owner 2026-10-15). Above the list are the session's own
 /// tags. Tapping the picture opens it full screen, and a pinch zooms it in
-/// place; tapping the words opens them as on the main screen.
+/// place; a PDF source's picture opens the PDF itself in a plain viewer
+/// (words-from-pdf AC-27, owner 2026-11-20); tapping the words opens them as
+/// on the main screen.
 class NotesScreen extends ConsumerStatefulWidget {
-  const NotesScreen({super.key, this.selectedId, this.preview = false});
+  const NotesScreen(
+      {super.key,
+      this.selectedId,
+      this.preview = false,
+      this.openPdf = showPdfSourceViewer});
 
   /// The source selected in the panel; the list starts with it in view.
   final String? selectedId;
@@ -39,6 +46,9 @@ class NotesScreen extends ConsumerStatefulWidget {
   /// Drawn inside the photo panel while a drag widens it into Notes: the
   /// same page, with the back arrow the pushed page will have.
   final bool preview;
+
+  /// Opens a PDF source's file; a fake in tests.
+  final PdfSourceViewerOpen openPdf;
 
   static Key itemKey(String id) => ValueKey('notes-item-$id');
   static Key pagerKey(String id) => ValueKey('notes-pager-$id');
@@ -187,6 +197,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                         index: i,
                         heroIndex: _heroIndex,
                         interactive: !widget.preview,
+                        openPdf: widget.openPdf,
                         onZooming: (zooming) {
                           if (zooming != _zooming) {
                             setState(() => _zooming = zooming);
@@ -241,6 +252,7 @@ class _NoteItem extends ConsumerStatefulWidget {
     required this.heroIndex,
     required this.interactive,
     required this.onZooming,
+    required this.openPdf,
   });
 
   final SourceWithWords item;
@@ -257,6 +269,8 @@ class _NoteItem extends ConsumerStatefulWidget {
 
   /// The picture is pinched or zoomed in (true), or back at its size.
   final ValueChanged<bool> onZooming;
+
+  final PdfSourceViewerOpen openPdf;
 
   @override
   ConsumerState<_NoteItem> createState() => _NoteItemState();
@@ -468,7 +482,15 @@ class _NoteItemState extends ConsumerState<_NoteItem>
               },
               child: picture,
             )
-          : picture,
+          : source.kind == SourceKind.pdf && widget.interactive
+              ? GestureDetector(
+                  key: NotesScreen.pictureKey(source.id),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => widget.openPdf(context,
+                      name: source.name ?? '', fileUrl: source.url),
+                  child: picture,
+                )
+              : picture,
     );
   }
 

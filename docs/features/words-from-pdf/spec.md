@@ -32,6 +32,7 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 
 - Decision (owner, 2026-11-20): highlights last only for the current import — kept while the learner goes back and forth between the settings dialog and the highlight view, gone when the import is closed, finished or fails; nothing about them is saved on the phone (AC-18; ADR-0008 superseded in part).
 - Decision (owner, 2026-11-20): besides hold-and-drag, tapping a word right next to a highlight on the same line (only spaces or tabs between) extends it into a phrase of up to 6 words (AC-25).
+- Decision (owner, 2026-11-20): the PDF can be opened again from its source's Notes page through a stored link: Done keeps the picked file's location (`file://…`) in the PDF source's existing `url`, not a copy of the file; tapping the source's picture on the Notes page opens it in a plain full-screen viewer (pdfrx's viewer, read-only, Close and the name, no highlights); when the file is gone, a message says so (AC-27; ADR-0007 note).
 - Decision (owner, 2026-11-20): each known cause of a failed import has its own message (AC-17): no connection, too slow, the AI's answer cut off, too much text; the service answers a distinct code for each (contracts/openapi.yaml).
 
 - Decision (owner proxy, clarify C1–C12, 2026-11-20): the allowance counts per address, every Get words that reached the service included; an AI word passes when it or a form of it is on the chosen pages, and a failing or untranslated AI word is dropped quietly; "incomplete" is a cut-off or unreadable reply, a missing highlight or a highlight without its translation; the same highlighted text is one entry; a tap inside a phrase removes it and a drag replaces what it covers, within one page; outside-range highlight sentences are sent extra; "already in the collection" ignores capitals and end spaces only; a repeat import of the same file name joins that collection's existing PDF source; the app gives up at 120 s.
@@ -230,6 +231,11 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the phone's file
 **Given** the settings dialog, the highlight view, the progress dialog or the results dialog is open
 **When** the learner goes back (the phone's back gesture or the dialog's close)
 **Then** from the settings dialog the learner is back on the Words screen; from the highlight view, back in the settings dialog with the highlights kept; from the progress dialog the import is cancelled and nothing is added; from the results dialog nothing is added (AC-19); in every case the collection is unchanged; once the import is closed its highlights are gone (AC-18)
+
+### AC-27 (US-01) — happy + file gone (owner, 2026-11-20)
+**Given** words from a PDF import were added to a collection (Done keeps a link to the picked file in the PDF source; a repeat import of the same name updates the link to the newest file)
+**When** the learner taps the PDF source's picture on the Notes page
+**Then** the PDF opens full screen in a plain read-only viewer with Close (✕) and the source's name in the top bar, scrolling and pinch-zoom as the viewer gives, no highlights; when the file is no longer at the link (the phone cleared it) or the source has no link (imported before this change), a message says "This PDF is no longer on the phone. Import it again to open it." and nothing opens; a password-protected or damaged file says "Can't open this PDF."; a photo's, a set's or a film's picture behaves as before
 
 ## 6. Non-functional requirements
 

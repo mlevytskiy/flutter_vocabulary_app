@@ -38,7 +38,8 @@ lib/
                                 SourceKind { photo, set, subtitles, pdf } (stored as the ordinal: photo
                                 first, so older records read as photos; new kinds only appended);
                                 id (the declared source id), fileName, takenAt, for a set its
-                                name + plain url, for subtitles the film/episode title as name
+                                name + plain url, for a pdf a file:// link to the picked file
+                                (AC-27, never a copy), for subtitles the film/episode title as name
                                 (never published: the Worker knows photo and set only). Stored
                                 name stays SourcePhoto (good-looking-web; import-from-quizlet,
                                 ADR-0005; side-panel-sources AC-22)
@@ -205,7 +206,8 @@ lib/
                                       dialogues (get-words-from-subtitles-improvment)
       pdf_import_flow.dart            (words-from-pdf) runPdfImport: pick file → open and check →
                                       settings dialog → highlight view → progress → results → Done
-                                      (adds rows and the PDF source to the collection it started in)
+                                            (adds rows and the PDF source to the collection it started in;
+                                      the source's url keeps a file:// link to the picked file)
       subtitle_import_flow.dart       runSubtitleImport: import dialog → the phone picks the words →
                                       progress dialog while they are translated → results → Done;
                                       with "Get dialogues from subtitles" on it also asks for film
@@ -285,11 +287,15 @@ lib/
                                       (edit-session-from-history)
     notes/                            (notes-page, notes-editing) notes_screen.dart: one pager per
                                       panel source — note (title, description, links, tags), picture
-                                      (pinch zoom, tap → PhotoViewerRoute), words (tap → the words
+                                      (pinch zoom, tap → PhotoViewerRoute; a PDF source's picture
+                                      → showPdfSourceViewer), words (tap → the words
                                       dialog); the collection's origin + topic tag fields above the
                                       list, two typed fields per source note (collection-tags T12).
                                       tag_editor.dart (the old untyped chips editor),
-                                      photo_viewer_screen.dart
+                                      photo_viewer_screen.dart,
+                                      pdf_source_viewer.dart (words-from-pdf AC-27: opens the file a
+                                      PDF source links to in a plain full-screen pdfrx viewer, or
+                                      says it is no longer on the phone)
     tags/                             (collection-tags) tag_chip.dart (one chip look per TagKind),
                                       typed_tag_field.dart (hint, examples, ranked suggestion row,
                                       autocomplete, limits, long-press Forget), tag_suggestions.dart

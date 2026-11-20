@@ -49,6 +49,7 @@ The subtitle results dialog with the PDF name as the header text and no poster; 
 ## SCR-06 Photo panel tile / Notes / Collections badge (changed)
 
 A PDF source tile shows its first-page JPEG, "N words" over its name, and a "PDF" badge with `Icons.picture_as_pdf` drawn as the Quizlet and film badges (S5). Collections screen badge kind: `pdf`.
+Notes (owner, 2026-11-20, AC-27): tapping a PDF source's picture opens the PDF in a plain full-screen viewer (`Dialog.fullscreen`: top bar with Close ✕ and the source name, pdfrx `PdfViewer`, no highlights); a missing file or no link → SnackBar "This PDF is no longer on the phone. Import it again to open it."; password/damaged → "Can't open this PDF.".
 
 ## New `AppDecor` slots
 

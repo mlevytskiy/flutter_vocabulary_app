@@ -67,6 +67,15 @@ void main() {
     expect([for (final s in sources()) '${s.name}|${s.fileName}'], ['Biology notes|p1.jpg', 'Other|p3.jpg']);
   });
 
+  test('AC-27: the source keeps a link to the picked file; a reused one gets the newest', () {
+    final a = notifier.upsertPdfSource('Biology notes', pictureFileName: 'p1.jpg', fileUrl: 'file:///tmp/a/Biology%20notes.pdf');
+    expect(sources().single.url, 'file:///tmp/a/Biology%20notes.pdf');
+    final b = notifier.upsertPdfSource('Biology notes', pictureFileName: 'p2.jpg', fileUrl: 'file:///tmp/b/Biology%20notes.pdf');
+    expect(b, a);
+    final s = sources().single;
+    expect([s.fileName, s.url], ['p1.jpg', 'file:///tmp/b/Biology%20notes.pdf']);
+  });
+
   test('a film or set with the same name is not reused', () {
     final film = notifier.upsertSubtitlesSource('Harbour');
     expect(notifier.upsertPdfSource('Harbour', pictureFileName: 'p.jpg'), isNot(film));
@@ -109,6 +118,16 @@ void main() {
       final stored = (await store.byId(a))!;
       expect([for (final s in stored.sources) s.fileName], ['p1.jpg']);
       expect((await wordsOf(a)).skip(1).map((w) => w.sourceId).toSet().length, 1);
+    });
+
+    test('AC-27: a late Done stores the link, and a reused source gets the newest', () async {
+      await notifier.addWordsTo(a, [WordPair(word: 'gull')],
+          pdf: (name: 'N', pictureFileName: 'p1.jpg'), pdfFileUrl: 'file:///x/N.pdf');
+      expect((await store.byId(a))!.sources.single.url, 'file:///x/N.pdf');
+      await notifier.addWordsTo(a, [WordPair(word: 'wave')],
+          pdf: (name: 'N', pictureFileName: 'p2.jpg'), pdfFileUrl: 'file:///y/N.pdf');
+      final s = (await store.byId(a))!.sources.single;
+      expect([s.fileName, s.url], ['p1.jpg', 'file:///y/N.pdf']);
     });
 
     test('an erased collection gets nothing', () async {

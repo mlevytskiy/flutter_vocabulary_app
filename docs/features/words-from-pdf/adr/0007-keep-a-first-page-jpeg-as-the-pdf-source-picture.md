@@ -40,6 +40,10 @@ A PDF source shows as a tile with its first page (AC-22), but the PDF itself mus
 **Negative**
 - `include photos` and photo-only code paths must explicitly exclude `pdf`.
 
+## Note (owner, 2026-11-20, AC-27)
+
+The PDF is still not copied into the app. Done now keeps a link to the picked file — `file://<absolute path>` in the PDF source's existing `url` field (no new field) — so the Notes page can open it in a plain viewer. `file_selector` hands over a copy the OS owns (iOS: the document picker's `asCopy` copy in the app's tmp area; Android: `{cacheDir}/{uuid}/{name}`), so the link holds only until the OS clears it; then the Notes page says the PDF is no longer on the phone.
+
 ## Links
 
 - Spec: [[../spec.md]] AC-07, AC-22, §6.1

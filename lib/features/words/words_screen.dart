@@ -772,7 +772,8 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
   /// words-from-pdf: the "From PDF" speed-dial item. On Done the PDF joins
   /// the session's sources with its first-page picture (or the source of the
   /// same name is reused, keeping its own picture), and the kept words are
-  /// appended pointing at it (AC-07, AC-20).
+  /// appended pointing at it (AC-07, AC-20); the source keeps a link to the
+  /// picked file, the newest one when reused (AC-27).
   Future<void> _importFromPdf() => runPdfImport(
         context: context,
         ref: ref,
@@ -783,21 +784,23 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
           for (final pair in ref.read(wordsProvider).value?.words ?? const <WordPair>[])
             if (pair.word.trim().isNotEmpty) pair.word.trim(),
         ],
-        addWords: (words, name, picture, pdfRow) {
+        addWords: (words, name, picture, pdfRow, fileUrl) {
           if (!mounted) return PdfAdded.nothing;
           final reused = _hasPdfSource(ref.read(wordsProvider).value?.sources, name);
-          final sourceId =
-              ref.read(wordsProvider.notifier).upsertPdfSource(name, pictureFileName: picture);
+          final sourceId = ref
+              .read(wordsProvider.notifier)
+              .upsertPdfSource(name, pictureFileName: picture, fileUrl: fileUrl);
           _addWordsFromPhoto(words, sourceId: sourceId, filmRow: pdfRow);
           return reused ? PdfAdded.oldPicture : PdfAdded.newPicture;
         },
-        addWordsTo: (collectionId, words, name, picture, pdfRow) async {
+        addWordsTo: (collectionId, words, name, picture, pdfRow, fileUrl) async {
           if (!mounted) return PdfAdded.nothing;
           final before = await (await ref.read(collectionStoreProvider.future)).byId(collectionId);
           final added = await ref.read(wordsProvider.notifier).addWordsTo(
                 collectionId,
                 [for (final w in words) pdfRow(wordPairFromPhoto(w))],
                 pdf: (name: name, pictureFileName: picture),
+                pdfFileUrl: fileUrl,
               );
           if (!added) return PdfAdded.nothing;
           return _hasPdfSource(before?.sources, name) ? PdfAdded.oldPicture : PdfAdded.newPicture;
