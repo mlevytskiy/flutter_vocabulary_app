@@ -6,8 +6,8 @@
 | T2 | Write the pure PDF text rules | domain | — | todo |
 | T3 | Write the highlight entries model | domain | — | todo |
 | T4 | Keep highlights per file and the PDF import prefs | infra | T3 | todo |
-| T5 | Add the PDF import allowance migration | migration | — | todo |
-| T6 | Write the Worker PDF prompt and reply check | app | — | todo |
+| T5 | Add the PDF import allowance migration | migration | — | done |
+| T6 | Write the Worker PDF prompt and reply check | app | — | done |
 | T7 | Add the Worker PDF words route with its allowance | ports | T5, T6 | todo |
 | T8 | Add the PDF source kind across the app | domain | — | todo |
 | T9 | Add the app's PDF words service | app | — | todo |

@@ -1,0 +1,225 @@
+// words-from-pdf T6: the reply check (ADR-0005, sad §8). The model's reply is parsed strictly;
+// every highlight must come back translated, first and in the order sent; AI words are kept only
+// when they are on the chosen pages (their `seen` form, or the word with an ending stripped),
+// translated, new and not in the collection, up to the maximum minus the counted highlights.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkPdfReply } from "../src/pdf/check.ts";
+
+const text =
+  "Yesterday she took the long road home. The membranes were studied in the lab. " +
+  "They walked across the bridge and kept walking. Prices rose sharply in spring.";
+const request = (over = {}) => ({
+  text,
+  highlights: [
+    { text: "osmosis", sentence: "Water moves by osmosis." },
+    { text: "Bridge", sentence: "They walked across the bridge." },
+  ],
+  rules: "Pick words.",
+  level: "b2",
+  maximum: 20,
+  collectionWords: [],
+  ...over,
+});
+const hl = (word, extra = {}) => ({
+  word,
+  seen: word,
+  translation: `t-${word}`,
+  definition: `d-${word}`,
+  context: `c-${word}`,
+  highlight: true,
+  ...extra,
+});
+const ai = (word, seen = word, extra = {}) => ({
+  word,
+  seen,
+  translation: `t-${word}`,
+  definition: `d-${word}`,
+  context: `c-${word}`,
+  highlight: false,
+  ...extra,
+});
+const reply = (items) => JSON.stringify(items);
+const words = (result) => {
+  assert.equal(result.ok, true, JSON.stringify(result));
+  return result.words;
+};
+const kept = (result) => words(result).filter((w) => !w.highlight).map((w) => w.word);
+
+test("highlights come first in the order sent, with their own spelling and sentence, then AI words", () => {
+  const result = checkPdfReply(reply([ai("road"), hl("bridge"), hl("osmosis", { context: "" })]), request());
+  assert.deepEqual(words(result), [
+    { word: "osmosis", translation: "t-osmosis", definition: "d-osmosis", context: "Water moves by osmosis.", highlight: true, inCollection: false },
+    { word: "Bridge", translation: "t-bridge", definition: "d-bridge", context: "They walked across the bridge.", highlight: true, inCollection: false },
+    { word: "road", translation: "t-road", definition: "d-road", context: "c-road", highlight: false, inCollection: false },
+  ]);
+});
+
+test("a highlight is matched by its word trimmed and case-insensitive", () => {
+  const result = checkPdfReply(reply([hl("  OSMOSIS "), hl("bridge")]), request());
+  assert.deepEqual(words(result).map((w) => w.word), ["osmosis", "Bridge"]);
+});
+
+test("a missing highlight fails the whole reply as words_not_picked", () => {
+  assert.deepEqual(checkPdfReply(reply([hl("osmosis"), ai("road")]), request()), { ok: false, error: "words_not_picked" });
+});
+
+test("an untranslated highlight fails the whole reply as words_not_picked", () => {
+  const result = checkPdfReply(reply([hl("osmosis"), hl("bridge", { translation: "  " })]), request());
+  assert.deepEqual(result, { ok: false, error: "words_not_picked" });
+});
+
+test("a highlight outside the text is kept with its sentence (AC-12b)", () => {
+  // "osmosis" is not in the text at all: it was highlighted on page 60.
+  const result = checkPdfReply(reply([hl("osmosis"), hl("bridge")]), request());
+  assert.equal(words(result)[0].word, "osmosis");
+  assert.equal(words(result)[0].context, "Water moves by osmosis.");
+});
+
+test("an AI word found only in a highlight sentence is dropped: the sentences don't count as text (AC-12b)", () => {
+  const result = checkPdfReply(reply([hl("osmosis"), hl("bridge"), ai("water"), ai("moves")]), request());
+  assert.deepEqual(kept(result), []);
+});
+
+test("an irregular form passes through seen: 'take' seen as 'took' (AC-14)", () => {
+  const result = checkPdfReply(reply([hl("osmosis"), hl("bridge"), ai("take", "took")]), request());
+  assert.deepEqual(kept(result), ["take"]);
+});
+
+test("seen is matched case-insensitively and as a whole word, not inside another word", () => {
+  const result = checkPdfReply(
+    reply([hl("osmosis"), hl("bridge"), ai("yesterday", "YESTERDAY"), ai("ice", "ice"), ai("sharp", "sharply")]),
+    request()
+  );
+  // "ice" is only inside "Prices".
+  assert.deepEqual(kept(result), ["yesterday", "sharp"]);
+});
+
+test("without a usable seen, the word passes when an ending stripped on either side matches", () => {
+  const result = checkPdfReply(
+    reply([
+      hl("osmosis"),
+      hl("bridge"),
+      ai("walk", ""), // walked / walking in the text
+      ai("membrane", "membrane"), // membranes: seen is wrong, the -s fallback finds it
+      ai("studies", "studys"), // studied: studi(es) = studi(ed)
+      ai("rise", ""), // rose: irregular, no seen -> dropped
+      ai("keep", "keeping"), // kept: neither seen nor ending -> dropped
+    ]),
+    request()
+  );
+  assert.deepEqual(kept(result), ["walk", "membrane", "studies"]);
+});
+
+test("a phrase passes when its seen form is in the text, across a line break", () => {
+  const result = checkPdfReply(
+    reply([hl("osmosis"), hl("bridge"), ai("take the long road", "took the\nlong road"), ai("long road home")]),
+    request({ text: text.replace("took the long", "took the\nlong") })
+  );
+  assert.deepEqual(kept(result), ["take the long road", "long road home"]);
+});
+
+test("an AI word that is nowhere in the text is dropped quietly (AC-14)", () => {
+  const result = checkPdfReply(reply([hl("osmosis"), hl("bridge"), ai("essay"), ai("road")]), request());
+  assert.deepEqual(kept(result), ["road"]);
+});
+
+test("AI words untranslated, repeated, equal to a highlight or in the collection are dropped", () => {
+  const result = checkPdfReply(
+    reply([
+      hl("osmosis"),
+      hl("bridge"),
+      ai("road", "road", { translation: "" }),
+      ai("lab"),
+      ai(" LAB "),
+      ai("Bridge"),
+      ai("spring"),
+      ai("home"),
+    ]),
+    request({ collectionWords: [" Spring "] })
+  );
+  assert.deepEqual(kept(result), ["lab", "home"]);
+});
+
+test("'Osmosis ' in the collection marks the highlight in collection; 'osmoses' does not (AC-26, AC-21)", () => {
+  const marked = checkPdfReply(reply([hl("osmosis"), hl("bridge")]), request({ collectionWords: ["Osmosis "] }));
+  assert.deepEqual(words(marked).map((w) => [w.word, w.inCollection]), [["osmosis", true], ["Bridge", false]]);
+  const notMarked = checkPdfReply(reply([hl("osmosis"), hl("bridge")]), request({ collectionWords: ["osmoses"] }));
+  assert.equal(words(notMarked)[0].inCollection, false);
+});
+
+test("5 highlights, 1 in the collection, maximum 20 -> 16 AI words kept (AC-21)", () => {
+  const aiWords = Array.from({ length: 25 }, (_, i) => `word${i}`);
+  const highlights = ["alpha", "beta", "gamma", "delta", "osmosis"].map((t) => ({ text: t, sentence: "" }));
+  const result = checkPdfReply(
+    reply([...highlights.map((h) => hl(h.text)), ...aiWords.map((w) => ai(w))]),
+    request({ text: aiWords.join(" "), highlights, collectionWords: ["osmosis"], maximum: 20 })
+  );
+  const list = words(result);
+  assert.equal(list.filter((w) => w.highlight).length, 5);
+  assert.deepEqual(kept(result), aiWords.slice(0, 16));
+  assert.equal(list.filter((w) => !w.inCollection).length, 20);
+});
+
+test("with 3 highlights and only 8 good AI words the list holds 11, never padded (AC-08)", () => {
+  const highlights = ["alpha", "beta", "gamma"].map((t) => ({ text: t, sentence: "" }));
+  const aiWords = Array.from({ length: 8 }, (_, i) => `word${i}`);
+  const result = checkPdfReply(
+    reply([...highlights.map((h) => hl(h.text)), ...aiWords.map((w) => ai(w))]),
+    request({ text: aiWords.join(" "), highlights, maximum: 20 })
+  );
+  assert.equal(words(result).length, 11);
+});
+
+test("definition and context may be empty or missing", () => {
+  const result = checkPdfReply(
+    reply([hl("osmosis"), hl("bridge", { definition: "" }), { word: "road", seen: "road", translation: "дорога" }]),
+    request()
+  );
+  const list = words(result);
+  assert.equal(list[1].definition, "");
+  assert.deepEqual(list[2], { word: "road", translation: "дорога", definition: "", context: "", highlight: false, inCollection: false });
+});
+
+test("an essay or any prose reply is words_not_picked (AC-14)", () => {
+  const essay = "Cats are wonderful animals. Here is my essay about cats, as the rules asked.";
+  assert.deepEqual(checkPdfReply(essay, request()), { ok: false, error: "words_not_picked" });
+  assert.deepEqual(checkPdfReply(`Here are the words:\n${reply([hl("osmosis"), hl("bridge")])}`, request()), {
+    ok: false,
+    error: "words_not_picked",
+  });
+});
+
+test("any shape but the word array or no_english is words_not_picked", () => {
+  for (const raw of [
+    "",
+    "null",
+    "{}",
+    '{"words": []}',
+    '{"essay": "cats"}',
+    '{"no_english": false}',
+    '{"no_english": true, "essay": "cats"}',
+    "[1, 2]",
+    '[{"translation": "x"}]',
+    '[{"word": "osmosis", "translation": 5}]',
+    '[{"word": "osmosis", "translation": "x", "definition": 3}]',
+    reply([hl("osmosis"), hl("bridge")]).slice(0, -1),
+  ]) {
+    assert.deepEqual(checkPdfReply(raw, request()), { ok: false, error: "words_not_picked" }, raw);
+  }
+});
+
+test('exactly {"no_english": true} is no_english_text (AC-13)', () => {
+  assert.deepEqual(checkPdfReply('{"no_english": true}', request()), { ok: false, error: "no_english_text" });
+  assert.deepEqual(checkPdfReply(' {"no_english" : true}\n', request()), { ok: false, error: "no_english_text" });
+});
+
+test("a reply wrapped in a json code fence is read like the bare array", () => {
+  const result = checkPdfReply("```json\n" + reply([hl("osmosis"), hl("bridge"), ai("road")]) + "\n```", request());
+  assert.deepEqual(words(result).map((w) => w.word), ["osmosis", "Bridge", "road"]);
+});
+
+test("no highlights: only AI words, up to the maximum", () => {
+  const result = checkPdfReply(reply([ai("road"), ai("lab"), ai("home")]), request({ highlights: [], maximum: 2 }));
+  assert.deepEqual(words(result).map((w) => w.word), ["road", "lab"]);
+});
