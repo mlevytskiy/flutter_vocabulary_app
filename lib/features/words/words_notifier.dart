@@ -530,6 +530,39 @@ class WordsNotifier extends _$WordsNotifier {
     return id;
   }
 
+  /// Adds the PDF whose highlighted words are being imported (words-from-pdf
+  /// AC-07, ADR-0007) and returns its source id. A PDF the collection already
+  /// lists under the same [name] is reused with its id and its first-page
+  /// picture; the caller then drops the [pictureFileName] it just kept, since
+  /// the source keeps the old one. A new one goes after the existing sources.
+  String upsertPdfSource(String name, {required String pictureFileName}) {
+    final collection = state.value;
+    if (collection == null) return 'pdf-${uuidV4()}';
+    final before = collection.sources.length;
+    final id = _putPdfSource(collection, name, pictureFileName);
+    if (collection.sources.length != before) {
+      state = AsyncData(collection);
+      _scheduleSave();
+    }
+    return id;
+  }
+
+  static String _putPdfSource(
+      WordCollection collection, String name, String pictureFileName) {
+    final existing = collection.sources
+        .where((s) => s.kind == SourceKind.pdf && s.name == name)
+        .firstOrNull;
+    if (existing != null) return existing.id;
+    final id = 'pdf-${uuidV4()}';
+    collection.sources.add(SessionSource()
+      ..id = id
+      ..takenAt = DateTime.now()
+      ..kind = SourceKind.pdf
+      ..name = name
+      ..fileName = pictureFileName);
+    return id;
+  }
+
   // ---- Late results (collections-screen ADR-0006, AC-11, AC-27) ----
 
   /// A lookup that started in [collectionId] and finished after another
@@ -558,7 +591,7 @@ class WordsNotifier extends _$WordsNotifier {
   /// started in [collectionId] and finished after another collection was
   /// opened (ADR-0006). They are shaped as the screen shapes them in the open
   /// collection: the [photo], [set] or [film] source joins that collection's
-  /// sources first and the rows point at it, they go after its last word,
+  /// sources first (a [pdf] with a name the collection lists reuses that source and its picture) and the rows point at it, they go after its last word,
   /// each with a row id, and the subtitle [dialogues] follow the rows. False
   /// when the collection was erased for good.
   Future<bool> addWordsTo(
@@ -568,6 +601,7 @@ class WordsNotifier extends _$WordsNotifier {
     ({String id, String name, String url})? set,
     String? film,
     String? poster,
+    ({String name, String pictureFileName})? pdf,
     List<ImportedDialogue> dialogues = const [],
   }) async {
     final store = await ref.read(collectionStoreProvider.future);
@@ -582,6 +616,9 @@ class WordsNotifier extends _$WordsNotifier {
       } else if (film != null) {
         c.sources = c.sources.toList();
         sourceId = _putSubtitlesSource(c, film, poster);
+      } else if (pdf != null) {
+        c.sources = c.sources.toList();
+        sourceId = _putPdfSource(c, pdf.name, pdf.pictureFileName);
       }
       for (final p in pairs) {
         if (sourceId != null) p.sourceId = sourceId;

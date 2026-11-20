@@ -11,7 +11,7 @@
 | T7 | Add the Worker PDF words route with its allowance | ports | T5, T6 | done |
 | T8 | Add the PDF source kind across the app | domain | — | done |
 | T9 | Add the app's PDF words service | app | — | done |
-| T10 | Add PDF sources to the words notifier | app | T8 | todo |
+| T10 | Add PDF sources to the words notifier | app | T8 | done |
 | T11 | Add the From PDF speed-dial item and the two theme slots | ui | — | done |
 | T12 | Build the PDF settings dialog and the highlight view's bottom bar | ui | T2, T3, T11 | todo |
 | T13 | Add the PDF page view with tap and drag highlights | ui | T1, T2, T3, T12 | todo |
