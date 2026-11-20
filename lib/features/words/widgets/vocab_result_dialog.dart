@@ -95,6 +95,76 @@ Future<List<VocabWord>?> showQuizletResultDialog(
       setName: setName,
     );
 
+/// One word of the PDF results dialog (words-from-pdf AC-06, AC-21): a word
+/// the learner highlighted ([highlight]) or one the AI picked. A highlight the
+/// collection already holds ([inCollection]) stays listed, marked, and is
+/// never added again.
+class PdfResultWord {
+  final String word;
+  final String translation;
+  final String definition;
+  final String context;
+  final bool highlight;
+  final bool inCollection;
+
+  const PdfResultWord({
+    required this.word,
+    this.translation = '',
+    this.definition = '',
+    this.context = '',
+    this.highlight = false,
+    this.inCollection = false,
+  });
+
+  VocabWord _toVocab() => VocabWord(
+        word: word,
+        translation: translation.isEmpty ? null : translation,
+        description: definition.isEmpty ? null : definition,
+        context: context.isEmpty ? null : context,
+      );
+}
+
+/// The model · time · approximate cost line of a PDF import (AC-06), built as
+/// the subtitle line is: the Sonnet 5 price is in [SubtitleModel]'s table.
+String pdfInfoLine({
+  required SubtitleModel model,
+  required Duration elapsed,
+  required int inputTokens,
+  required int outputTokens,
+}) =>
+    subtitleInfoLine(model: model, elapsed: elapsed, inputTokens: inputTokens, outputTokens: outputTokens);
+
+/// The same dialog after a PDF import: the [pdfName] on top, no poster, the
+/// [infoLine] from [pdfInfoLine] under it. The [words] show in the order
+/// given (highlights first, then the AI's). A highlight already in the
+/// collection shows an "in collection" label and no remove control. Resolves
+/// with the kept words that are not in the collection (AC-07), or `null` when
+/// the dialog is closed without Done (AC-19).
+Future<List<PdfResultWord>?> showPdfResultDialog(
+  BuildContext context, {
+  required List<PdfResultWord> words,
+  required String pdfName,
+  required String infoLine,
+}) async {
+  final vocab = {for (final w in words) w._toVocab(): w};
+  final kept = await _showResultDialog(
+    context,
+    vocab.keys.toList(),
+    headerText: infoLine,
+    setName: pdfName,
+    emptyMessage: 'No new words on these pages.',
+    inCollection: {
+      for (final e in vocab.entries)
+        if (e.value.inCollection) e.key
+    },
+  );
+  if (kept == null) return null;
+  return [
+    for (final v in kept)
+      if (!vocab[v]!.inCollection) vocab[v]!
+  ];
+}
+
 Future<List<VocabWord>?> _showResultDialog(
   BuildContext context,
   List<VocabWord> words, {
@@ -102,6 +172,7 @@ Future<List<VocabWord>?> _showResultDialog(
   required String emptyMessage,
   String? setName,
   String? imageUrl,
+  Set<VocabWord> inCollection = const {},
 }) {
   // Words the user hasn't crossed out; whatever is left here when the
   // dialog is closed gets added to the main screen.
@@ -161,9 +232,11 @@ Future<List<VocabWord>?> _showResultDialog(
                         ? Text(emptyMessage)
                         : ListView.separated(
                             shrinkWrap: true,
-                            itemCount: remainingWords.length,
+                            itemCount: remainingWords.length +
+                                (inCollection.isNotEmpty && remainingWords.every(inCollection.contains) ? 1 : 0),
                             separatorBuilder: (_, __) => const Divider(),
                             itemBuilder: (context, index) {
+                              if (index == remainingWords.length) return Text(emptyMessage);
                               final w = remainingWords[index];
                               return Row(
                                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -174,10 +247,25 @@ Future<List<VocabWord>?> _showResultDialog(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            w.word,
-                                            style: const TextStyle(fontWeight: FontWeight.bold),
-                                          ),
+                                          if (inCollection.contains(w))
+                                            Text.rich(TextSpan(children: [
+                                              TextSpan(
+                                                text: w.word,
+                                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                              ),
+                                              TextSpan(
+                                                text: '  in collection',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ]))
+                                          else
+                                            Text(
+                                              w.word,
+                                              style: const TextStyle(fontWeight: FontWeight.bold),
+                                            ),
                                           if (w.translation != null) Text('Translation: ${w.translation}'),
                                           if (w.description != null) Text('Definition: ${w.description}'),
                                           if (w.context != null)
@@ -189,16 +277,17 @@ Future<List<VocabWord>?> _showResultDialog(
                                       ),
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: Icon(Icons.close, color: AppDecor.of(context).strongIcon),
-                                    tooltip: 'Skip this word',
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: () {
-                                      setDialogState(() {
-                                        remainingWords.removeAt(index);
-                                      });
-                                    },
-                                  ),
+                                  if (!inCollection.contains(w))
+                                    IconButton(
+                                      icon: Icon(Icons.close, color: AppDecor.of(context).strongIcon),
+                                      tooltip: 'Skip this word',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () {
+                                        setDialogState(() {
+                                          remainingWords.removeAt(index);
+                                        });
+                                      },
+                                    ),
                                 ],
                               );
                             },
