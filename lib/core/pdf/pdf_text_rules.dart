@@ -1,6 +1,8 @@
 // Pure rules for PDF page text (words-from-pdf T2). Positions are character
 // indices into a page's `PdfPageText.fullText`; no pdfrx import here.
 
+import 'pdf_ligatures.dart';
+
 /// Most pages one import reads (AC-12).
 const pdfMaxPages = 50;
 
@@ -17,7 +19,9 @@ const pdfMaxSentenceChars = 300;
 // soft hyphens, with hyphens inside it (- ‐ ‑), also a hyphen at a line end
 // ("reluc-\ntant" is one word). PDFs write these characters in many forms
 // (owner, 2026-11-20: a phrase broke where the system did not know a symbol).
-const _wordChars = r"\p{L}\p{M}\p{N}'’‘ʼ­";
+// Private-use characters are letters too: PDFium returns some fonts'
+// ligatures ("ff", "tt") as one, see [PdfLigatures].
+const _wordChars = r"\p{L}\p{M}\p{N}\p{Co}'’‘ʼ­";
 final _word = RegExp('[$_wordChars]+(?:[-‐‑](?:[ \\t]*\\n\\s*)?[$_wordChars]+)*', unicode: true);
 final _lineBreakHyphen = RegExp(r'(?<=[\p{L}\p{N}])-[ \t]*\n\s*(?=[\p{L}\p{N}])', unicode: true);
 
@@ -39,9 +43,10 @@ const _ligatures = {
 };
 
 /// Plain text: line-break hyphens joined, ligatures written as letters,
-/// white space folded to single spaces and trimmed (AC-05).
-String cleanText(String text) {
-  var s = text.replaceAll(_lineBreakHyphen, '').replaceAll(_invisible, '').replaceAll('‑', '-');
+/// white space folded to single spaces and trimmed (AC-05). [ligatures]
+/// first writes this PDF's private-use ligatures as their letters.
+String cleanText(String text, {PdfLigatures? ligatures}) {
+  var s = (ligatures?.apply(text) ?? text).replaceAll(_lineBreakHyphen, '').replaceAll(_invisible, '').replaceAll('‑', '-');
   _ligatures.forEach((k, v) => s = s.replaceAll(k, v));
   return s.replaceAll(RegExp(r'[\s\p{Zs}]+', unicode: true), ' ').trim();
 }
@@ -92,7 +97,7 @@ int wordCount(String text, int start, int end) {
 }
 
 /// The clean sentence holding [start, end), at most [pdfMaxSentenceChars].
-String sentenceAround(String text, int start, int end) {
+String sentenceAround(String text, int start, int end, {PdfLigatures? ligatures}) {
   final a = start < 0 ? 0 : start;
   final b = end > text.length ? text.length : end;
   var s = a;
@@ -117,7 +122,7 @@ String sentenceAround(String text, int start, int end) {
     s = ws;
     e = we;
   }
-  var out = cleanText(text.substring(s, e));
+  var out = cleanText(text.substring(s, e), ligatures: ligatures);
   if (out.length > pdfMaxSentenceChars) out = out.substring(0, pdfMaxSentenceChars);
   return out;
 }

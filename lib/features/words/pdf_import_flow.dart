@@ -12,6 +12,7 @@ import '../../core/models/word_origin.dart';
 import '../../core/models/word_pair.dart';
 import '../../core/pdf/pdf_document_reader.dart';
 import '../../core/pdf/pdf_highlights.dart';
+import '../../core/pdf/pdf_ligatures.dart';
 import '../../core/pdf/pdf_text_rules.dart';
 import '../../core/providers.dart';
 import '../../core/services/pdf_words_service.dart';
@@ -136,6 +137,10 @@ Future<void> _run({
   if (!context.mounted) return;
   // Only for this import (owner, 2026-11-20, AC-18): never saved on the phone.
   var highlights = PdfHighlights.empty;
+  // This PDF's private-use ligatures ("ff", "tt"…), from all its pages, so
+  // highlights and the sent text read the same letters (owner, 2026-11-20).
+  final ligatures = await _ligaturesOf(pdf);
+  if (!context.mounted) return;
 
   // Settings ↔ highlight view, until Get words (AC-24: Back keeps both).
   PdfImportSettings? settings;
@@ -149,7 +154,7 @@ Future<void> _run({
       previous: settings,
     );
     if (settings == null || !context.mounted) return;
-    text = await _chosenText(pdf, settings.pageFrom, settings.pageTo);
+    text = await _chosenText(pdf, settings.pageFrom, settings.pageTo, ligatures);
     if (!context.mounted) return;
     final view = await showPdfHighlightView(
       context,
@@ -169,6 +174,7 @@ Future<void> _run({
           },
           onTooManyWords: hooks.onTooManyWords,
           onPageChanged: hooks.onPageChanged,
+          ligatures: ligatures,
         ),
       ),
     );
@@ -276,12 +282,22 @@ Future<void> _run({
   if (added != PdfAdded.newPicture && picture != null) await photos.delete(picture);
 }
 
+/// The private-use ligatures of every page of [pdf] ([resolvePdfLigatures]).
+Future<PdfLigatures> _ligaturesOf(PdfImportFile pdf) async {
+  final texts = <String>[];
+  for (var p = 1; p <= pdf.pageCount; p++) {
+    final raw = await pdf.pageText(p);
+    if (raw != null) texts.add(raw);
+  }
+  return resolvePdfLigatures(texts, pdfLigatureDictionary);
+}
+
 /// The clean text of pages [from]–[to], a blank line between pages.
-Future<String> _chosenText(PdfImportFile pdf, int from, int to) async {
+Future<String> _chosenText(PdfImportFile pdf, int from, int to, PdfLigatures ligatures) async {
   final pages = <String>[];
   for (var p = from; p <= to; p++) {
     final raw = await pdf.pageText(p);
-    final clean = raw == null ? '' : cleanText(raw);
+    final clean = raw == null ? '' : cleanText(raw, ligatures: ligatures);
     if (clean.isNotEmpty) pages.add(clean);
   }
   return pages.join('\n\n');

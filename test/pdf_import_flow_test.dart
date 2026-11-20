@@ -13,6 +13,7 @@ import 'package:flutter_vocabulary_app/core/models/word_origin.dart';
 import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_document_reader.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_highlights.dart';
+import 'package:flutter_vocabulary_app/core/pdf/pdf_text_rules.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
 import 'package:flutter_vocabulary_app/core/services/pdf_words_service.dart';
 import 'package:flutter_vocabulary_app/core/services/source_photo_store.dart';
@@ -74,8 +75,11 @@ class FakePdf implements PdfImportFile {
   final bool blank;
   bool disposed = false;
 
+  /// Page 1's raw text instead of "Page 1 text." when set.
+  String? page1;
+
   @override
-  Future<String?> pageText(int page) async => blank ? '  \n ' : 'Page $page text.';
+  Future<String?> pageText(int page) async => blank ? '  \n ' : page == 1 && page1 != null ? page1 : 'Page $page text.';
 
   @override
   Future<Uint8List?> firstPageJpeg() async => Uint8List.fromList([1, 2, 3]);
@@ -89,6 +93,15 @@ class FakePdf implements PdfImportFile {
         TextButton(
           onPressed: () => hooks.onHighlightsChanged(hooks.highlights.tap(60, 0, 9, 'reluctant', 'He was reluctant.')),
           child: const Text('add page 60'),
+        ),
+        TextButton(
+          // A tap on the word at character 3 of page 1, as PdfPagesView does it.
+          onPressed: () {
+            final (s, e) = wordAt(page1!, 3)!;
+            hooks.onHighlightsChanged(
+                hooks.highlights.tapOnPage(1, s, e, page1!, ligatures: hooks.ligatures).highlights);
+          },
+          child: const Text('tap page 1'),
         ),
       ]);
 
@@ -370,6 +383,20 @@ void main() {
     expect(pdfFileUrl('/var/mobile/tmp/Biology notes.pdf'), 'file:///var/mobile/tmp/Biology%20notes.pdf');
     expect(Uri.parse(pdfFileUrl('/a/b c.pdf')!).toFilePath(), '/a/b c.pdf');
     expect(pdfFileUrl(''), isNull);
+  });
+
+  testWidgets('a private-use ligature (U+E007 "ff") is read as its letters (owner, 2026-11-20)', (tester) async {
+    await pumpHost(tester);
+    pdf.page1 = 'We di\uE007er. Hands o\uE007 the di\uE007erent cake.';
+    await toHighlightView(tester);
+    await tester.tap(find.text('tap page 1'));
+    await tester.pump();
+    await getWords(tester);
+    final call = service.calls.single;
+    expect(call['highlights'], [(text: 'differ', sentence: 'We differ.')]);
+    expect(call['text'] as String, startsWith('We differ. Hands off the different cake.'));
+    service.pending!.complete(answer([]));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('AC-12b: a highlight outside the chosen pages is sent with its sentence', (tester) async {

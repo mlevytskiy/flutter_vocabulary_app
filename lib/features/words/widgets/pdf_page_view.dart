@@ -87,7 +87,7 @@ class _PdfPagesViewState extends State<PdfPagesView> {
     final (s, e) = word;
     final hooks = widget.hooks;
     // A word next to a highlight on the same line joins it (owner, 2026-11-20).
-    final tapped = hooks.highlights.tapOnPage(hit.page.pageNumber, s, e, text.fullText);
+    final tapped = hooks.highlights.tapOnPage(hit.page.pageNumber, s, e, text.fullText, ligatures: hooks.ligatures);
     if (tapped.tooManyWords) hooks.onTooManyWords();
     hooks.onHighlightsChanged(tapped.highlights);
   }
@@ -134,7 +134,8 @@ class _PdfPagesViewState extends State<PdfPagesView> {
     final hooks = widget.hooks;
     if (span.trimmed) hooks.onTooManyWords();
     hooks.onHighlightsChanged(hooks.highlights.drag(page, span.start, span.end,
-        cleanText(text.fullText.substring(span.start, span.end)), sentenceAround(text.fullText, span.start, span.end)));
+        cleanText(text.fullText.substring(span.start, span.end), ligatures: hooks.ligatures),
+        sentenceAround(text.fullText, span.start, span.end, ligatures: hooks.ligatures)));
   }
 
   /// Paints the highlights and the drag in progress on [page], multiplied

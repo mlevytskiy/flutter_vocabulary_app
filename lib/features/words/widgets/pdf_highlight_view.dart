@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
 import '../../../core/pdf/pdf_highlights.dart';
+import '../../../core/pdf/pdf_ligatures.dart';
 import '../../../core/pdf/pdf_text_rules.dart';
 import '../../../core/services/pdf_words_service.dart' show PdfImportMessages;
 import 'pdf_page_view.dart';
@@ -30,9 +31,14 @@ class PdfPageViewHooks {
     required this.onHighlightsChanged,
     required this.onTooManyWords,
     required this.onPageChanged,
+    this.ligatures = PdfLigatures.none,
   });
 
   final PdfHighlights highlights;
+
+  /// The PDF's private-use ligatures, written as letters in a highlight's
+  /// text and sentence (owner, 2026-11-20).
+  final PdfLigatures ligatures;
   final ValueChanged<PdfHighlights> onHighlightsChanged;
 
   /// A drag held more than 6 words and was cut (AC-04).

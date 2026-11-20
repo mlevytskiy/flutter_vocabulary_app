@@ -1,6 +1,7 @@
 // The learner's highlights in one PDF (words-from-pdf T3): one entry per
 // text, in PDF order. Immutable; every change returns a new value.
 
+import 'pdf_ligatures.dart';
 import 'pdf_text_rules.dart';
 
 /// Where a highlight stands: a page (1-based) and a character range in that
@@ -88,9 +89,12 @@ class PdfHighlights {
   /// on either side, or both when the word sits between two — while the
   /// phrase stays within [pdfMaxHighlightWords]; else the word is added on
   /// its own. [tooManyWords] is true when a join was refused for the limit.
-  ({PdfHighlights highlights, bool tooManyWords}) tapOnPage(int page, int start, int end, String pageText) {
-    PdfHighlights word() =>
-        tap(page, start, end, cleanText(pageText.substring(start, end)), sentenceAround(pageText, start, end));
+  /// [ligatures] writes the PDF's private-use ligatures as letters.
+  ({PdfHighlights highlights, bool tooManyWords}) tapOnPage(int page, int start, int end, String pageText,
+      {PdfLigatures? ligatures}) {
+    String clean(int s, int t) => cleanText(pageText.substring(s, t), ligatures: ligatures);
+    String sentence(int s, int t) => sentenceAround(pageText, s, t, ligatures: ligatures);
+    PdfHighlights word() => tap(page, start, end, clean(start, end), sentence(start, end));
     if (entries.any((e) => e.places.any((p) => p.overlaps(page, start, end)))) {
       return (highlights: word(), tooManyWords: false);
     }
@@ -128,13 +132,13 @@ class PdfHighlights {
           // Only this page's text is at hand: another page's place keeps the sentence.
           sentence: e.first == rest.first || rest.first.page != page
               ? e.sentence
-              : sentenceAround(pageText, rest.first.start, rest.first.end),
+              : sentence(rest.first.start, rest.first.end),
         ));
       }
     }
     final s = l?.start ?? start, t = r?.end ?? end;
     return (
-      highlights: _add(page, s, t, cleanText(pageText.substring(s, t)), sentenceAround(pageText, s, t), kept),
+      highlights: _add(page, s, t, clean(s, t), sentence(s, t), kept),
       tooManyWords: false,
     );
   }
