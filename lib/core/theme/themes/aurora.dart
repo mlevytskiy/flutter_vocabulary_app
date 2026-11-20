@@ -50,6 +50,7 @@ final aurora = AppThemeSpec(
         dialSubtitles: const Color(0xFFB388FF),
         dialQuizlet: const Color(0xFF448AFF),
         dialPdf: const Color(0xFFFF8A80),
+        dialLink: const Color(0xFF80D8FF),
         pdfHighlight: const Color(0x88FFD166),
         dialFolder: const Color(0xFFFFD166),
         onDial: const Color(0xFF07131A),

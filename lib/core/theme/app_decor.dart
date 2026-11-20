@@ -44,6 +44,7 @@ class AppDecor extends ThemeExtension<AppDecor> {
     this.dialSubtitles = const Color(0xFF7E57C2),
     this.dialQuizlet = Colors.blue,
     this.dialPdf = const Color(0xFFD84315),
+    this.dialLink = const Color(0xFF00897B),
     this.dialFolder = const Color(0xFFFFA000),
     this.onDial = Colors.white,
     this.pdfHighlight = const Color(0xFFFFE082),
@@ -140,6 +141,7 @@ class AppDecor extends ThemeExtension<AppDecor> {
   final Color dialSubtitles;
   final Color dialQuizlet;
   final Color dialPdf;
+  final Color dialLink;
   final Color dialFolder;
   final Color onDial;
 

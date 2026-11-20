@@ -774,6 +774,9 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
   /// same name is reused, keeping its own picture), and the kept words are
   /// appended pointing at it (AC-07, AC-20); the source keeps a link to the
   /// picked file, the newest one when reused (AC-27).
+  // L12 (words-from-link) wires the link import here.
+  Future<void> _importFromLink() async {}
+
   Future<void> _importFromPdf() => runPdfImport(
         context: context,
         ref: ref,
@@ -1342,6 +1345,7 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
               onTakePhoto: _takePhotoForVocabulary,
               onFromSubtitles: _importFromSubtitles,
               onFromPdf: _importFromPdf,
+              onFromLink: _importFromLink,
               onImportFromQuizlet: _importFromQuizlet,
             ),
           ],

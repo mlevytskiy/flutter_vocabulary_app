@@ -77,6 +77,7 @@ ThemeData windows95Theme() {
       dialSubtitles: Color(0xFF800080),
       dialQuizlet: Color(0xFF0000FF),
       dialPdf: Color(0xFF800000),
+      dialLink: Color(0xFF008080),
       pdfHighlight: Color(0xFFFFFF00),
       dialFolder: Color(0xFF808000),
       onDial: white,

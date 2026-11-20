@@ -468,6 +468,7 @@ void main() {
           onTakePhoto: () {},
           onFromSubtitles: () => tapped = true,
           onFromPdf: () {},
+          onFromLink: () {},
           onImportFromQuizlet: () {},
         ),
       ),

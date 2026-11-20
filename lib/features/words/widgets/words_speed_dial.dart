@@ -7,7 +7,8 @@ import 'quizlet_logo_icon.dart';
 
 /// The word-input screen's floating speed-dial FAB: take a photo (green),
 /// import words from subtitles (words-from-subtitles, purple in Classic), from a PDF
-/// (words-from-pdf, red in Classic) or from a
+/// (words-from-pdf, red in Classic), from a web link (words-from-link, teal in
+/// Classic) or from a
 /// Quizlet set (import-from-quizlet, blue, in Screenshot's old place).
 /// Settings is not here -- it has its own bottom-left button on the screen
 /// (task-13), so this dial carries the capture actions only.
@@ -15,6 +16,7 @@ class WordsSpeedDial extends StatelessWidget {
   final VoidCallback onTakePhoto;
   final VoidCallback onFromSubtitles;
   final VoidCallback onFromPdf;
+  final VoidCallback onFromLink;
   final VoidCallback onImportFromQuizlet;
 
   const WordsSpeedDial({
@@ -22,6 +24,7 @@ class WordsSpeedDial extends StatelessWidget {
     required this.onTakePhoto,
     required this.onFromSubtitles,
     required this.onFromPdf,
+    required this.onFromLink,
     required this.onImportFromQuizlet,
   });
 
@@ -63,6 +66,13 @@ class WordsSpeedDial extends StatelessWidget {
           backgroundColor: decor.dialPdf,
           foregroundColor: decor.onDial,
           onTap: onFromPdf,
+        ),
+        SpeedDialChild(
+          child: const Icon(Icons.link),
+          label: 'From web link',
+          backgroundColor: decor.dialLink,
+          foregroundColor: decor.onDial,
+          onTap: onFromLink,
         ),
         SpeedDialChild(
           child: const QuizletLogoIcon(),
