@@ -282,7 +282,8 @@ class ContextBackfill {
       case SourceType.set:
       // A PDF row's sentence came with the import; the PDF's text is not
       // kept, so without one the dictionary is the place to look. A web
-      // page's text is not kept either (words-from-link).
+      // page's source does keep its text (`fullText`, words-from-link AC-12),
+      // but the backfill does not search it: its rows go to the dictionary too.
       case SourceType.pdf:
       case SourceType.link:
         return row.definition.trim().isEmpty ? null : _Kind.dictionary;
