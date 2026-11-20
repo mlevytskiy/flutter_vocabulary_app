@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/link/link_rules.dart' show isValidParagraphRange, linkTextLimit, paragraphRange;
 import '../../../core/models/subtitle_import_options.dart';
 import '../../../core/pdf/pdf_default_rules.dart';
 import '../../../core/pdf/pdf_text_rules.dart';
@@ -28,6 +29,10 @@ class PdfImportSettings {
 /// Longest Rules accepted (spec AC-11).
 const pdfMaxRulesChars = 800;
 
+/// What the settings dialog is for: a PDF's pages, or a web page's
+/// paragraphs (words-from-link SCR-04).
+enum PdfSettingsMode { pdf, webPage }
+
 /// The settings dialog (words-from-pdf SCR-03): maximum, level, pages and
 /// Rules for the PDF [fileName] of [pageCount] pages, opened with [initial]
 /// — or with [previous] when the learner came Back from the highlight view.
@@ -42,6 +47,7 @@ Future<PdfImportSettings?> showPdfSettingsDialog(
   return showDialog<PdfImportSettings>(
     context: context,
     builder: (context) => _PdfSettingsDialog(
+      mode: PdfSettingsMode.pdf,
       fileName: fileName,
       pageCount: pageCount,
       initial: previous ??
@@ -59,11 +65,56 @@ Future<PdfImportSettings?> showPdfSettingsDialog(
   );
 }
 
-class _PdfSettingsDialog extends StatefulWidget {
-  const _PdfSettingsDialog({required this.fileName, required this.pageCount, required this.initial});
+/// The settings dialog in web-page mode (words-from-link SCR-04): the same
+/// maximum, level and Rules, with a paragraph range of [paragraphs] in the
+/// place of pages, opening at what fits 150 000 characters. The chosen
+/// paragraphs (1-based) come back as pageFrom/pageTo.
+Future<PdfImportSettings?> showWebPageSettingsDialog(
+  BuildContext context, {
+  required String pageTitle,
+  required List<String> paragraphs,
+  required PdfImportPrefs initial,
+  PdfImportSettings? previous,
+}) {
+  return showDialog<PdfImportSettings>(
+    context: context,
+    builder: (context) => _PdfSettingsDialog(
+      mode: PdfSettingsMode.webPage,
+      fileName: pageTitle,
+      pageCount: paragraphs.length,
+      paragraphs: paragraphs,
+      initial: previous ??
+          () {
+            final (from, to) = paragraphRange(paragraphs);
+            return PdfImportSettings(
+              maximum: initial.maximum,
+              level: initial.level,
+              pageFrom: from,
+              pageTo: to,
+              rules: initial.rules,
+            );
+          }(),
+    ),
+  );
+}
 
+class _PdfSettingsDialog extends StatefulWidget {
+  const _PdfSettingsDialog({
+    required this.mode,
+    required this.fileName,
+    required this.pageCount,
+    required this.initial,
+    this.paragraphs = const [],
+  });
+
+  final PdfSettingsMode mode;
+
+  /// The PDF's file name, or the web page's title.
   final String fileName;
+
+  /// The PDF's pages, or the web page's paragraphs.
   final int pageCount;
+  final List<String> paragraphs;
   final PdfImportSettings initial;
 
   @override
@@ -97,14 +148,20 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
   (int, int)? get _pages {
     final text = _pagesController.text.trim();
     if (text == _pagesText(1, widget.pageCount) || text.toLowerCase() == 'all') {
-      return isValidPageRange(1, widget.pageCount, widget.pageCount) ? (1, widget.pageCount) : null;
+      return _validRange(1, widget.pageCount) ? (1, widget.pageCount) : null;
     }
     final m = RegExp(r'^(\d+)\s*(?:[–—-]\s*(\d+))?$').firstMatch(text);
     if (m == null) return null;
     final from = int.parse(m[1]!);
     final to = m[2] == null ? from : int.parse(m[2]!);
-    return isValidPageRange(from, to, widget.pageCount) ? (from, to) : null;
+    return _validRange(from, to) ? (from, to) : null;
   }
+
+  bool get _web => widget.mode == PdfSettingsMode.webPage;
+
+  bool _validRange(int from, int to) => _web
+      ? isValidParagraphRange(from, to, widget.paragraphs)
+      : isValidPageRange(from, to, widget.pageCount);
 
   bool get _rulesValid => PdfImportPrefs.isValidRules(_rulesController.text);
 
@@ -129,14 +186,14 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
     final pagesValid = _pages != null;
     final rulesValid = _rulesValid;
     final canNext = maximumValid && pagesValid && rulesValid;
-    final name = widget.fileName.toLowerCase().endsWith('.pdf')
+    final name = !_web && widget.fileName.toLowerCase().endsWith('.pdf')
         ? widget.fileName.substring(0, widget.fileName.length - 4)
         : widget.fileName;
     return AlertDialog(
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Words from PDF'),
+          Text(_web ? 'Words from web page' : 'Words from PDF'),
           Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
         ],
       ),
@@ -182,7 +239,7 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Pages'),
+                title: Text(_web ? 'Paragraphs' : 'Pages'),
                 trailing: SizedBox(
                   width: 120,
                   child: TextField(
@@ -190,14 +247,21 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
                     controller: _pagesController,
                     textAlign: TextAlign.end,
                     decoration: InputDecoration(
-                      errorText: pagesValid ? null : 'Pages 1 to ${widget.pageCount}, at most $pdfMaxPages pages',
+                      errorText: pagesValid
+                          ? null
+                          : _web
+                              ? 'Paragraphs 1 to ${widget.pageCount}, at most ${_thousands(linkTextLimit)} characters'
+                              : 'Pages 1 to ${widget.pageCount}, at most $pdfMaxPages pages',
                       errorMaxLines: 3,
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
               ),
-              if (widget.pageCount > pdfMaxPages)
+              if (_web && !isValidParagraphRange(1, widget.pageCount, widget.paragraphs))
+                Text('At most ${_thousands(linkTextLimit)} characters are read at a time',
+                    style: theme.textTheme.bodySmall),
+              if (!_web && widget.pageCount > pdfMaxPages)
                 Text('At most $pdfMaxPages pages are read at a time', style: theme.textTheme.bodySmall),
               const SizedBox(height: 12),
               TextField(
@@ -241,3 +305,7 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
     );
   }
 }
+
+/// 150000 → "150 000".
+String _thousands(int n) =>
+    n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');

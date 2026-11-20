@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/dialogues/dialogue_rules.dart';
+import '../../core/link/link_rules.dart';
 import '../../core/models/film_dialogue.dart';
 import '../../core/models/name_kind.dart';
 import '../../core/models/tag_kind.dart';
@@ -550,8 +551,19 @@ class WordsNotifier extends _$WordsNotifier {
     return id;
   }
 
+  /// A PDF picked as a file joins only PDF sources without an http(s) address
+  /// (no url, or a file link), by name; a link source is never reused or
+  /// overwritten by it (words-from-link AC-13).
   static SessionSource? _pdfSource(WordCollection collection, String name) =>
-      collection.sources.where((s) => s.kind == SourceKind.pdf && s.name == name).firstOrNull;
+      collection.sources
+          .where((s) =>
+              s.kind == SourceKind.pdf && s.name == name && !_isWebUrl(s.url))
+          .firstOrNull;
+
+  static bool _isWebUrl(String? url) {
+    final u = url?.trim().toLowerCase();
+    return u != null && (u.startsWith('http://') || u.startsWith('https://'));
+  }
 
   static String _putPdfSource(
       WordCollection collection, String name, String pictureFileName, String? fileUrl) {
@@ -568,6 +580,44 @@ class WordsNotifier extends _$WordsNotifier {
       ..name = name
       ..fileName = pictureFileName
       ..url = fileUrl);
+    return id;
+  }
+
+  /// Adds a web page or a PDF found by link and returns its source id
+  /// (words-from-link AC-13, ADR-0006). A source of kind link, or of kind pdf
+  /// with an http(s) url, whose [linkSourceKey] equals the one of [url] is
+  /// reused with its id, its picture and its openable url; otherwise a new
+  /// source of [kind] goes after the existing ones.
+  String upsertLinkSource(SourceKind kind, String name, String url, {String? pictureFileName}) {
+    final collection = state.value;
+    if (collection == null) return '${kind.name}-${uuidV4()}';
+    final before = collection.sources.length;
+    final id = _putLinkSource(collection, kind, name, url, pictureFileName);
+    if (collection.sources.length != before) {
+      state = AsyncData(collection);
+      _scheduleSave();
+    }
+    return id;
+  }
+
+  static String _putLinkSource(WordCollection collection, SourceKind kind, String name,
+      String url, String? pictureFileName) {
+    final key = linkSourceKey(url);
+    final existing = collection.sources
+        .where((s) =>
+            (s.kind == SourceKind.link || (s.kind == SourceKind.pdf && _isWebUrl(s.url))) &&
+            s.url != null &&
+            linkSourceKey(s.url!) == key)
+        .firstOrNull;
+    if (existing != null) return existing.id;
+    final id = '${kind.name}-${uuidV4()}';
+    collection.sources.add(SessionSource()
+      ..id = id
+      ..takenAt = DateTime.now()
+      ..kind = kind
+      ..name = name
+      ..fileName = pictureFileName ?? ''
+      ..url = url);
     return id;
   }
 
@@ -611,6 +661,7 @@ class WordsNotifier extends _$WordsNotifier {
     String? poster,
     ({String name, String pictureFileName})? pdf,
     String? pdfFileUrl,
+    ({SourceKind kind, String name, String url, String? pictureFileName})? link,
     List<ImportedDialogue> dialogues = const [],
   }) async {
     final store = await ref.read(collectionStoreProvider.future);
@@ -628,6 +679,9 @@ class WordsNotifier extends _$WordsNotifier {
       } else if (pdf != null) {
         c.sources = c.sources.toList();
         sourceId = _putPdfSource(c, pdf.name, pdf.pictureFileName, pdfFileUrl);
+      } else if (link != null) {
+        c.sources = c.sources.toList();
+        sourceId = _putLinkSource(c, link.kind, link.name, link.url, link.pictureFileName);
       }
       for (final p in pairs) {
         if (sourceId != null) p.sourceId = sourceId;
