@@ -10,7 +10,8 @@ import 'photo_preview.dart';
 /// (owner, 2026-10-15). A film with a poster is its poster instead of the
 /// icon and the count, its name over it. A PDF is its kept first-page JPEG,
 /// read like a photo, with the PDF badge and "N words" over its name
-/// (words-from-pdf SCR-06, ADR-0007). [mini] is the tab's small preview:
+/// (words-from-pdf SCR-06, ADR-0007). A web page is the icon tile with the
+/// link badge, no picture (words-from-link SCR-06). [mini] is the tab's small preview:
 /// the icon only (a film's poster or a PDF's picture when it has one).
 ///
 /// Each non-photo kind the panel lists (`panelSourceKinds`) needs a case in
@@ -42,6 +43,7 @@ class SourceTile extends StatelessWidget {
         SourceKind.subtitles => 'Film ${source.name ?? ''}'.trim(),
         SourceKind.photo => 'Photo',
         SourceKind.pdf => 'PDF ${source.name ?? ''}'.trim(),
+        SourceKind.link => 'Web page ${source.name ?? ''}'.trim(),
       };
 
   static Widget _icon(SessionSource source, double size, Color color) =>
@@ -53,6 +55,7 @@ class SourceTile extends StatelessWidget {
         SourceKind.photo =>
           Icon(Icons.photo_outlined, size: size, color: color),
         SourceKind.pdf => Icon(Icons.picture_as_pdf, size: size, color: color),
+        SourceKind.link => Icon(Icons.link, size: size, color: color),
       };
 
   /// The film's poster address, or null for a set, a photo, or a film

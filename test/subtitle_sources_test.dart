@@ -56,13 +56,20 @@ void main() {
 
   group('the model', () {
     test('subtitles is appended: photo and set keep their stored ordinals', () {
-      // words-from-pdf T8 appends pdf after subtitles; the old ordinals hold.
-      expect(SourceKind.values,
-          [SourceKind.photo, SourceKind.set, SourceKind.subtitles, SourceKind.pdf]);
+      // words-from-pdf T8 appends pdf after subtitles, words-from-link L4
+      // appends link after pdf; the old ordinals hold.
+      expect(SourceKind.values, [
+        SourceKind.photo,
+        SourceKind.set,
+        SourceKind.subtitles,
+        SourceKind.pdf,
+        SourceKind.link
+      ]);
       expect(SourceKind.photo.index, 0);
       expect(SourceKind.set.index, 1);
       expect(SourceKind.subtitles.index, 2);
       expect(SourceKind.pdf.index, 3);
+      expect(SourceKind.link.index, 4);
     });
 
     test('JSON round trip keeps a film; JSON without kind is still a photo', () {

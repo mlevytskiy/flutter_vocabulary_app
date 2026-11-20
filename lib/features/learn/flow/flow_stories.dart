@@ -119,6 +119,7 @@ List<Map<String, String>> storyExtras(List<WordPair> rows) {
       SourceType.image => 'a photo',
       SourceType.set => 'a Quizlet set',
       SourceType.pdf => 'a PDF',
+      SourceType.link => 'a web page',
       SourceType.manuallyEntered => '',
     };
     final translation = r.translation.trim();

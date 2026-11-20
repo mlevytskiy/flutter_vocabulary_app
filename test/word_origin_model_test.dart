@@ -112,7 +112,7 @@ void main() {
   test('a new row has the defaults; the enum names are pinned', () {
     expectDefaults(WordPair(word: 'cup'));
     expect(SourceType.values.map((e) => e.name),
-        ['manuallyEntered', 'movie', 'image', 'set', 'pdf']);
+        ['manuallyEntered', 'movie', 'image', 'set', 'pdf', 'link']);
     expect(ContextKind.values.map((e) => e.name), ['none', 'source', 'ai']);
   });
 

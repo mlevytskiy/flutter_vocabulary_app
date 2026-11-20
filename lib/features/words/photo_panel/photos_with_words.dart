@@ -25,6 +25,7 @@ const panelSourceKinds = {
   SourceKind.set,
   SourceKind.subtitles,
   SourceKind.pdf,
+  SourceKind.link,
 };
 
 extension SourceWithWordsKind on SourceWithWords {

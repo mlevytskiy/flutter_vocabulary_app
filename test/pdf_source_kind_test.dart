@@ -38,9 +38,11 @@ void main() {
   test(
       'SourceKind.pdf is appended last (stored by ordinal); SourceType.pdf exists',
       () {
+    // words-from-link L4 appends link after pdf.
     expect(SourceKind.values.map((k) => k.name),
-        ['photo', 'set', 'subtitles', 'pdf']);
-    expect(SourceType.values.last, SourceType.pdf);
+        ['photo', 'set', 'subtitles', 'pdf', 'link']);
+    expect(SourceKind.pdf.index, 3);
+    expect(SourceType.values, contains(SourceType.pdf));
     expect(SessionSource.fromJson(pdfSource().toJson()).kind, SourceKind.pdf);
   });
 

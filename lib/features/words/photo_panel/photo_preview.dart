@@ -151,7 +151,9 @@ class PhotoPreloader {
           if (url != null && context.mounted) {
             precacheImage(NetworkImage(url), context, onError: (_, __) {});
           }
+        // A web page has no picture (words-from-link SCR-06).
         case SourceKind.set:
+        case SourceKind.link:
           break;
       }
     }

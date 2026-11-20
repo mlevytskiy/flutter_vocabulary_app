@@ -7,8 +7,10 @@ part 'session_source.g.dart';
 /// New kinds go at the end, never in between: `subtitles` is a film or
 /// episode whose subtitles the words were picked from (side-panel-sources,
 /// spec AC-22); `pdf` is a PDF the learner highlighted words in, its picture
-/// the kept first-page JPEG (words-from-pdf ADR-0007).
-enum SourceKind { photo, set, subtitles, pdf }
+/// the kept first-page JPEG (words-from-pdf ADR-0007); `link` is a web page
+/// the learner highlighted words in, with no picture, its [SessionSource.url]
+/// the page's address (words-from-link ADR-0006).
+enum SourceKind { photo, set, subtitles, pdf, link }
 
 /// Where a session's words came from: a photo the learner took, kept on the
 /// phone so it can be published with the rows recognised from it
@@ -46,7 +48,8 @@ class SessionSource {
   /// [SourceKind.pdf], the picked file's location on the phone as
   /// `file://<absolute path>` — a link, never a copy — which the Notes page
   /// opens (words-from-pdf AC-27, owner 2026-11-20); null for a PDF imported
-  /// before that.
+  /// before that; for [SourceKind.link], the web page's address that opens
+  /// (words-from-link ADR-0006).
   String? url;
 
   /// The learner's note on this source, edited on the Notes page (owner,

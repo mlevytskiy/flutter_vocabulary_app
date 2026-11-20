@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/models/tag_kind.dart';
@@ -31,14 +32,16 @@ import '../tags/tag_suggestions.dart';
 /// (notes-editing, owner 2026-10-15). Above the list are the session's own
 /// tags. Tapping the picture opens it full screen, and a pinch zooms it in
 /// place; a PDF source's picture opens the PDF itself in a plain viewer
-/// (words-from-pdf AC-27, owner 2026-11-20); tapping the words opens them as
-/// on the main screen.
+/// (words-from-pdf AC-27, owner 2026-11-20), and a web-page source's tile
+/// opens the page in the browser (words-from-link AC-14); tapping the words
+/// opens them as on the main screen.
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen(
       {super.key,
       this.selectedId,
       this.preview = false,
-      this.openPdf = showPdfSourceViewer});
+      this.openPdf = showPdfSourceViewer,
+      this.openLink = openLinkInBrowser});
 
   /// The source selected in the panel; the list starts with it in view.
   final String? selectedId;
@@ -49,6 +52,9 @@ class NotesScreen extends ConsumerStatefulWidget {
 
   /// Opens a PDF source's file; a fake in tests.
   final PdfSourceViewerOpen openPdf;
+
+  /// Opens a web-page source's link; a fake in tests.
+  final LinkOpen openLink;
 
   static Key itemKey(String id) => ValueKey('notes-item-$id');
   static Key pagerKey(String id) => ValueKey('notes-pager-$id');
@@ -198,6 +204,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                         heroIndex: _heroIndex,
                         interactive: !widget.preview,
                         openPdf: widget.openPdf,
+                        openLink: widget.openLink,
                         onZooming: (zooming) {
                           if (zooming != _zooming) {
                             setState(() => _zooming = zooming);
@@ -237,6 +244,18 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   }
 }
 
+/// Opens a web page's address outside the app.
+typedef LinkOpen = Future<void> Function(Uri url);
+
+/// Opens [url] in the browser app (words-from-link AC-14). Never throws.
+Future<void> openLinkInBrowser(Uri url,
+    {Future<bool> Function(Uri url, {LaunchMode mode}) launch =
+        launchUrl}) async {
+  try {
+    await launch(url, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
 typedef _Line = ({int index, String word, String detail});
 
 /// One source: its title and word count, then its three pages — note,
@@ -253,6 +272,7 @@ class _NoteItem extends ConsumerStatefulWidget {
     required this.interactive,
     required this.onZooming,
     required this.openPdf,
+    required this.openLink,
   });
 
   final SourceWithWords item;
@@ -271,6 +291,7 @@ class _NoteItem extends ConsumerStatefulWidget {
   final ValueChanged<bool> onZooming;
 
   final PdfSourceViewerOpen openPdf;
+  final LinkOpen openLink;
 
   @override
   ConsumerState<_NoteItem> createState() => _NoteItemState();
@@ -490,7 +511,19 @@ class _NoteItemState extends ConsumerState<_NoteItem>
                       name: source.name ?? '', fileUrl: source.url),
                   child: picture,
                 )
-              : picture,
+              : source.kind == SourceKind.link &&
+                      widget.interactive &&
+                      (source.url ?? '').isNotEmpty
+                  ? GestureDetector(
+                      key: NotesScreen.pictureKey(source.id),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        final url = Uri.tryParse(source.url!);
+                        if (url != null) widget.openLink(url);
+                      },
+                      child: picture,
+                    )
+                  : picture,
     );
   }
 

@@ -17,7 +17,7 @@ import '../../core/theme/app_theme.dart';
 enum DocumentLook { plain, current }
 
 /// Where a collection's words came from, as a corner badge.
-enum SourceBadge { quizlet, movie, image, pdf }
+enum SourceBadge { quizlet, movie, image, pdf, link }
 
 /// A collection's document picture, 48x48 by default.
 class DocumentPicture extends StatelessWidget {
@@ -118,6 +118,19 @@ class SourceBadgePicture extends StatelessWidget {
             border: Border.all(color: d.pic500),
           ),
           child: Icon(Icons.picture_as_pdf, size: 11, color: d.pic600),
+        );
+      // A web page, framed as the PDF badge (words-from-link SCR-06).
+      case SourceBadge.link:
+        return Container(
+          width: 16,
+          height: 16,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: d.picPaper,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: d.pic500),
+          ),
+          child: Icon(Icons.link, size: 11, color: d.pic600),
         );
     }
   }

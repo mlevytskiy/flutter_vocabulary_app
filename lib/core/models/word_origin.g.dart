@@ -136,6 +136,7 @@ const _WordOrigintypeOfSourceEnumValueMap = {
   r'image': r'image',
   r'set': r'set',
   r'pdf': r'pdf',
+  r'link': r'link',
 };
 const _WordOrigintypeOfSourceValueEnumMap = {
   r'manuallyEntered': SourceType.manuallyEntered,
@@ -143,6 +144,7 @@ const _WordOrigintypeOfSourceValueEnumMap = {
   r'image': SourceType.image,
   r'set': SourceType.set,
   r'pdf': SourceType.pdf,
+  r'link': SourceType.link,
 };
 
 extension WordOriginQueryFilter

@@ -281,8 +281,10 @@ class ContextBackfill {
       case SourceType.manuallyEntered:
       case SourceType.set:
       // A PDF row's sentence came with the import; the PDF's text is not
-      // kept, so without one the dictionary is the place to look.
+      // kept, so without one the dictionary is the place to look. A web
+      // page's text is not kept either (words-from-link).
       case SourceType.pdf:
+      case SourceType.link:
         return row.definition.trim().isEmpty ? null : _Kind.dictionary;
       case SourceType.movie:
         return c.dialogues.any((d) => d.lines.isNotEmpty) ? _Kind.film : null;

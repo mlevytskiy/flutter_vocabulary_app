@@ -5,7 +5,7 @@ part 'word_origin.g.dart';
 /// Where a row's word came from (word-context AC-01, ADR-0001). Stored by
 /// name: a renamed value would read back as the default, so the names are
 /// pinned.
-enum SourceType { manuallyEntered, movie, image, set, pdf }
+enum SourceType { manuallyEntered, movie, image, set, pdf, link }
 
 /// What a row's `WordPair.context` holds: nothing, a line from the row's own
 /// source (subtitles, photo), or an example the AI wrote. Stored by name.

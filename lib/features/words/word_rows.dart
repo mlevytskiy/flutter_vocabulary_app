@@ -744,7 +744,8 @@ mixin _WordRows<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   /// The example a filled or picked dictionary sense gives the row as its
   /// context (word-context AC-02, AC-11): only on a typed or set row, only
-  /// when the sense has an example -- a photo or film row keeps its own line.
+  /// when the sense has an example -- a photo, film, PDF or web-page row keeps
+  /// its own line.
   String? _senseContext(int index, String sense) {
     final words = ref.read(wordsProvider).value?.words;
     final i = _storeIndex(index);
