@@ -234,7 +234,7 @@ void main() {
     await tester.tap(find.byKey(NotesScreen.pictureKey('pdf1')));
     await tester.pump();
     expect(opened, hasLength(2));
-    busy!.complete();
+    busy.complete();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(NotesScreen.pictureKey('pdf1')));
     await tester.pumpAndSettle();
