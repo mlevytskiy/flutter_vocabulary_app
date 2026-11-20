@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:pdfrx/pdfrx.dart' show PdfDocument;
 
 import '../../../core/pdf/pdf_highlights.dart';
 import '../../../core/pdf/pdf_text_rules.dart';
+import 'pdf_page_view.dart';
 
 /// How the highlight view closed: Back (to the settings dialog) or Get words,
 /// each with the highlights as they stand.
@@ -46,6 +48,8 @@ typedef PdfPageViewBuilder = Widget Function(BuildContext context, PdfPageViewHo
 /// highlights, a counter and Get words. [collectionWords] are the words of
 /// the collection, which do not count toward [maximum];
 /// [chosenTextLength] is the number of characters on the chosen pages.
+/// The body shows [document] in a [PdfPagesView] (the caller keeps owning
+/// it), or what [pageView] builds (tests).
 /// Resolves with [PdfHighlightBack] on Back (also the system back) or
 /// [PdfGetWords].
 Future<PdfHighlightViewResult> showPdfHighlightView(
@@ -56,8 +60,10 @@ Future<PdfHighlightViewResult> showPdfHighlightView(
   required PdfHighlights initial,
   required Iterable<String> collectionWords,
   required int chosenTextLength,
-  required PdfPageViewBuilder pageView,
+  PdfDocument? document,
+  PdfPageViewBuilder? pageView,
 }) async {
+  assert(document != null || pageView != null);
   final result = await showDialog<PdfHighlightViewResult>(
     context: context,
     builder: (context) => Dialog.fullscreen(
@@ -68,7 +74,7 @@ Future<PdfHighlightViewResult> showPdfHighlightView(
         initial: initial,
         collectionWords: collectionWords.toList(),
         chosenTextLength: chosenTextLength,
-        pageView: pageView,
+        pageView: pageView ?? (context, hooks) => PdfPagesView(document: document!, hooks: hooks),
       ),
     ),
   );
