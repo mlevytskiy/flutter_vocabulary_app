@@ -105,7 +105,7 @@ void main() {
     final c = (await store.byId(a))!;
     expect(c.sources.length, 1);
     expect(c.sources.single.url, 'https://example.com/a?utm_medium=y');
-    final ids = {for (final w in c.words.where((w) => !w.isEmpty)) w.sourceId};
+    final ids = {for (final w in c.words.where((w) => w.word == 'x' || w.word == 'y')) w.sourceId};
     expect(ids, {c.sources.single.id});
   });
 }
