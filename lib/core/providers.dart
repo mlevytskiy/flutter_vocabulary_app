@@ -14,6 +14,7 @@ import 'models/tag_library_entry.dart';
 import 'models/name_kind.dart';
 import 'models/word_collection.dart';
 import 'models/subtitle_import_options.dart';
+import 'pdf/pdf_default_rules.dart';
 import 'services/dictionary_service.dart';
 import 'services/exam_result_sink.dart';
 import 'services/google_translate_service.dart';
@@ -931,6 +932,76 @@ class SubtitleImportPrefsNotifier extends _$SubtitleImportPrefsNotifier {
 
   void _update(SubtitleImportPrefs next) {
     _setByLearner = true;
+    state = next;
+  }
+}
+
+/// What the PDF import remembers (words-from-pdf AC-02b, data-model.md §3).
+class PdfImportPrefs {
+  const PdfImportPrefs({required this.maximum, required this.level, required this.rules});
+  final int maximum;
+  final EnglishLevel level;
+  final String rules;
+
+  static bool isValidMaximum(int m) => m >= 1 && m <= 100;
+  static bool isValidRules(String r) => r.isNotEmpty && r.length <= 800;
+}
+
+/// The PDF import's own maximum, level and Rules: starts at 20, the subtitle
+/// import's level and [pdfDefaultRules], and keeps what each import used.
+/// Never writes the subtitle keys.
+@Riverpod(keepAlive: true)
+class PdfImportPrefsNotifier extends _$PdfImportPrefsNotifier {
+  static const maximumKey = 'pdf_maximum';
+  static const levelKey = 'pdf_level';
+  static const rulesKey = 'pdf_rules';
+
+  late final Future<void> loaded = _load();
+  bool _setByLearner = false;
+
+  @override
+  PdfImportPrefs build() {
+    loaded;
+    return PdfImportPrefs(
+      maximum: 20,
+      level: ref.read(subtitleImportPrefsProvider).level,
+      rules: pdfDefaultRules,
+    );
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    // Without its own level, the subtitle import's stored level is the default.
+    final subtitle = ref.read(subtitleImportPrefsProvider.notifier);
+    await subtitle.loaded;
+    if (_setByLearner) return;
+    final level = prefs.getString(levelKey);
+    final maximum = prefs.getInt(maximumKey);
+    final rules = prefs.getString(rulesKey);
+    state = PdfImportPrefs(
+      maximum: maximum != null && PdfImportPrefs.isValidMaximum(maximum) ? maximum : 20,
+      level: EnglishLevel.values.where((l) => l.wire == level).firstOrNull ??
+          ref.read(subtitleImportPrefsProvider).level,
+      rules: rules != null && PdfImportPrefs.isValidRules(rules) ? rules : pdfDefaultRules,
+    );
+  }
+
+  /// Called at Get words: remembers what the import used. A value outside its
+  /// range is not remembered.
+  Future<void> recordUsed(int maximum, EnglishLevel level, String rules) async {
+    _setByLearner = true;
+    final prefs = await SharedPreferences.getInstance();
+    var next = state;
+    if (PdfImportPrefs.isValidMaximum(maximum)) {
+      next = PdfImportPrefs(maximum: maximum, level: next.level, rules: next.rules);
+      await prefs.setInt(maximumKey, maximum);
+    }
+    next = PdfImportPrefs(maximum: next.maximum, level: level, rules: next.rules);
+    await prefs.setString(levelKey, level.wire);
+    if (PdfImportPrefs.isValidRules(rules)) {
+      next = PdfImportPrefs(maximum: next.maximum, level: next.level, rules: rules);
+      await prefs.setString(rulesKey, rules);
+    }
     state = next;
   }
 }

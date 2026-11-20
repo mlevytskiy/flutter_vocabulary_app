@@ -3110,6 +3110,70 @@ abstract class _$SubtitleImportPrefsNotifier
   }
 }
 
+/// The PDF import's own maximum, level and Rules: starts at 20, the subtitle
+/// import's level and [pdfDefaultRules], and keeps what each import used.
+/// Never writes the subtitle keys.
+
+@ProviderFor(PdfImportPrefsNotifier)
+final pdfImportPrefsProvider = PdfImportPrefsNotifierProvider._();
+
+/// The PDF import's own maximum, level and Rules: starts at 20, the subtitle
+/// import's level and [pdfDefaultRules], and keeps what each import used.
+/// Never writes the subtitle keys.
+final class PdfImportPrefsNotifierProvider
+    extends $NotifierProvider<PdfImportPrefsNotifier, PdfImportPrefs> {
+  /// The PDF import's own maximum, level and Rules: starts at 20, the subtitle
+  /// import's level and [pdfDefaultRules], and keeps what each import used.
+  /// Never writes the subtitle keys.
+  PdfImportPrefsNotifierProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'pdfImportPrefsProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$pdfImportPrefsNotifierHash();
+
+  @$internal
+  @override
+  PdfImportPrefsNotifier create() => PdfImportPrefsNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PdfImportPrefs value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PdfImportPrefs>(value),
+    );
+  }
+}
+
+String _$pdfImportPrefsNotifierHash() =>
+    r'8725597631a809913fa970513a8ec97208b2a702';
+
+/// The PDF import's own maximum, level and Rules: starts at 20, the subtitle
+/// import's level and [pdfDefaultRules], and keeps what each import used.
+/// Never writes the subtitle keys.
+
+abstract class _$PdfImportPrefsNotifier extends $Notifier<PdfImportPrefs> {
+  PdfImportPrefs build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<PdfImportPrefs, PdfImportPrefs>;
+    final element = ref.element as $ClassProviderElement<
+        AnyNotifier<PdfImportPrefs, PdfImportPrefs>,
+        PdfImportPrefs,
+        Object?,
+        Object?>;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// The photo tab's top, in logical pixels from the top of the main screen's
 /// words page (side-bar-for-main-screen, sad §4). The learner drags the tab
 /// up or down and the height is kept across restarts (spec AC-14). A display

@@ -5,7 +5,7 @@
 | T1 | Add pdfrx 2.11.0 and the PDF reader with a spike on character boxes | infra | — | done |
 | T2 | Write the pure PDF text rules | domain | — | done |
 | T3 | Write the highlight entries model | domain | — | done |
-| T4 | Keep highlights per file and the PDF import prefs | infra | T3 | todo |
+| T4 | Keep highlights per file and the PDF import prefs | infra | T3 | done |
 | T5 | Add the PDF import allowance migration | migration | — | done |
 | T6 | Write the Worker PDF prompt and reply check | app | — | done |
 | T7 | Add the Worker PDF words route with its allowance | ports | T5, T6 | done |
