@@ -2,7 +2,7 @@
 
 | Task | Title | Layer | Deps | Status |
 |---|---|---|---|---|
-| T1 | Add pdfrx 2.11.0 and the PDF reader with a spike on character boxes | infra | — | todo |
+| T1 | Add pdfrx 2.11.0 and the PDF reader with a spike on character boxes | infra | — | done |
 | T2 | Write the pure PDF text rules | domain | — | todo |
 | T3 | Write the highlight entries model | domain | — | todo |
 | T4 | Keep highlights per file and the PDF import prefs | infra | T3 | todo |

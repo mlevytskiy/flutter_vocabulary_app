@@ -35,7 +35,8 @@ dependencies:
   isar_community: 3.4.1
   isar_community_flutter_libs: 3.4.1
   path_provider: ^2.1.0
-  url_launcher: 6.3.1
+  # 6.3.2 (was 6.3.1): pdfrx 2.11.0 needs ^6.3.2 (words-from-pdf T1, 2026-11-20).
+  url_launcher: 6.3.2
   file_selector: ^1.1.0
   webview_flutter: ^4.13.1
   # The glass behind photo panel look A (owner, 2026-10-13). Pinned: only dev
@@ -43,13 +44,15 @@ dependencies:
   # Impeller; on Skia (and in widget tests) it falls back to a blur.
   liquid_glass_renderer: 0.2.0-dev.4
   # The PDF share format (owner, 2026-10-14). Pinned, pure Dart.
-  pdf: 3.11.3
+  pdf: 3.12.0
   # Speech to text for Talk with AI (learn-redesign, owner 2026-10-23/24). Pinned.
   speech_to_text: 7.5.0
   # Second speech engine for Talk with AI, picked in Learn settings (learn-redesign, owner 2026-10-23/24). Pinned.
   speech_to_text_pro: 0.0.1
   # Plays the OpenAI voice's mp3 in Talk with AI (learn-redesign openai-voice, owner 2026-10-24). Pinned.
   audioplayers: 6.8.1
+  # Reads PDFs for words-from-pdf (owner, 2026-11-20). Pinned: 3.x needs Flutter 3.50.
+  pdfrx: 2.11.0
 
 dev_dependencies:
   flutter_test:
