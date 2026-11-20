@@ -30,6 +30,11 @@ WordOrigin originForRow(WordPair row, List<SessionSource> sources) {
       origin.typeOfSource = SourceType.image;
     case SourceKind.set:
       origin.typeOfSource = SourceType.set;
+    case SourceKind.pdf:
+      // The PDF's name, kept where a film keeps its own (data-model §2).
+      origin.typeOfSource = SourceType.pdf;
+      final title = source.title?.trim() ?? '';
+      origin.movieName = title.isNotEmpty ? title : source.name?.trim() ?? '';
     case SourceKind.subtitles:
       origin.typeOfSource = SourceType.movie;
       final title = source.title?.trim() ?? '';

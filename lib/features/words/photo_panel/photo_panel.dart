@@ -547,7 +547,7 @@ class _PhotoPanelState extends ConsumerState<PhotoPanel>
   Widget _preview(SourceWithWords photo, double width,
           {BoxFit fit = BoxFit.cover}) =>
       !photo.isPhoto
-          ? SourceTile(source: photo.source, mini: true)
+          ? SourceTile(source: photo.source, mini: true, preloader: _preloader)
           : PhotoPreview(
         key: ValueKey('photo-panel-preview-${photo.source.id}-$width'),
         source: photo.source,
@@ -684,7 +684,8 @@ class _PhotoPanelState extends ConsumerState<PhotoPanel>
                               ? _preview(item, photoWidth)
                               : SourceTile(
                                   source: item.source,
-                                  wordCount: item.rows.length)),
+                                  wordCount: item.rows.length,
+                                  preloader: _preloader)),
                       selected: id == selected,
                     ),
                   ),

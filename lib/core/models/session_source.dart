@@ -6,8 +6,9 @@ part 'session_source.g.dart';
 /// `photo` first so records saved before `kind` existed read back as photos.
 /// New kinds go at the end, never in between: `subtitles` is a film or
 /// episode whose subtitles the words were picked from (side-panel-sources,
-/// spec AC-22).
-enum SourceKind { photo, set, subtitles }
+/// spec AC-22); `pdf` is a PDF the learner highlighted words in, its picture
+/// the kept first-page JPEG (words-from-pdf ADR-0007).
+enum SourceKind { photo, set, subtitles, pdf }
 
 /// Where a session's words came from: a photo the learner took, kept on the
 /// phone so it can be published with the rows recognised from it

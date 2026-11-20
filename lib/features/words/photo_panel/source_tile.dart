@@ -2,22 +2,32 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/session_source.dart';
 import '../widgets/quizlet_logo_icon.dart';
+import 'photo_preview.dart';
 
 /// A source with words that has no picture, drawn in the photo panel where a
 /// photo would be (side-panel-sources, spec AC-21): its kind's icon and, in
 /// the half-open column, "N words" beside the icon and its name under them
 /// (owner, 2026-10-15). A film with a poster is its poster instead of the
-/// icon and the count, its name over it. [mini] is the tab's small preview:
-/// the icon only.
+/// icon and the count, its name over it. A PDF is its kept first-page JPEG,
+/// read like a photo, with the PDF badge and "N words" over its name
+/// (words-from-pdf SCR-06, ADR-0007). [mini] is the tab's small preview:
+/// the icon only (a film's poster or a PDF's picture when it has one).
 ///
 /// Each non-photo kind the panel lists (`panelSourceKinds`) needs a case in
 /// [_icon] and in [semanticsLabel].
 class SourceTile extends StatelessWidget {
   const SourceTile(
-      {super.key, required this.source, this.mini = false, this.wordCount});
+      {super.key,
+      required this.source,
+      this.mini = false,
+      this.wordCount,
+      this.preloader});
 
   final SessionSource source;
   final bool mini;
+
+  /// The panel's read-ahead, so a PDF's picture is drawn in the first frame.
+  final PhotoPreloader? preloader;
 
   /// How many word rows come from the source, shown beside its icon; null
   /// shows the icon alone.
@@ -31,6 +41,7 @@ class SourceTile extends StatelessWidget {
         SourceKind.set => 'Quizlet set ${source.name ?? ''}'.trim(),
         SourceKind.subtitles => 'Film ${source.name ?? ''}'.trim(),
         SourceKind.photo => 'Photo',
+        SourceKind.pdf => 'PDF ${source.name ?? ''}'.trim(),
       };
 
   static Widget _icon(SessionSource source, double size, Color color) =>
@@ -39,7 +50,9 @@ class SourceTile extends StatelessWidget {
         // A film without a poster is its icon (AC-22): subtitles, CC.
         SourceKind.subtitles =>
           Icon(Icons.closed_caption_outlined, size: size, color: color),
-        SourceKind.photo => Icon(Icons.photo_outlined, size: size, color: color),
+        SourceKind.photo =>
+          Icon(Icons.photo_outlined, size: size, color: color),
+        SourceKind.pdf => Icon(Icons.picture_as_pdf, size: size, color: color),
       };
 
   /// The film's poster address, or null for a set, a photo, or a film
@@ -49,19 +62,52 @@ class SourceTile extends StatelessWidget {
 
   /// The poster filling the tile; the icon tile while it loads or when it
   /// fails, so a poster never leaves a broken image.
-  Widget _posterTile(BuildContext context, String url, Widget iconTile) {
-    final image = Image.network(
-      url,
-      key: const Key('source-tile-poster'),
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      gaplessPlayback: true,
-      errorBuilder: (context, _, __) => iconTile,
-      frameBuilder: (context, child, frame, sync) =>
-          frame == null && !sync ? iconTile : child,
-    );
+  Widget _posterTile(BuildContext context, String url, Widget iconTile) =>
+      _pictureTile(
+          Image.network(
+            url,
+            key: const Key('source-tile-poster'),
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            gaplessPlayback: true,
+            errorBuilder: (context, _, __) => iconTile,
+            frameBuilder: (context, child, frame, sync) =>
+                frame == null && !sync ? iconTile : child,
+          ),
+          null);
+
+  /// A PDF's kept first page filling the tile, read like a photo; the icon
+  /// tile when the file is gone.
+  Widget _pdfTile(BuildContext context, Widget iconTile) => _pictureTile(
+      LayoutBuilder(
+        builder: (context, box) => PhotoPreview(
+          key: const Key('source-tile-pdf-picture'),
+          source: source,
+          width: box.maxWidth.isFinite ? box.maxWidth : 96,
+          placeholder: (_) => iconTile,
+          preloader: preloader,
+        ),
+      ),
+      wordCount);
+
+  /// [image] filling the tile; the name over its foot and, with [count], the
+  /// kind's icon and "N words" over the name.
+  Widget _pictureTile(Widget image, int? count) {
     if (mini) return ExcludeSemantics(child: image);
+    final name = Text(
+      source.name ?? '',
+      key: const Key('source-tile-name'),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        height: 1.2,
+      ),
+    );
     return ExcludeSemantics(
       child: Stack(
         fit: StackFit.expand,
@@ -81,19 +127,16 @@ class SourceTile extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(6, 14, 6, 5),
-                child: Text(
-                  source.name ?? '',
-                  key: const Key('source-tile-name'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                  ),
-                ),
+                child: count == null
+                    ? name
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _iconAndCount(Colors.white, Colors.white),
+                          const SizedBox(height: 2),
+                          name,
+                        ],
+                      ),
               ),
             ),
           ),
@@ -106,6 +149,7 @@ class SourceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final poster = _poster;
     final iconTile = _iconTile(context);
+    if (source.kind == SourceKind.pdf) return _pdfTile(context, iconTile);
     return poster == null ? iconTile : _posterTile(context, poster, iconTile);
   }
 

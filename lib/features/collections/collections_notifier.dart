@@ -100,12 +100,13 @@ class CollectionsNotifier extends _$CollectionsNotifier {
 }
 
 /// One badge per kind of source a collection has, in Stitch's order: Quizlet,
-/// film, photo.
+/// film, photo, then PDF.
 List<SourceBadge> badgesOf(List<SessionSource> sources) {
   final kinds = {for (final s in sources) s.kind};
   return [
     if (kinds.contains(SourceKind.set)) SourceBadge.quizlet,
     if (kinds.contains(SourceKind.subtitles)) SourceBadge.movie,
     if (kinds.contains(SourceKind.photo)) SourceBadge.image,
+    if (kinds.contains(SourceKind.pdf)) SourceBadge.pdf,
   ];
 }

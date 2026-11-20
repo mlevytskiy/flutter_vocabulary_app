@@ -20,7 +20,12 @@ typedef PhotoWithWords = SourceWithWords;
 /// A photo is drawn from its kept file; every other kind is a tile with its
 /// icon and name (`SourceTile`). To list a new kind, add it here and give it
 /// an icon and a screen-reader name in `SourceTile`.
-const panelSourceKinds = {SourceKind.photo, SourceKind.set, SourceKind.subtitles};
+const panelSourceKinds = {
+  SourceKind.photo,
+  SourceKind.set,
+  SourceKind.subtitles,
+  SourceKind.pdf,
+};
 
 extension SourceWithWordsKind on SourceWithWords {
   /// A photo has a picture; every other kind is shown as a tile, and only

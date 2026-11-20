@@ -51,7 +51,9 @@ class PublishedCollection {
 /// The source kinds the Worker accepts in `sources` (photo, set). The Worker
 /// refuses the whole publish for any other kind, so a film's subtitles source
 /// is never declared and its rows go without a `sourceId`, as before
-/// (side-panel-sources, spec AC-22).
+/// (side-panel-sources, spec AC-22). A PDF source is never declared either:
+/// neither the PDF, its text nor its picture is published (words-from-pdf
+/// AC-22).
 const publishedSourceKinds = {SourceKind.photo, SourceKind.set};
 
 /// Publishes the current word list to the Worker as a public, read-only page

@@ -244,11 +244,13 @@ const _SessionSourcekindEnumValueMap = {
   'photo': 0,
   'set': 1,
   'subtitles': 2,
+  'pdf': 3,
 };
 const _SessionSourcekindValueEnumMap = {
   0: SourceKind.photo,
   1: SourceKind.set,
   2: SourceKind.subtitles,
+  3: SourceKind.pdf,
 };
 
 extension SessionSourceQueryFilter

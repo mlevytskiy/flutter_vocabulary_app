@@ -435,7 +435,10 @@ class _NoteItemState extends ConsumerState<_NoteItem>
                 width: notesPictureWidth(MediaQuery.sizeOf(context).width),
                 preloader: widget.preloader,
               )
-            : SourceTile(source: source, wordCount: widget.item.rows.length),
+            : SourceTile(
+                source: source,
+                wordCount: widget.item.rows.length,
+                preloader: widget.preloader),
       ),
     );
     final picture = ValueListenableBuilder<int>(

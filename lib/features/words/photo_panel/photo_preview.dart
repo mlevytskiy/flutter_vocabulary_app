@@ -133,7 +133,9 @@ class PhotoPreloader {
     for (final source in sources) {
       if (!_started.add(source.id)) continue;
       switch (source.kind) {
+        // A PDF's picture is its kept first-page JPEG (ADR-0007).
         case SourceKind.photo:
+        case SourceKind.pdf:
           store.read(source).then((bytes) {
             if (!_started.contains(source.id)) return;
             _read[source.id] = bytes;
