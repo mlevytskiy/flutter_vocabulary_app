@@ -19,6 +19,8 @@ import { assetRoutes } from "./session/assets";
 import { learnRoutes } from "./learn/routes";
 import { subtitleRoutes } from "./subtitles/routes";
 import { subtitleSearchRoutes } from "./subtitles/search";
+import { pdfRoutes } from "./pdf/routes";
+import { deleteOldPdfWindows } from "./pdf/allowance";
 import { storyRoutes } from "./story/routes.ts";
 import { namingRoutes } from "./naming/routes.ts";
 import { deleteOldPictures } from "./story/store.ts";
@@ -155,7 +157,7 @@ async function handleAnalyze({ request, env, url }: RouteContext): Promise<Respo
 }
 
 // Every route declares whether it is public. Anything not marked `public: true`
-// -- /analyze, /define, /subtitles/words and the session writes -- is behind the shared secret and the
+// -- /analyze, /define, /subtitles/words, /pdf/words and the session writes -- is behind the shared secret and the
 // per-IP rate limiter. The shared page, its sources and its script are public by
 // definition: the link is the only credential (docs/idea-brief.md §5). The
 // page's own writes are public too, and those marked `pageWrite` share the
@@ -170,6 +172,7 @@ const ROUTES: RouteDefinition[] = [
   ...assetRoutes,
   ...subtitleRoutes,
   ...subtitleSearchRoutes,
+  ...pdfRoutes,
   ...learnRoutes,
   ...storyRoutes,
   ...namingRoutes,
@@ -219,8 +222,9 @@ export default {
 
   // The daily clean-up, `triggers.crons` in wrangler.jsonc (sad §7).
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
-    // Both clean-ups run even if one fails; a failure is still reported.
-    const results = await Promise.allSettled([deleteExpiredSessions(env), deleteOldPictures(env)]);
+    // Every clean-up runs even if one fails; a failure is still reported. The sessions one also
+    // deletes the finished subtitle import windows; the PDF ones are deleted next to it.
+    const results = await Promise.allSettled([deleteExpiredSessions(env), deleteOldPdfWindows(env), deleteOldPictures(env)]);
     for (const result of results) if (result.status === "rejected") throw result.reason;
   },
 };

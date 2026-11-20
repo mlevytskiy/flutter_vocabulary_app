@@ -60,6 +60,11 @@
 // answer}) answers "Nice, that sounds like a lovely plan!". Markers anywhere in the answer:
 //   "STUB:error" -> 500, "STUB:slow" -> the reply after 2 s, "STUB:long" -> 19 words, "STUB:link" -> a URL,
 //   "STUB:two" -> two sentences, "STUB:echo" -> repeats the rest of the answer
+// A PDF import (system names "vocabulary from a PDF", words-from-pdf T7) answers every highlight in
+// <highlights> translated, then the AI words "harbour", "tide", "fog" and "notintext" (the last not in any test
+// text). Markers anywhere in the user content: "STUB:pdf-essay" -> an essay, "STUB:pdf-no-english" ->
+// {"no_english": true}, "STUB:pdf-cutoff" -> stop_reason "max_tokens", "STUB:pdf-error" -> 500,
+// "STUB:pdf-slow" -> the reply after 2 s.
 // `GET /__calls` answers `{ count, last, lastApiKey }` -- how many calls so far,
 // the last request body and its x-api-key -- so a test can tell whether the AI
 // was reached.
@@ -296,6 +301,21 @@ function autofillAnswer(model, content) {
   return { status: 200, body: message(model, JSON.stringify({ collections: answers })) };
 }
 
+function pdfAnswer(model, content) {
+  if (content.includes("STUB:pdf-error")) return answer(model, "STUB:error");
+  if (content.includes("STUB:pdf-essay")) return { status: 200, body: message(model, "PDFs are a fine way to read. Here is an essay about them.") };
+  if (content.includes("STUB:pdf-no-english")) return { status: 200, body: message(model, JSON.stringify({ no_english: true })) };
+  const block = content.match(/<highlights>\n(.*)\n<\/highlights>/);
+  const highlights = block ? JSON.parse(block[1]) : [];
+  const words = [
+    ...highlights.map((h) => ({ word: h.text, seen: h.text, translation: `переклад ${h.text}`, definition: `The meaning of ${h.text}.`, context: h.sentence, highlight: true })),
+    ...["harbour", "tide", "fog", "notintext"].map((w) => ({ word: w, seen: w, translation: `переклад ${w}`, definition: `The meaning of ${w}.`, context: `A line with ${w}.`, highlight: false })),
+  ];
+  const text = JSON.stringify(words);
+  if (content.includes("STUB:pdf-cutoff")) return { status: 200, body: message(model, text.slice(0, 50), "max_tokens") };
+  return { status: 200, body: message(model, text) };
+}
+
 export function startAnthropicStub() {
   const calls = { count: 0, last: null, lastApiKey: null };
   const server = createServer((req, res) => {
@@ -326,6 +346,15 @@ export function startAnthropicStub() {
         const { status, body: reply } = namingAnswer(body.model, content);
         res.writeHead(status, { "content-type": "application/json" });
         return res.end(JSON.stringify(reply));
+      }
+      if (typeof body.system === "string" && body.system.includes("vocabulary from a PDF")) {
+        const { status, body: reply } = pdfAnswer(body.model, content);
+        const send = () => {
+          if (res.destroyed) return;
+          res.writeHead(status, { "content-type": "application/json" });
+          res.end(JSON.stringify(reply));
+        };
+        return content.includes("STUB:pdf-slow") ? setTimeout(send, 2000) : send();
       }
       if (typeof body.system === "string" && body.system.includes("topical groups")) {
         const { status, body: reply } = groupingAnswer(body.model, content);

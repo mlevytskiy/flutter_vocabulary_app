@@ -6,6 +6,8 @@ export interface Env {
   ANTHROPIC_API_URL?: string;
   /** Overrides the 225 s limit on a subtitle import's AI call, in ms; unset in production. The tests shorten it. */
   SUBTITLE_AI_TIMEOUT_MS?: string;
+  /** Overrides the 105 s limit on a PDF import's AI call, in ms; unset in production. The tests shorten it. */
+  PDF_AI_TIMEOUT_MS?: string;
   /** OpenCode Zen key for the story text step (mnemonic-story). A secret: `wrangler secret put OPENCODE_ZEN_API_KEY`. */
   OPENCODE_ZEN_API_KEY: string;
   /** Overrides OpenCode Zen's base URL; unset in production. The tests point it at a local stub. */

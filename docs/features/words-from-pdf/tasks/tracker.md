@@ -8,7 +8,7 @@
 | T4 | Keep highlights per file and the PDF import prefs | infra | T3 | todo |
 | T5 | Add the PDF import allowance migration | migration | — | done |
 | T6 | Write the Worker PDF prompt and reply check | app | — | done |
-| T7 | Add the Worker PDF words route with its allowance | ports | T5, T6 | todo |
+| T7 | Add the Worker PDF words route with its allowance | ports | T5, T6 | done |
 | T8 | Add the PDF source kind across the app | domain | — | todo |
 | T9 | Add the app's PDF words service | app | — | todo |
 | T10 | Add PDF sources to the words notifier | app | T8 | todo |

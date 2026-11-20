@@ -104,6 +104,8 @@ const worker = spawn(
     "--var", "ANTHROPIC_API_KEY:test-key",
     // The stub's slow reply (6 s) must outlast this, so a test can see the 225 s abort.
     "--var", "SUBTITLE_AI_TIMEOUT_MS:3000",
+    // The stub's slow PDF reply (2 s) must outlast this, so a test can see the 105 s abort (words-from-pdf T7).
+    "--var", "PDF_AI_TIMEOUT_MS:1000",
     // The story providers: stub URLs, dummy keys (never the real ones from .dev.vars), short limits.
     "--var", `OPENCODE_ZEN_API_URL:${zenStub.url}`,
     "--var", "OPENCODE_ZEN_API_KEY:test-key",
