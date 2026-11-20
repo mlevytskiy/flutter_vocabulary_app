@@ -8,7 +8,7 @@ import '../../../core/widgets/synced_text_field_row.dart';
 /// What the learner reads in the link dialog (words-from-link AC-05).
 abstract final class LinkDialogMessages {
   static const pasteWebLink = 'Paste a web link (https://…)';
-  static const cannotOpen = LinkImportMessages.cannotOpen;
+  static const cannotOpen = LinkImportMessages.notWebLink;
 }
 
 /// The "Words from web link" dialog (words-from-link SCR-02): the Quizlet link

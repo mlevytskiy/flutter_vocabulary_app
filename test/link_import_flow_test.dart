@@ -373,12 +373,12 @@ void main() {
       await pumpHost(tester);
       clipboard = 'http://127.0.0.1/admin';
       await openLink(tester);
-      expect(find.text(LinkImportMessages.cannotOpen), findsOneWidget);
+      expect(find.text(LinkImportMessages.notWebLink), findsOneWidget);
       expect(fetcher.probed, isEmpty);
     });
 
     for (final c in [
-      (LinkFailureKind.unsafe, LinkImportMessages.cannotOpen),
+      (LinkFailureKind.unsafe, LinkImportMessages.notWebLink),
       (LinkFailureKind.notShared, LinkImportMessages.notShared),
       (LinkFailureKind.notPdfDrive, LinkImportMessages.notPdfDrive),
       (LinkFailureKind.driveBlocked, LinkImportMessages.driveBlocked),
@@ -402,7 +402,7 @@ void main() {
       (LinkPageFailureReason.wall, LinkImportMessages.wall),
       (LinkPageFailureReason.noText, LinkImportMessages.noText),
       (LinkPageFailureReason.timedOut, LinkImportMessages.timedOut),
-      (LinkPageFailureReason.unsafe, LinkImportMessages.cannotOpen),
+      (LinkPageFailureReason.unsafe, LinkImportMessages.notWebLink),
       (LinkPageFailureReason.cannotOpen, LinkImportMessages.cannotOpen),
     ]) {
       testWidgets('the page reads ${c.$1.name}: "${c.$2}"', (tester) async {
@@ -416,8 +416,22 @@ void main() {
       });
     }
 
+    testWidgets('an exception while opening says it cannot be opened, not "Paste a web link"', (tester) async {
+      await pumpHost(tester);
+      fetcher.pending = Completer();
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      fetcher.pending!.completeError(StateError('boom'));
+      await tester.pumpAndSettle();
+      expect(find.text(LinkImportMessages.cannotOpen), findsOneWidget);
+      expect(find.text(LinkImportMessages.notWebLink), findsNothing);
+    });
+
     test('the texts are the spec\'s', () {
-      expect(LinkImportMessages.cannotOpen, "This link can't be opened. Paste a web link (https://…).");
+      expect(LinkImportMessages.notWebLink, "This link can't be opened. Paste a web link (https://…).");
+      expect(LinkImportMessages.cannotOpen, "This link can't be opened. Check it and try again.");
       expect(LinkImportMessages.notShared,
           "This file isn't shared with 'Anyone with the link'. Share it that way, or download it and use From PDF.");
       expect(LinkImportMessages.tooLarge, 'This file is too large. The largest accepted is 50 MB.');

@@ -240,7 +240,8 @@ Future<bool> addLinkPageWordsTo(
         linkFullText: page.fullText);
 
 String? _probeMessage(LinkFailureKind kind) => switch (kind) {
-      LinkFailureKind.unsafe || LinkFailureKind.cannotOpen => LinkImportMessages.cannotOpen,
+      LinkFailureKind.unsafe => LinkImportMessages.notWebLink,
+      LinkFailureKind.cannotOpen => LinkImportMessages.cannotOpen,
       LinkFailureKind.notShared => LinkImportMessages.notShared,
       LinkFailureKind.notPdfDrive => LinkImportMessages.notPdfDrive,
       LinkFailureKind.driveBlocked => LinkImportMessages.driveBlocked,
@@ -250,7 +251,8 @@ String? _probeMessage(LinkFailureKind kind) => switch (kind) {
     };
 
 String? _readMessage(LinkPageFailureReason reason) => switch (reason) {
-      LinkPageFailureReason.unsafe || LinkPageFailureReason.cannotOpen => LinkImportMessages.cannotOpen,
+      LinkPageFailureReason.unsafe => LinkImportMessages.notWebLink,
+      LinkPageFailureReason.cannotOpen => LinkImportMessages.cannotOpen,
       LinkPageFailureReason.wall => LinkImportMessages.wall,
       LinkPageFailureReason.noText => LinkImportMessages.noText,
       LinkPageFailureReason.timedOut => LinkImportMessages.timedOut,

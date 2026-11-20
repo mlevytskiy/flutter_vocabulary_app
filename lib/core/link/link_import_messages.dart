@@ -3,9 +3,14 @@
 
 /// The link import's messages (spec AC-05, AC-06, AC-07, AC-08, AC-14, AC-17).
 abstract final class LinkImportMessages {
-  /// AC-05: not a public http(s) address, or a redirect to one; also a link
-  /// that does not open at all.
-  static const cannotOpen = "This link can't be opened. Paste a web link (https://…).";
+  /// AC-05: not a public http(s) address, or a redirect (or page
+  /// navigation) to one.
+  static const notWebLink = "This link can't be opened. Paste a web link (https://…).";
+
+  /// AC-07: a public link that does not open — a 404 or server error, a
+  /// host that does not resolve, an unknown content type, a failed page
+  /// load or an error while opening (orchestrator for the owner, 2026-11-21).
+  static const cannotOpen = "This link can't be opened. Check it and try again.";
 
   /// AC-06: a Google file not shared "Anyone with the link".
   static const notShared =

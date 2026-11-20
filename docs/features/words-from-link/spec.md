@@ -22,6 +22,7 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 - Decision (owner proxy L1–L14, 2026-11-20): a separate item right after "From PDF"; a Quizlet-style link dialog; the order A → B → C; a PDF from a link is an ordinary PDF source; one page only, no crawling; no Google sign-in, no new package, no fetching on the service, no logins in the hidden page; Rules shared with the PDF import; the PDF import's allowance shared; titles "Words from PDF" / "Words from web page".
 - Decision (owner proxy, from the failure-mode review and clarify K1–K12, 2026-11-20): only public http(s) addresses — the pasted link, every redirect and every load of the hidden page (blocked loads are skipped silently); a download stops at 50 MB; a wall is recognised before Get words (less than 500 characters of visible main text with English wall words — a teaser above a paywall goes through); only text the page shows after loading is read (up to 3 s for late text, nothing expanded or scrolled); a long page gets a paragraph range like a PDF's page range, at most 150 000 characters; a link source keeps the web link and joins an existing source by cleaned address, never by name; the link is never published or exported; Rules, level and maximum are one setting shared with the PDF import; no language check on the phone (the service's "No English text" message, as PDF).
 - Decision (owner proxy L11, 2026-11-20): no KPIs (§7).
+- Decision (orchestrator for the owner, review 2026-11-21): a public link that fails to open has its own message, "This link can't be opened. Check it and try again." (AC-07); the AC-05 text with "Paste a web link (https://…)." is only for addresses that are not public and unsafe redirects.
 
 ## 2. Goals
 
@@ -99,6 +100,7 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 **Given** a link that downloads more than 50 MB, a page whose readable text is longer than allowed for one import (PDF-AC-12), a page with no readable text, or a link that doesn't open within 30 s (60 s for a download)
 **When** the learner opens it
 **Then** the download stops at 50 MB, and the app says, respectively, "This file is too large. The largest accepted is 50 MB.", lets the learner choose fewer paragraphs, "No text to read on this page.", or "The link took too long to open. Try again."
+- A public link that does not open — a "not found" or server error, a site name that does not exist, a download that is neither a PDF nor a web page, a page that fails to load, or an error while opening — gets "This link can't be opened. Check it and try again." ("Paste a web link (https://…)." is kept for the AC-05 cases only) (added by review 2026-11-21).
 
 ### AC-08 (US-04) — error
 **Given** a page that is a cookie or consent wall, a sign-in page, a paywall or a "checking your browser" page
