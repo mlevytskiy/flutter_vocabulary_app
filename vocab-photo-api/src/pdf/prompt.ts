@@ -53,13 +53,19 @@ export function countedHighlights(highlights: PdfHighlight[], collectionWords: s
 /** The model's output cap (Sonnet 5 answers at most 64 000 tokens). */
 export const MODEL_MAX_OUTPUT_TOKENS = 64_000;
 
+/** Output tokens allowed for each entry: a word, its form, a Ukrainian translation and an English definition. */
+export const TOKENS_PER_ENTRY = 250;
+/** Output tokens for the array itself and slack. */
+export const TOKENS_BASE = 1000;
+
 /**
- * The output budget (ADR-0005): about 90 tokens for each highlight and each AI word the room
- * leaves (an AI word carries no context now), plus 400 for the array, never above the model's cap.
+ * The output budget (ADR-0005): TOKENS_PER_ENTRY for each highlight and each AI word the room
+ * leaves, plus TOKENS_BASE, never above the model's cap. 90 per entry was too few: a 20-word
+ * import was cut off (stop_reason max_tokens) on 2026-11-20. Only tokens written are billed.
  */
 export function pdfMaxTokens(req: Pick<PdfWordsRequest, "highlights" | "maximum" | "collectionWords">): number {
   const room = Math.max(0, req.maximum - countedHighlights(req.highlights, req.collectionWords));
-  return Math.min((req.highlights.length + room) * 90 + 400, MODEL_MAX_OUTPUT_TOKENS);
+  return Math.min((req.highlights.length + room) * TOKENS_PER_ENTRY + TOKENS_BASE, MODEL_MAX_OUTPUT_TOKENS);
 }
 
 export interface PdfPromptInput {

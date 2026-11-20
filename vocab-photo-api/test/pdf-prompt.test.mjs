@@ -95,9 +95,11 @@ test("review-6: max_tokens is (every highlight + the room left) x 90 + 400, belo
     maximum,
     collectionWords,
   });
-  assert.equal(pdfMaxTokens(req(2, 10, ["W1"])), (2 + 9) * 90 + 400); // 1 counted, room 9
-  assert.equal(pdfMaxTokens(req(0, 20)), 20 * 90 + 400);
-  assert.equal(pdfMaxTokens(req(100, 100, Array.from({ length: 100 }, (_, i) => `w${i}`))), 200 * 90 + 400);
+  assert.equal(pdfMaxTokens(req(2, 10, ["W1"])), (2 + 9) * 250 + 1000); // 1 counted, room 9
+  assert.equal(pdfMaxTokens(req(0, 20)), 20 * 250 + 1000);
+  // A 20-word import must have room for ~110 tokens a word seen in a real reply (2026-11-20).
+  assert.ok(pdfMaxTokens(req(1, 20)) >= 20 * 110 + 400);
+  assert.equal(pdfMaxTokens(req(100, 100, Array.from({ length: 100 }, (_, i) => `w${i}`))), 200 * 250 + 1000);
   assert.equal(pdfMaxTokens(req(5000, 100)), 64_000);
 });
 
