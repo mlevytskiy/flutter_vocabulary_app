@@ -35,7 +35,7 @@ dependencies:
   isar_community: 3.4.1
   isar_community_flutter_libs: 3.4.1
   path_provider: ^2.1.0
-  # 6.3.2 (was 6.3.1): pdfrx 2.11.0 needs ^6.3.2 (words-from-pdf T1, 2026-11-20).
+  # 6.3.2 (was 6.3.1, owner 2026-11-20): pdfrx 2.11.0 needs ^6.3.2 (words-from-pdf).
   url_launcher: 6.3.2
   file_selector: ^1.1.0
   webview_flutter: ^4.13.1
@@ -43,7 +43,9 @@ dependencies:
   # releases exist and their API moves between them. Real refraction on
   # Impeller; on Skia (and in widget tests) it falls back to a blur.
   liquid_glass_renderer: 0.2.0-dev.4
-  # The PDF share format (owner, 2026-10-14). Pinned, pure Dart.
+  # The PDF share format (owner, 2026-10-14). Pinned, pure Dart. 3.12.0 (was 3.11.3,
+  # owner 2026-11-20): pdfrx needs image >= 4.8. Keep `image` at 4.10.2 in the
+  # lockfile: 4.11.0 does not compile with the archive version pdf allows.
   pdf: 3.12.0
   # Speech to text for Talk with AI (learn-redesign, owner 2026-10-23/24). Pinned.
   speech_to_text: 7.5.0
