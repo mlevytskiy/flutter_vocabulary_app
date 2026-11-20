@@ -28,3 +28,7 @@
 - [ ] A plain-http page on iOS (ATS).
 - [ ] The 9 JS checks listed in tasks/L3.md.
 - [ ] QG-5 timings.
+- [ ] Review 4 (AC-09): an article with a collapsed "Read more" box (max-height + overflow hidden) reads only the visible part; a page whose body has `overflow-x: hidden` and a page with a scrolling `main` pane still read the whole article.
+- [ ] Review 10: an article whose headline sits in its own `<header>` inside `<article>` keeps the headline; the site's top `<header>` (outside the article, or `role="banner"`) is left out.
+- [ ] Review 1 (AC-05, Android): a public page whose script POSTs a form to a local address (e.g. 192.168.x) ends with "Paste a web link (https://…)." and no text is read.
+- [ ] Review 2 (AC-11, iOS): Cancel while a slow page loads stops it at once (no late requests in the proxy log) and the next link open works.
