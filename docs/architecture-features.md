@@ -163,3 +163,45 @@ words go to it through `addWordsTo`; if it was erased nothing is written and it 
 
 Deploy order: the Worker with migration 0011 first, then the app. The design is in
 `docs/features/words-from-pdf/sad.md`.
+
+## Link import (words-from-link)
+
+The + menu's "From web link" (`Icons.link`, `AppDecor.dialLink`, after "From PDF") runs `runLinkImport` in
+`features/words/link_import_flow.dart`: the link dialog (clipboard prefill, Paste, Next), then the
+"Opening link…" dialog with Cancel while the link is classified by one of three strategies.
+Everything runs on the phone; there is no Worker change and no new endpoint (the existing `POST /pdf/words`
+takes the page text).
+
+Strategies: A, a Google Slides/Doc/Sheet/Drive link is rewritten to its PDF export address
+(`googleExportUri`) and treated as a PDF; B, a direct PDF (by content type or sniffed bytes) is downloaded
+and handed to the PDF import from bytes (`runPdfImport` with a source link); C, an ordinary page is read
+by the hidden-page reader and shown in the text view.
+
+The checked probe (`LinkFetcher`, `package:http`): only public http/https addresses (`isPublicWebAddress`:
+no localhost, *.local, private or loopback ranges); redirects are followed by hand and each hop is checked
+by name and by resolved address; 50 MB stream cap, timeouts, Google sign-in pages detected. Result: pdf,
+page or a failure kind with its message in `LinkImportMessages`.
+
+The hidden-page reader (`LinkPageReader`): a fresh `webview_flutter` view per import, not shown, cookies
+not cleared (shared with the Quizlet import), no pop-ups or downloads; every main-frame navigation is
+checked like a redirect; one 30 s budget plus up to 3 s of quiet; the injected `link_page_script.dart`
+(ADR-0004) returns `{title, paragraphs, headings}` of the visible main text (article, main, else the
+element with most paragraph text; no overlays, hidden or collapsed text). Outcomes: text, `noText`, `wall`
+(consent or sign-in only), `unsafe`.
+
+The text view (`link_text_view.dart`) is the PDF view's twin: paragraphs in the place of pages, headings in
+the title style, highlights in `AppDecor.pdfHighlight`, the same bars. The PDF settings dialog has a
+web-page mode ("Words from web page", a Paragraphs range, ADR-0007). Page text is bounded to 150 000
+characters like a PDF and sent to the Worker as for a PDF.
+
+The source: `SourceKind.link` / `SourceType.link` (appended) for a web page, with the cleaned page title
+(or host), the final address and the page text (kept on the phone only). A link PDF is a `SourceKind.pdf`
+source whose url is the cleaned address. Sources are matched by address (`linkSourceKey`: scheme, host
+case, fragment and tracking parameters dropped), so importing the same link again reuses its source
+(`upsert` by url in `words_notifier.dart`, `addWordsTo(..., link:)`). Notes opens a web-page source in the
+browser (`launchUrl`) and downloads a link PDF again into the plain viewer.
+
+Privacy: the address and page text go nowhere but the phone, the site itself and, as text, the Worker; the
+page is never uploaded as a file or published; a private Google file shows the sign-in message instead.
+
+Design and tests: `docs/features/words-from-link/sad.md`.

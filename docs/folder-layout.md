@@ -35,10 +35,11 @@ lib/
                                 order) and the publishedId + editToken a republish overwrites
                                 (good-looking-web, ADR-0008)
                                 session_source.dart (+.g) — Isar @embedded SessionSource: where words came from.
-                                SourceKind { photo, set, subtitles, pdf } (stored as the ordinal: photo
+                                SourceKind { photo, set, subtitles, pdf, link } (stored as the ordinal: photo
                                 first, so older records read as photos; new kinds only appended);
                                 id (the declared source id), fileName, takenAt, for a set its
                                 name + plain url, for a pdf a file:// link to the picked file
+                                (a link PDF or a web page: the cleaned web address, words-from-link),
                                 (AC-27, never a copy), for subtitles the film/episode title as name
                                 (never published: the Worker knows photo and set only). Stored
                                 name stays SourcePhoto (good-looking-web; import-from-quizlet,
@@ -166,6 +167,15 @@ lib/
                                 pdf_highlights.dart (pure model of highlight entries + JSON, adjacent
                                 taps joining into a phrase)
                                 pdf_default_rules.dart (the default Rules text)
+    link/                       (words-from-link) web-link import logic, no widgets:
+                                link_rules.dart (pure: public-address check, Google rewrite, cleaned
+                                address and linkSourceKey, wall words, paragraph rules, 150 000 bound)
+                                link_fetcher.dart (LinkFetcher: checked http probe, hand-followed
+                                redirects, 50 MB cap, PDF sniffing, CancelToken)
+                                link_page_script.dart (the JS the hidden page runs) and
+                                link_page_reader.dart (LinkPageReader: hidden WebView, navigation
+                                checks, {title, paragraphs, headings})
+                                link_import_messages.dart (LinkImportMessages: what the learner reads)
     story/                      mnemonic-story logic shared by several features (rule 3 below):
                                 word_grouping.dart (pure: group sizes 7..19, "All words" / "New words",
                                 groupedWordsKey, planGrouping, applySplit)
@@ -208,6 +218,9 @@ lib/
                                       settings dialog → highlight view → progress → results → Done
                                             (adds rows and the PDF source to the collection it started in;
                                       the source's url keeps a file:// link to the picked file)
+      link_import_flow.dart           (words-from-link) runLinkImport: link dialog → Opening link… →
+                                      PDF import from bytes, or page settings → text view → progress →
+                                      results → Done (web-page source joined by cleaned address)
       subtitle_import_flow.dart       runSubtitleImport: import dialog → the phone picks the words →
                                       progress dialog while they are translated → results → Done;
                                       with "Get dialogues from subtitles" on it also asks for film
@@ -266,6 +279,10 @@ lib/
                                         Back, Get words
         pdf_page_view.dart              the pdfrx page view: tap and long-press drag highlights
                                         under the text (AppDecor.pdfHighlight)
+        link_dialog.dart                (words-from-link) "Words from web link": paste field,
+                                        clipboard prefill, Paste, Close, Next
+        link_opening_dialog.dart        "Opening link…" progress with Cancel
+        link_text_view.dart             full-screen text highlight view of a web page's paragraphs
         pdf_progress_dialog.dart        showPdfProgressDialog while the Worker picks the words
         words_speed_dial.dart      the FAB (flutter_speed_dial stays); "From subtitles" dark grey
                                         with the captions icon; it shares the Scaffold's floating-button
