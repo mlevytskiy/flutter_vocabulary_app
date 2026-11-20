@@ -2,6 +2,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_text_rules.dart';
 
 void main() {
+  group('PDF special characters (owner, 2026-11-20)', () {
+    test('words split by a non-breaking, thin or zero-width space are a word gap', () {
+      for (final gap in [' ', ' ', ' ', '​', ' ​', '﻿', '￾', '\u0002']) {
+        final t = 'take${gap}into';
+        expect(isWordGap(t, 4, 4 + gap.length), isTrue, reason: 'gap ${gap.codeUnits}');
+      }
+    });
+    test('a line break, comma or dash is still not a word gap', () {
+      expect(isWordGap('take\ninto', 4, 5), isFalse);
+      expect(isWordGap('take\r\ninto', 4, 6), isFalse);
+      expect(isWordGap('take, into', 4, 6), isFalse);
+      expect(isWordGap('take – into', 4, 7), isFalse);
+    });
+    test('a word keeps accents, typographic apostrophes, soft and non-breaking hyphens', () {
+      expect(wordAt('a café here', 3), (2, 7));
+      expect(wordAt('I donʼt know', 3), (2, 7));
+      expect(wordAt('well‑known fact', 1), (0, 10));
+      expect(wordAt('well‐known fact', 1), (0, 10));
+      expect(wordAt('reluc­tant lamb', 1), (0, 10));
+    });
+    test('cleanText drops invisible marks and folds odd spaces', () {
+      expect(cleanText('reluc­tant lamb​'), 'reluctant lamb');
+      expect(cleanText('well‑known'), 'well-known');
+      expect(cleanText('x￾y\u0002z'), 'xyz');
+    });
+  });
+
   group('cleanText (AC-05)', () {
     test('joins a word broken across lines', () {
       expect(cleanText('reluc-\ntant'), 'reluctant');

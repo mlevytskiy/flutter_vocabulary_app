@@ -13,11 +13,22 @@ const pdfMaxHighlightWords = 6;
 /// Longest sentence kept with a highlight.
 const pdfMaxSentenceChars = 300;
 
-// A word: letters, digits and apostrophes, with hyphens inside it, also a
-// hyphen at a line end ("reluc-\ntant" is one word).
-final _word = RegExp(r"[\p{L}\p{N}'’]+(?:-(?:[ \t]*\n\s*)?[\p{L}\p{N}'’]+)*",
-    unicode: true);
+// A word: letters (with combining accents), digits, apostrophes (' ’ ‘ ʼ) and
+// soft hyphens, with hyphens inside it (- ‐ ‑), also a hyphen at a line end
+// ("reluc-\ntant" is one word). PDFs write these characters in many forms
+// (owner, 2026-11-20: a phrase broke where the system did not know a symbol).
+const _wordChars = r"\p{L}\p{M}\p{N}'’‘ʼ­";
+final _word = RegExp('[$_wordChars]+(?:[-‐‑](?:[ \\t]*\\n\\s*)?[$_wordChars]+)*', unicode: true);
 final _lineBreakHyphen = RegExp(r'(?<=[\p{L}\p{N}])-[ \t]*\n\s*(?=[\p{L}\p{N}])', unicode: true);
+
+// Invisible marks PDFs put in text: soft hyphen, zero-width spaces and
+// joiners, word joiner, byte-order mark, and PDFium's U+FFFE / U+0002 markers.
+final _invisible = RegExp('[­​-‍⁠﻿￾\u0002]');
+
+// Two words on one line: any horizontal space (normal, non-breaking, thin,
+// narrow and the other Unicode spaces) or tab, and invisible marks, never a
+// line break or punctuation.
+final _wordGap = RegExp('^[\\p{Zs}\\t​-‍⁠﻿￾\u0002]+\$', unicode: true);
 
 const _ligatures = {
   'ﬀ': 'ff',
@@ -30,9 +41,9 @@ const _ligatures = {
 /// Plain text: line-break hyphens joined, ligatures written as letters,
 /// white space folded to single spaces and trimmed (AC-05).
 String cleanText(String text) {
-  var s = text.replaceAll(_lineBreakHyphen, '');
+  var s = text.replaceAll(_lineBreakHyphen, '').replaceAll(_invisible, '').replaceAll('‑', '-');
   _ligatures.forEach((k, v) => s = s.replaceAll(k, v));
-  return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return s.replaceAll(RegExp(r'[\s\p{Zs}]+', unicode: true), ' ').trim();
 }
 
 /// The word around [index] as (start, end) with end exclusive, or null when
@@ -50,10 +61,11 @@ String cleanText(String text) {
 
 bool _isSpace(String ch) => ch.trim().isEmpty;
 
-/// True when [from, to) of [text] is one or more spaces or tabs only — two
-/// words on the same line with nothing else between them (owner, 2026-11-20).
+/// True when [from, to) of [text] is only horizontal space (any Unicode
+/// space, tab) or invisible marks — two words on the same line with nothing
+/// else between them (owner, 2026-11-20).
 bool isWordGap(String text, int from, int to) =>
-    from >= 0 && to <= text.length && from < to && RegExp(r'^[ \t]+$').hasMatch(text.substring(from, to));
+    from >= 0 && to <= text.length && from < to && _wordGap.hasMatch(text.substring(from, to));
 
 /// How many words [start, end) of [text] holds.
 int wordCount(String text, int start, int end) {
