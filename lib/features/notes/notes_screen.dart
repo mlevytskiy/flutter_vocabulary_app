@@ -314,6 +314,7 @@ class _NoteItemState extends ConsumerState<_NoteItem>
 
   /// The viewer's decode of the photo, started when a finger touches it.
   Future<void>? _viewerReady;
+  bool _openingPdf = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -509,8 +510,17 @@ class _NoteItemState extends ConsumerState<_NoteItem>
               ? GestureDetector(
                   key: NotesScreen.pictureKey(source.id),
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => widget.openPdf(context,
-                      name: source.name ?? '', fileUrl: source.url),
+                  onTap: () async {
+                    // A tap while the PDF is still opening is ignored.
+                    if (_openingPdf) return;
+                    _openingPdf = true;
+                    try {
+                      await widget.openPdf(context,
+                          name: source.name ?? '', fileUrl: source.url);
+                    } finally {
+                      _openingPdf = false;
+                    }
+                  },
                   child: picture,
                 )
               : source.kind == SourceKind.link &&

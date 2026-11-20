@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../../core/link/link_fetcher.dart';
 import '../../core/link/link_import_messages.dart';
 import '../../core/providers.dart';
+import '../words/widgets/link_opening_dialog.dart';
 
 /// What [PdfSourceOpener] found at a PDF source's link.
 sealed class PdfSourceFile {
@@ -104,7 +105,20 @@ Future<void> showPdfSourceViewer(BuildContext context,
   final PdfSourceFile file;
   if (fromLink) {
     final fetcher = ProviderScope.containerOf(context, listen: false).read(linkFetcherProvider);
-    final probe = await fetcher.probe(uri);
+    final cancel = CancelToken();
+    // "Opening link…" with Cancel while it downloads (AC-11, AC-14).
+    final outcome = await showLinkOpeningDialog<LinkProbe>(
+      context,
+      work: fetcher.probe(uri, cancel: cancel),
+      onCancel: cancel.cancel,
+    );
+    if (!context.mounted) return;
+    final probe = switch (outcome) {
+      LinkOpened(:final value) => value,
+      LinkOpenFailed() => const LinkFailure(LinkFailureKind.cannotOpen),
+      LinkOpenCancelled() => null,
+    };
+    if (probe == null) return; // cancelled: nothing said
     file = probe is LinkPdf
         ? await (openData ?? _openDataInApp)(probe.bytes, probe.name)
         : const PdfSourceGone();

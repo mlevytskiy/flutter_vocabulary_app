@@ -32,10 +32,14 @@ class _FakeFetcher extends LinkFetcher {
   _FakeFetcher(this.answer);
   final LinkProbe answer;
   final asked = <Uri>[];
+  CancelToken? token;
+  Completer<LinkProbe>? pending;
 
   @override
   Future<LinkProbe> probe(Uri link, {CancelToken? cancel}) async {
     asked.add(link);
+    token = cancel;
+    if (pending != null) return pending!.future;
     return answer;
   }
 }
@@ -140,6 +144,23 @@ void main() {
       expect(find.text(PdfSourceViewer.linkGoneMessage), findsOneWidget);
     });
 
+    testWidgets('"Opening link…" with Cancel shows during the download; Cancel stops it silently', (tester) async {
+      final fetcher = _FakeFetcher(const LinkFailure(LinkFailureKind.cannotOpen))..pending = Completer();
+      await pumpHost(tester, _link, fetcher);
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Opening link…'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Opening link…'), findsNothing);
+      expect(fetcher.token?.isCancelled, isTrue);
+      fetcher.pending!.complete(const LinkFailure(LinkFailureKind.cancelled));
+      await tester.pumpAndSettle();
+      expect(find.text(PdfSourceViewer.linkGoneMessage), findsNothing);
+      expect(find.byKey(PdfSourceViewer.viewerKey), findsNothing);
+    });
+
     testWidgets('a file:// source never asks the fetcher and behaves as before', (tester) async {
       final fetcher = _FakeFetcher(const LinkFailure(LinkFailureKind.cannotOpen));
       final dir = Directory.systemTemp.createTempSync('link_pdf_viewer');
@@ -166,6 +187,7 @@ void main() {
     tester.view.devicePixelRatio = 2.7;
     addTearDown(tester.view.reset);
     final opened = <({String name, String? fileUrl})>[];
+    Completer<void>? busy;
     final collection = WordCollection.create()
       ..sources = [
         SessionSource()
@@ -189,7 +211,10 @@ void main() {
         path: '/words',
         builder: (_, __) => NotesScreen(
           selectedId: 'pdf1',
-          openPdf: (context, {required name, fileUrl}) async => opened.add((name: name, fileUrl: fileUrl)),
+          openPdf: (context, {required name, fileUrl}) async {
+            opened.add((name: name, fileUrl: fileUrl));
+            await busy?.future;
+          },
         ),
       ),
     ]);
@@ -202,5 +227,17 @@ void main() {
     await tester.tap(find.byKey(NotesScreen.pictureKey('pdf1')));
     await tester.pumpAndSettle();
     expect(opened, [(name: 'Lecture slides', fileUrl: _link)]);
+    // Busy: a second tap while the first is still opening is ignored.
+    busy = Completer();
+    await tester.tap(find.byKey(NotesScreen.pictureKey('pdf1')));
+    await tester.pump();
+    await tester.tap(find.byKey(NotesScreen.pictureKey('pdf1')));
+    await tester.pump();
+    expect(opened, hasLength(2));
+    busy!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(NotesScreen.pictureKey('pdf1')));
+    await tester.pumpAndSettle();
+    expect(opened, hasLength(3));
   });
 }
