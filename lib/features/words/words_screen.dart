@@ -33,6 +33,7 @@ import 'photo_panel/photo_panel.dart';
 import 'photo_panel/photo_panel_host.dart';
 import 'photo_panel/photos_with_words.dart';
 import 'photo_panel/row_jump.dart';
+import 'link_import_flow.dart';
 import 'pdf_import_flow.dart';
 import 'quizlet_import_flow.dart';
 import 'subtitle_import_flow.dart';
@@ -769,14 +770,33 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
         );
   }
 
+  /// words-from-link: the "From web link" speed-dial item. A PDF the link
+  /// sends goes on as a PDF import whose source keeps the link; a web page's
+  /// kept words go under a web-page source joined by address (AC-13).
+  Future<void> _importFromLink() => runLinkImport(
+        context: context,
+        ref: ref,
+        currentCollectionId: () => ref.read(wordsProvider).value?.collectionId,
+        collectionWords: _pdfCollectionWords,
+        addPdfWords: _addPdfWords,
+        addPdfWordsTo: _addPdfWordsTo,
+        addPageWords: (words, page, row) {
+          if (!mounted) return;
+          final sourceId = putLinkPageSource(ref.read(wordsProvider.notifier), page);
+          _addWordsFromPhoto(words, sourceId: sourceId, filmRow: row);
+        },
+        addPageWordsTo: (collectionId, words, page, row) async {
+          if (!mounted) return;
+          await addLinkPageWordsTo(ref.read(wordsProvider.notifier), collectionId,
+              [for (final w in words) row(wordPairFromPhoto(w))], page);
+        },
+      );
+
   /// words-from-pdf: the "From PDF" speed-dial item. On Done the PDF joins
   /// the session's sources with its first-page picture (or the source of the
   /// same name is reused, keeping its own picture), and the kept words are
   /// appended pointing at it (AC-07, AC-20); the source keeps a link to the
   /// picked file, the newest one when reused (AC-27).
-  // L12 (words-from-link) wires the link import here.
-  Future<void> _importFromLink() async {}
-
   Future<void> _importFromPdf() => runPdfImport(
         context: context,
         ref: ref,

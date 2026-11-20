@@ -376,6 +376,22 @@ void main() {
       expect(linkParagraphs([(text: 'Intro', tag: 'h4'), (text: '', tag: 'h5'), (text: 'One two three.', tag: 'p'), (text: 'Six', tag: 'h6')]),
           ['Intro', 'One two three.', 'Six']);
     });
+
+    test('L12: linkParagraphsWithHeadings also says which paragraphs (1-based) are headings', () {
+      final out = linkParagraphsWithHeadings([
+        (text: 'The Lamb', tag: 'h1'),
+        (text: 'By Ann', tag: 'p'),
+        (text: 'The lamb was born in the spring.', tag: 'p'),
+        (text: '', tag: 'h2'),
+        (text: 'Spring', tag: 'H2'),
+        (text: 'It grew fast and strong.', tag: 'div'),
+        (text: 'Share', tag: 'p'),
+        (text: 'End', tag: 'h3'),
+      ]);
+      expect(out.paragraphs,
+          ['The Lamb', 'By Ann The lamb was born in the spring.', 'Spring', 'It grew fast and strong.', 'Share', 'End']);
+      expect(out.headings, {1, 3, 6});
+    });
   });
 
   group('paragraph range (AC-10)', () {

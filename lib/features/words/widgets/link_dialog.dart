@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/link/link_import_messages.dart';
 import '../../../core/link/link_rules.dart';
 import '../../../core/widgets/synced_text_field_row.dart';
 
 /// What the learner reads in the link dialog (words-from-link AC-05).
 abstract final class LinkDialogMessages {
   static const pasteWebLink = 'Paste a web link (https://…)';
-  static const cannotOpen = "This link can't be opened. Paste a web link (https://…).";
+  static const cannotOpen = LinkImportMessages.cannotOpen;
 }
 
 /// The "Words from web link" dialog (words-from-link SCR-02): the Quizlet link

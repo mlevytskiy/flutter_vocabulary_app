@@ -3198,7 +3198,7 @@ final class PdfImportPrefsNotifierProvider
 }
 
 String _$pdfImportPrefsNotifierHash() =>
-    r'586d76babc20c06767dbf2e771ae6d45e04b520f';
+    r'baf4f9c4a18f765bb201969706277d63c7fde1a0';
 
 /// The PDF import's own maximum, level and Rules: starts at 20, the subtitle
 /// import's level and [pdfDefaultRules], and keeps what each import used.

@@ -26,26 +26,29 @@ final class LinkOpenCancelled<T> extends LinkOpening<T> {
 /// "Opening link…" (words-from-link SCR-03): the PDF progress dialog's look,
 /// an indeterminate bar and Cancel. It closes when [work] completes or
 /// fails. Cancel or the back gesture call [onCancel] (which stops the work)
-/// and close it as cancelled. The barrier does not dismiss it.
+/// and close it as cancelled. The barrier does not dismiss it. [hidden] (the
+/// page reader's host, 1×1 and unseen) is kept in the dialog while it shows.
 Future<LinkOpening<T>> showLinkOpeningDialog<T>(
   BuildContext context, {
   required Future<T> work,
   required VoidCallback onCancel,
+  Widget? hidden,
 }) async {
   work.ignore();
   final outcome = await showDialog<LinkOpening<T>>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
-    builder: (context) => _LinkOpeningDialog<T>(work: work, onCancel: onCancel),
+    builder: (context) => _LinkOpeningDialog<T>(work: work, onCancel: onCancel, hidden: hidden),
   );
   return outcome ?? LinkOpenCancelled<T>();
 }
 
 class _LinkOpeningDialog<T> extends StatefulWidget {
-  const _LinkOpeningDialog({required this.work, required this.onCancel});
+  const _LinkOpeningDialog({required this.work, required this.onCancel, this.hidden});
   final Future<T> work;
   final VoidCallback onCancel;
+  final Widget? hidden;
 
   @override
   State<_LinkOpeningDialog<T>> createState() => _LinkOpeningDialogState<T>();
@@ -84,7 +87,12 @@ class _LinkOpeningDialogState<T> extends State<_LinkOpeningDialog<T>> {
       },
       child: AlertDialog(
         title: const Text('Opening link…'),
-        content: const LinearProgressIndicator(),
+        content: widget.hidden == null
+            ? const LinearProgressIndicator()
+            : Stack(clipBehavior: Clip.none, children: [
+                const LinearProgressIndicator(),
+                Positioned(left: 0, top: 0, child: widget.hidden!),
+              ]),
         actions: [
           TextButton(onPressed: _cancel, child: const Text('Cancel')),
         ],

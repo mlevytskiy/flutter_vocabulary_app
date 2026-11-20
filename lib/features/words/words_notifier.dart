@@ -587,12 +587,13 @@ class WordsNotifier extends _$WordsNotifier {
   /// (words-from-link AC-13, ADR-0006). A source of kind link, or of kind pdf
   /// with an http(s) url, whose [linkSourceKey] equals the one of [url] is
   /// reused with its id, its picture and its openable url; otherwise a new
-  /// source of [kind] goes after the existing ones.
-  String upsertLinkSource(SourceKind kind, String name, String url, {String? pictureFileName}) {
+  /// source of [kind] goes after the existing ones, keeping [fullText] (a
+  /// web page's text, on the phone only, AC-12).
+  String upsertLinkSource(SourceKind kind, String name, String url, {String? pictureFileName, String? fullText}) {
     final collection = state.value;
     if (collection == null) return '${kind.name}-${uuidV4()}';
     final before = collection.sources.length;
-    final id = _putLinkSource(collection, kind, name, url, pictureFileName);
+    final id = _putLinkSource(collection, kind, name, url, pictureFileName, fullText);
     if (collection.sources.length != before) {
       state = AsyncData(collection);
       _scheduleSave();
@@ -601,7 +602,7 @@ class WordsNotifier extends _$WordsNotifier {
   }
 
   static String _putLinkSource(WordCollection collection, SourceKind kind, String name,
-      String url, String? pictureFileName) {
+      String url, String? pictureFileName, [String? fullText]) {
     final key = linkSourceKey(url);
     final existing = collection.sources
         .where((s) =>
@@ -617,7 +618,8 @@ class WordsNotifier extends _$WordsNotifier {
       ..kind = kind
       ..name = name
       ..fileName = pictureFileName ?? ''
-      ..url = url);
+      ..url = url
+      ..fullText = fullText);
     return id;
   }
 
@@ -662,6 +664,7 @@ class WordsNotifier extends _$WordsNotifier {
     ({String name, String pictureFileName})? pdf,
     String? pdfFileUrl,
     ({SourceKind kind, String name, String url, String? pictureFileName})? link,
+    String? linkFullText,
     List<ImportedDialogue> dialogues = const [],
   }) async {
     final store = await ref.read(collectionStoreProvider.future);
@@ -681,7 +684,7 @@ class WordsNotifier extends _$WordsNotifier {
         sourceId = _putPdfSource(c, pdf.name, pdf.pictureFileName, pdfFileUrl);
       } else if (link != null) {
         c.sources = c.sources.toList();
-        sourceId = _putLinkSource(c, link.kind, link.name, link.url, link.pictureFileName);
+        sourceId = _putLinkSource(c, link.kind, link.name, link.url, link.pictureFileName, linkFullText);
       }
       for (final p in pairs) {
         if (sourceId != null) p.sourceId = sourceId;

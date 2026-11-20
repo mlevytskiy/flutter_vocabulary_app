@@ -257,8 +257,62 @@ Future<void> _run({
     if (view is PdfGetWords) break;
   }
 
-  await prefsNotifier.recordUsed(settings.maximum, settings.level, settings.rules);
-  if (!context.mounted) return;
+  final picked = await pickPdfWords(
+    context: context,
+    ref: ref,
+    settings: settings,
+    text: text,
+    highlights: highlights,
+    sourceName: pdfName,
+    currentCollectionId: currentCollectionId,
+    collectionWords: collectionWords,
+    say: say,
+  );
+  if (picked == null || !context.mounted) return;
+  final (:kept, :startedIn) = picked;
+
+  final photos = ref.read(sourcePhotoStoreProvider);
+  final jpeg = await pdf.firstPageJpeg();
+  final picture = jpeg == null ? null : await photos.keep(jpeg);
+  if (!context.mounted) {
+    if (picture != null) await photos.delete(picture);
+    return;
+  }
+  final fresh = freshPdfWords(kept, collectionWords());
+  if (fresh == null) return;
+  final (:words, :contexts) = fresh;
+  WordPair row(WordPair r) => pdfRow(r, pdfName: pdfName, contexts: contexts);
+  final pictureFileName = picture?.fileName ?? '';
+
+  final PdfAdded added;
+  if (startedIn != null && currentCollectionId() != startedIn) {
+    // Another collection was opened since Get words (AC-20, ADR-0006).
+    added = await addWordsTo?.call(startedIn, words, pdfName, pictureFileName, row, fileUrl) ?? PdfAdded.nothing;
+  } else {
+    added = addWords(words, pdfName, pictureFileName, row, fileUrl);
+  }
+  if (added != PdfAdded.newPicture && picture != null) await photos.delete(picture);
+}
+
+/// The shared tail of a PDF or web-page import from Get words (words-from-pdf
+/// sad §6; words-from-link L12): the used settings are recorded, [text] and
+/// every highlight go to [PdfWordsService] behind the progress dialog
+/// (Cancel abandons it), a failure says its message, then the results dialog
+/// named [sourceName]. Returns the kept words and the collection Get words
+/// started in; null when nothing is to be added (AC-19).
+Future<({List<PdfResultWord> kept, String? startedIn})?> pickPdfWords({
+  required BuildContext context,
+  required WidgetRef ref,
+  required PdfImportSettings settings,
+  required String text,
+  required PdfHighlights highlights,
+  required String sourceName,
+  required String? Function() currentCollectionId,
+  required List<String> Function() collectionWords,
+  required void Function(String) say,
+}) async {
+  await ref.read(pdfImportPrefsProvider.notifier).recordUsed(settings.maximum, settings.level, settings.rules);
+  if (!context.mounted) return null;
   final startedIn = currentCollectionId();
   final stopwatch = Stopwatch()..start();
   final request = ref
@@ -276,12 +330,12 @@ Future<void> _run({
       .whenComplete(stopwatch.stop);
 
   final outcome = await showPdfProgressDialog(context, words: request);
-  if (!context.mounted) return;
+  if (!context.mounted) return null;
   final PdfWordsResult result;
   switch (outcome) {
     case PdfProgressCancelled():
       debugPrint('PDF: cancelled');
-      return;
+      return null;
     case PdfProgressFailed(:final error):
       debugPrint('PDF: $error');
       say(switch (error) {
@@ -293,7 +347,7 @@ Future<void> _run({
         PdfWordsException(error: PdfWordsError.noConnection) => PdfImportMessages.noConnection,
         _ => PdfImportMessages.notPicked,
       });
-      return;
+      return null;
     case PdfProgressDone(result: final done):
       result = done;
   }
@@ -311,7 +365,7 @@ Future<void> _run({
           inCollection: w.inCollection,
         ),
     ],
-    pdfName: pdfName,
+    pdfName: sourceName,
     infoLine: pdfInfoLine(
       model: SubtitleModel.byId(result.model) ?? SubtitleModel.sonnet5,
       elapsed: stopwatch.elapsed,
@@ -319,20 +373,18 @@ Future<void> _run({
       outputTokens: result.outputTokens,
     ),
   );
-  // AC-19: closed, or nothing kept: nothing added.
-  if (kept == null || kept.isEmpty || !context.mounted) return;
+  if (kept == null || kept.isEmpty || !context.mounted) return null;
+  return (kept: kept, startedIn: startedIn);
+}
 
-  final photos = ref.read(sourcePhotoStoreProvider);
-  final jpeg = await pdf.firstPageJpeg();
-  final picture = jpeg == null ? null : await photos.keep(jpeg);
-  if (!context.mounted) {
-    if (picture != null) await photos.delete(picture);
-    return;
-  }
+/// The [kept] words the collection does not hold yet (AC-21) as rows to add,
+/// with each one's sentence keyed by the lower-case word; null when none.
+({List<VocabWord> words, Map<String, String> contexts})? freshPdfWords(
+    List<PdfResultWord> kept, List<String> collectionWords) {
   // AC-21: a word the collection already holds is never added twice.
-  final held = {for (final w in collectionWords()) w.trim().toLowerCase()};
+  final held = {for (final w in collectionWords) w.trim().toLowerCase()};
   final fresh = [for (final w in kept) if (!held.contains(w.word.trim().toLowerCase())) w];
-  if (fresh.isEmpty) return;
+  if (fresh.isEmpty) return null;
   final words = [
     for (final w in fresh)
       VocabWord(
@@ -343,17 +395,7 @@ Future<void> _run({
       ),
   ];
   final contexts = {for (final w in fresh) w.word.trim().toLowerCase(): w.context};
-  WordPair row(WordPair r) => pdfRow(r, pdfName: pdfName, contexts: contexts);
-  final pictureFileName = picture?.fileName ?? '';
-
-  final PdfAdded added;
-  if (startedIn != null && currentCollectionId() != startedIn) {
-    // Another collection was opened since Get words (AC-20, ADR-0006).
-    added = await addWordsTo?.call(startedIn, words, pdfName, pictureFileName, row, fileUrl) ?? PdfAdded.nothing;
-  } else {
-    added = addWords(words, pdfName, pictureFileName, row, fileUrl);
-  }
-  if (added != PdfAdded.newPicture && picture != null) await photos.delete(picture);
+  return (words: words, contexts: contexts);
 }
 
 /// The private-use ligatures of every page of [pdf] ([resolvePdfLigatures]).

@@ -414,8 +414,13 @@ const _droppedTags = {'figcaption', 'caption', 'pre', 'code'};
 /// block of fewer than 3 words that is not a heading joins the next one
 /// (before a heading or at the end it stays on its own); captions and code
 /// (figcaption, caption, pre, code) and empty blocks are left out.
-List<String> linkParagraphs(List<({String text, String tag})> blocks) {
+List<String> linkParagraphs(List<({String text, String tag})> blocks) => linkParagraphsWithHeadings(blocks).paragraphs;
+
+/// [linkParagraphs] and the numbers (1-based) of the paragraphs that are
+/// headings (words-from-link L12, SCR-05 shows them in the title style).
+({List<String> paragraphs, Set<int> headings}) linkParagraphsWithHeadings(List<({String text, String tag})> blocks) {
   final out = <String>[];
+  final headings = <int>{};
   String? pending;
   void flush() {
     if (pending != null) out.add(pending!);
@@ -430,6 +435,7 @@ List<String> linkParagraphs(List<({String text, String tag})> blocks) {
     if (_heading.hasMatch(tag)) {
       flush();
       out.add(text);
+      headings.add(out.length);
       continue;
     }
     final joined = pending == null ? text : '$pending $text';
@@ -441,7 +447,7 @@ List<String> linkParagraphs(List<({String text, String tag})> blocks) {
     }
   }
   flush();
-  return out;
+  return (paragraphs: out, headings: headings);
 }
 
 int _chars(List<String> paragraphs, int first, int last) {

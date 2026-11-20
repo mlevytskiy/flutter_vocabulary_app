@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../core/link/link_fetcher.dart';
+import '../../core/link/link_import_messages.dart';
 
 /// What [PdfSourceOpener] found at a PDF source's link.
 sealed class PdfSourceFile {
@@ -144,7 +145,7 @@ class PdfSourceViewer extends StatefulWidget {
   static const goneMessage =
       'This PDF is no longer on the phone. Import it again to open it.';
   static const cannotOpenMessage = "Can't open this PDF.";
-  static const linkGoneMessage = "This link can't be opened any more.";
+  static const linkGoneMessage = LinkImportMessages.linkGone;
 
   final String name;
 

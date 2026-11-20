@@ -24,12 +24,14 @@ sealed class LinkPageRead {
   const LinkPageRead();
 }
 
-/// The page's cleaned [title] and its visible main text as [paragraphs].
+/// The page's cleaned [title] and its visible main text as [paragraphs];
+/// [headings] holds the numbers (1-based) of the heading paragraphs.
 class LinkPageText extends LinkPageRead {
-  const LinkPageText(this.title, this.paragraphs);
+  const LinkPageText(this.title, this.paragraphs, {this.headings = const {}});
 
   final String title;
   final List<String> paragraphs;
+  final Set<int> headings;
 
   @override
   String toString() => 'LinkPageText($title, ${paragraphs.length} paragraphs)';
@@ -262,10 +264,10 @@ _Script _parse(Object? raw) {
 }
 
 LinkPageRead _result(_Script s, Uri url) {
-  final paragraphs = linkParagraphs(s.blocks);
+  final (:paragraphs, :headings) = linkParagraphsWithHeadings(s.blocks);
   if (paragraphs.isEmpty) return const LinkPageFailure(LinkPageFailureReason.noText);
   if (looksLikeWall(paragraphs.join('\n'))) return const LinkPageFailure(LinkPageFailureReason.wall);
-  return LinkPageText(cleanLinkTitle(s.title, url), paragraphs);
+  return LinkPageText(cleanLinkTitle(s.title, url), paragraphs, headings: headings);
 }
 
 final _invisible = RegExp(r'[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]');
