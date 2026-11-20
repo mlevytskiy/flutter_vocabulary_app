@@ -1,0 +1,318 @@
+{
+  "slug": "words-from-pdf",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Add pdfrx 2.11.0 and the PDF reader with a spike on character boxes",
+      "layer": "infra",
+      "deps": [],
+      "acs": [
+        "AC-13"
+      ],
+      "dod": "pdfrx 2.11.0 pinned builds on Android and iOS; PdfDocumentReader opens a generated sample PDF, reports page count, password-protected, damaged and no-text files, returns structured text with character boxes per page and a first-page JPEG ≤ 300 KB; tests pass (or the native-only part is marked device-only and listed in the task file); the spike notes how a tap point maps to a character index (ADR-0003, sad §11).",
+      "files_hint": [
+        "pubspec.yaml",
+        "pubspec.lock",
+        "lib/core/pdf/pdf_document_reader.dart",
+        "test/pdf_document_reader_test.dart",
+        "ios/",
+        "macos/"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Write the pure PDF text rules",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-04",
+        "AC-05",
+        "AC-12"
+      ],
+      "dod": "Unit tests pass for: hyphen-break joining and ligature replacement, word at a character index, a span trimmed to 6 words with a flag, the sentence around a place (≤ 300 chars), page-range text and the exact 150 000-character bound (150 000 ok, 150 001 refused), the 50-page range rule and the 1–50 default for longer PDFs.",
+      "files_hint": [
+        "lib/core/pdf/pdf_text_rules.dart",
+        "test/pdf_text_rules_test.dart"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Write the highlight entries model",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-03",
+        "AC-09",
+        "AC-21",
+        "AC-25",
+        "AC-26"
+      ],
+      "dod": "Unit tests pass for: tap adds/removes a word entry, the same text twice is one entry with two places keeping the first sentence, a tap inside a phrase removes it, a drag replaces covered entries, entries in PDF order, the count that excludes entries already in the collection (trimmed, case-insensitive), the 'over the maximum' check, and JSON round-trip.",
+      "files_hint": [
+        "lib/core/pdf/pdf_highlights.dart",
+        "test/pdf_highlights_test.dart"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Keep highlights per file and the PDF import prefs",
+      "layer": "infra",
+      "deps": [
+        "T3"
+      ],
+      "acs": [
+        "AC-02b",
+        "AC-10",
+        "AC-18"
+      ],
+      "dod": "Tests pass: PdfHighlightStore saves/loads/clears entries per name+size, keeps at most 20 files dropping the oldest but never a file marked in progress; PdfImportPrefsNotifier first opens with maximum 20, the subtitle import's level and no rules, remembers its own maximum/level/rules on record, and never changes the subtitle prefs.",
+      "files_hint": [
+        "lib/core/pdf/pdf_highlight_store.dart",
+        "lib/core/providers.dart",
+        "test/pdf_highlight_store_test.dart",
+        "test/pdf_import_prefs_test.dart"
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Add the PDF import allowance migration",
+      "layer": "migration",
+      "deps": [],
+      "acs": [
+        "AC-16"
+      ],
+      "dod": "The staged migration is promoted to vocab-photo-api/migrations/0011_pdf_import_allowance.sql (+ down/); it applies and reverts cleanly on local D1.",
+      "files_hint": [
+        "docs/features/words-from-pdf/migrations/01_create_pdf_imports.up.sql",
+        "docs/features/words-from-pdf/migrations/01_create_pdf_imports.down.sql"
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "Write the Worker PDF prompt and reply check",
+      "layer": "app",
+      "deps": [],
+      "acs": [
+        "AC-08",
+        "AC-12b",
+        "AC-13",
+        "AC-14",
+        "AC-21",
+        "AC-26"
+      ],
+      "dod": "Worker unit tests pass for buildPdfPrompt (text and rules fenced as data) and checkPdfReply: strict parse (anything but the word array or no_english fails), every highlight present and translated else words_not_picked, highlights first in sent order with inCollection marks, AI words kept only when their seen form (case-insensitive) or the ending-stripped word is in the text (not the sentences), untranslated/repeated/in-collection AI words dropped, trimmed to the maximum minus counted highlights.",
+      "files_hint": [
+        "vocab-photo-api/src/pdf/prompt.ts",
+        "vocab-photo-api/src/pdf/check.ts",
+        "vocab-photo-api/test/pdf-prompt.test.mjs",
+        "vocab-photo-api/test/pdf-check.test.mjs"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Add the Worker PDF words route with its allowance",
+      "layer": "ports",
+      "deps": [
+        "T5",
+        "T6"
+      ],
+      "acs": [
+        "AC-15",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "Worker tests pass: no secret → refused; bounds per contracts/openapi.yaml → bad_request/too_large before the allowance; 11th import in 10 min from one address and 21st in a UTC day → too_many_imports before the model call; subtitle counters untouched; model stub slow → words_not_picked by 110 s; happy path returns the checked list with model, aiMs and tokens; the daily cron deletes old pdf_imports rows; npm run typecheck clean.",
+      "files_hint": [
+        "vocab-photo-api/src/pdf/routes.ts",
+        "vocab-photo-api/src/pdf/allowance.ts",
+        "vocab-photo-api/src/index.ts",
+        "vocab-photo-api/test/pdf.test.mjs",
+        "vocab-photo-api/test/pdf-allowance.test.mjs"
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "Add the PDF source kind across the app",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-22",
+        "AC-23"
+      ],
+      "dod": "SourceKind.pdf (appended) and SourceType.pdf added, build_runner regenerated; every SourceKind switch has a pdf case (tile label/icon 'PDF' picture_as_pdf, preview from the kept JPEG, panel kinds, Notes, collections badge, origin rule); pdf excluded from publishing, photo uploads and include-photos; tests show a PDF source tile and that publishing skips it while photo/set/subtitle sources behave as before.",
+      "files_hint": [
+        "lib/core/models/session_source.dart",
+        "lib/core/models/word_origin.dart",
+        "lib/core/words/word_origin_rules.dart",
+        "lib/features/words/photo_panel/",
+        "lib/features/collections/collections_notifier.dart",
+        "lib/features/notes/notes_screen.dart",
+        "lib/core/services/collection_publish_service.dart",
+        "lib/core/services/photo_upload_service.dart",
+        "lib/features/words_table/",
+        "test/pdf_source_kind_test.dart"
+      ]
+    },
+    {
+      "id": "T9",
+      "title": "Add the app's PDF words service",
+      "layer": "app",
+      "deps": [],
+      "acs": [
+        "AC-13",
+        "AC-16",
+        "AC-17"
+      ],
+      "dod": "PdfWordsService posts the contract body, parses the reply into words with highlight/inCollection flags and model/time/tokens, maps no_english_text/too_many_imports/words_not_picked/other errors to PdfImportMessages, gives up at 120 s; provider in core/providers.dart; tests with a fake http client pass.",
+      "files_hint": [
+        "lib/core/services/pdf_words_service.dart",
+        "lib/core/providers.dart",
+        "test/pdf_words_service_test.dart"
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "Add PDF sources to the words notifier",
+      "layer": "app",
+      "deps": [
+        "T8"
+      ],
+      "acs": [
+        "AC-07",
+        "AC-20"
+      ],
+      "dod": "upsertPdfSource(name, picture) reuses a same-name PDF source of the current collection (keeping its picture) or adds one; addWordsTo(collectionId, …, pdf:) does the same for the start collection when it is not current and writes nothing when it was erased; tests pass.",
+      "files_hint": [
+        "lib/features/words/words_notifier.dart",
+        "test/pdf_sources_test.dart"
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "Add the From PDF speed-dial item and the two theme slots",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-01"
+      ],
+      "dod": "AppDecor gains dialPdf and pdfHighlight set in all five themes; WordsSpeedDial shows 'From PDF' (picture_as_pdf, dialPdf) after 'From subtitles' and calls onFromPdf; widget test checks the order and callback; other items unchanged (SCR-01).",
+      "files_hint": [
+        "lib/core/theme/app_decor.dart",
+        "lib/core/theme/themes/",
+        "lib/features/words/widgets/words_speed_dial.dart",
+        "test/words_speed_dial_test.dart"
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "Build the PDF dialog's bottom panel",
+      "layer": "ui",
+      "deps": [
+        "T2",
+        "T3",
+        "T11"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "dod": "Widget tests on SCR-03's panel with a fake page view: starts collapsed with 'N highlighted · up to M words', expands to chips, Maximum/Level/Pages, rules with Clear and counter, and the privacy note; the message line shows each spec message in the error colour and Get words is off for every invalid state (maximum, rules, pages, 150 000, highlights over maximum) and on otherwise; Get words returns the request.",
+      "files_hint": [
+        "lib/features/words/widgets/pdf_import_dialog.dart",
+        "lib/features/words/widgets/pdf_import_panel.dart",
+        "test/pdf_import_dialog_test.dart"
+      ]
+    },
+    {
+      "id": "T13",
+      "title": "Add the PDF page view with tap and drag highlights",
+      "layer": "ui",
+      "deps": [
+        "T1",
+        "T2",
+        "T3",
+        "T12"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-04",
+        "AC-25"
+      ],
+      "dod": "The dialog shows the pdfrx viewer; a tap highlights/removes a word, a long-press drag on one page highlights up to 6 words with the note, highlights draw in AppDecor.pdfHighlight under the text; the hit-test from a point to a character index is a pure tested function; device check listed in the task file (QG-7).",
+      "files_hint": [
+        "lib/features/words/widgets/pdf_page_view.dart",
+        "lib/features/words/widgets/pdf_import_dialog.dart",
+        "lib/core/pdf/pdf_hit_test.dart",
+        "test/pdf_hit_test_test.dart"
+      ]
+    },
+    {
+      "id": "T14",
+      "title": "Add the PDF results dialog",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-06",
+        "AC-19",
+        "AC-21"
+      ],
+      "dod": "showPdfResultDialog shows the PDF name header, highlights first then AI words, an 'in collection' label without a remove control for in-collection highlights, the model · time · cost line, the empty message, and returns only kept, not-in-collection words on Done (null on close); the photo and subtitle dialogs' tests still pass.",
+      "files_hint": [
+        "lib/features/words/widgets/vocab_result_dialog.dart",
+        "test/pdf_result_dialog_test.dart"
+      ]
+    },
+    {
+      "id": "T15",
+      "title": "Wire the PDF import flow into the Words screen",
+      "layer": "wiring",
+      "deps": [
+        "T1",
+        "T4",
+        "T9",
+        "T10",
+        "T11",
+        "T12",
+        "T13",
+        "T14"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-07",
+        "AC-12b",
+        "AC-13",
+        "AC-17",
+        "AC-18",
+        "AC-19",
+        "AC-23",
+        "AC-24"
+      ],
+      "dod": "runPdfImport: file chooser → size/open checks with messages → dialog with saved highlights and prefs → progress dialog with Cancel (late reply ignored) → results → Done adds rows (origin pdf, sentence context) under the PDF source with the first-page JPEG to the start collection and clears the file's highlights; failures keep highlights; flow tests with fakes cover AC-13, AC-17, AC-18, AC-19, AC-24; the other imports' flow tests still pass.",
+      "files_hint": [
+        "lib/features/words/pdf_import_flow.dart",
+        "lib/features/words/widgets/pdf_progress_dialog.dart",
+        "lib/features/words/words_screen.dart",
+        "test/pdf_import_flow_test.dart"
+      ]
+    },
+    {
+      "id": "T16",
+      "title": "Document the feature and the deploy order",
+      "layer": "docs",
+      "deps": [
+        "T7",
+        "T15"
+      ],
+      "acs": [],
+      "dod": "docs/folder-layout.md and docs/architecture-features.md describe the PDF import; the tracker lists the device checks (QG-1c, QG-7) and 'deploy the Worker with migration 0011 before the app'.",
+      "files_hint": [
+        "docs/folder-layout.md",
+        "docs/architecture-features.md",
+        "docs/features/words-from-pdf/tasks/tracker.md"
+      ]
+    }
+  ]
+}
