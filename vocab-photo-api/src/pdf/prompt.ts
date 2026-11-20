@@ -90,7 +90,10 @@ export function buildPdfPrompt({ text, highlights, rules, level, maximum, collec
     room > 0
       ? `Then add words of your own only from the text inside <pdf_text>, at most ${room} words, for a learner at level ${level_}. ` +
         `The maximum is a limit, not a target: add fewer when fewer qualify, and never add a highlight again. ` +
-        `For each word you add, give "seen": the exact form of it as written in <pdf_text> (for example "took" for "take").`
+        `Write each word or phrase you add exactly as it is spelled in <pdf_text>, keeping British or American spelling ` +
+        `as in the text (for example "in favour of", never "in favor of", when the text says "favour"). ` +
+        `For each word you add, give "seen": the exact span of <pdf_text> it comes from, the exact form as written there ` +
+        `(for example "took" for "take", "I am in favour of" for "in favour of").`
       : `Add no words of your own: the highlights already fill the list. The learner is at level ${level_}.`;
 
   const system = `You pick English vocabulary from a PDF for a language learner whose native language is Ukrainian \

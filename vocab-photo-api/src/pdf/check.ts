@@ -108,17 +108,50 @@ const MAX_TRANSLATION_CHARS = 150;
 const MAX_DEFINITION_CHARS = 300;
 const MAX_CONTEXT_CHARS = 300;
 
+/** What the token "be" may stand for in `seen` (owner, 2026-11-21: "be in favour of" for "I am in favour of"). */
+const BE_FORMS = new Set(["be", "am", "is", "are", "was", "were", "been", "being"]);
+const isBeForm = (token: string) => BE_FORMS.has(token) || /\p{L}['’](?:m|re|s)$/u.test(token);
+
+/** A token with British and American spellings made the same: -our/-or, -ise/-ize, -yse/-yze. */
+const spellingKey = (token: string) =>
+  token
+    .replace(/(?<=\p{L}{2})our(s|ed|ing|ite|ites|able|ful|less)?$/u, "or$1")
+    .replace(/(?<=\p{L}{2})i[sz](e|es|ed|ing|ation|ations)$/u, "iz$1")
+    .replace(/(?<=\p{L}{2})y[sz](e|es|ed|ing)$/u, "yz$1");
+
+/** How a word token stands for a seen token: the same, another spelling of it, the base "be", or not at all. */
+function tokenMatch(token: string, seen: string): "same" | "spelling" | "be" | null {
+  if (token === seen || meets(stems(token), stems(seen))) return "same";
+  if (token === "be" && isBeForm(seen)) return "be";
+  const key = (set: Set<string>) => new Set([...set].map(spellingKey));
+  return meets(key(stems(token)), key(stems(seen))) ? "spelling" : null;
+}
+
 /**
- * True when the AI's `word` is the form `seen` it reports: as many words, and each word equal
- * to the seen one (case-insensitive) or the same once an ending is stripped on either side. A
- * one-word `seen` may stand for any one-word base form ("took" for "take"), never for a phrase.
+ * The AI's `word` as it is kept when it is tied to the form `seen` it reports, or null when it
+ * is not. One word for one seen word: any one-word base form ("took" for "take"). A phrase: its
+ * words a run inside seen's, each the same (case-insensitive, or once an ending is stripped on
+ * either side), "be" for am/is/are/… (the model's base form is kept), or another spelling of it
+ * (owner, 2026-11-21). A word written in another spelling is kept as spelled in seen, so in the text.
  */
-function wordMatchesSeen(word: string, seen: string): boolean {
+function wordTiedToSeen(word: string, seen: string): string | null {
   const w = tokens(word);
-  const s = tokens(seen);
-  if (w.length === 0 || w.length !== s.length) return false;
-  if (w.length === 1) return true;
-  return w.every((token, i) => token === s[i] || meets(stems(token), stems(s[i])));
+  const sMatches = [...seen.matchAll(TOKEN)];
+  const s = sMatches.map((m) => m[0].toLowerCase());
+  if (w.length === 0 || s.length === 0) return null;
+  if (w.length === 1 && s.length === 1) return respell(word, [tokenMatch(w[0], s[0]) === "spelling" ? sMatches[0][0] : null]);
+  if (w.length === 1) return null;
+  for (let at = 0; at + w.length <= s.length; at++) {
+    const how = w.map((token, i) => tokenMatch(token, s[at + i]));
+    if (how.every((h) => h !== null)) return respell(word, how.map((h, i) => (h === "spelling" ? sMatches[at + i][0] : null)));
+  }
+  return null;
+}
+
+/** `word` with each token that has a replacement (in order) written as that replacement. */
+function respell(word: string, replacements: (string | null)[]): string {
+  let i = 0;
+  return word.trim().replace(TOKEN, (token) => replacements[i++] ?? token);
 }
 
 /** The sentence of `text` around [start, end): from the last . ! ? or blank line before it to the next one, at most 300 characters. */
@@ -199,7 +232,8 @@ export function checkPdfReply(raw: string, request: PdfWordsRequest): PdfCheck {
     if (word.length > MAX_WORD_CHARS || tokens(word).length > MAX_WORD_WORDS) continue;
     if (translation.length > MAX_TRANSLATION_CHARS || definition.length > MAX_DEFINITION_CHARS) continue;
     let place = entry.seen.trim() !== "" ? findForm(request.text, entry.seen) : null;
-    if (place && !wordMatchesSeen(word, entry.seen)) place = null;
+    const tied = place ? wordTiedToSeen(word, entry.seen) : null;
+    if (!tied) place = null;
     place ??= findByEnding(
       (textTokens ??= [...request.text.matchAll(TOKEN)].map((m) => ({
         stems: stems(m[0].toLowerCase()),
@@ -209,10 +243,13 @@ export function checkPdfReply(raw: string, request: PdfWordsRequest): PdfCheck {
       word
     );
     if (!place) continue;
+    const kept = tied ?? word;
+    if (taken.has(wordKey(kept)) || collection.has(wordKey(kept))) continue;
     taken.add(key);
+    taken.add(wordKey(kept));
     added++;
     words.push({
-      word,
+      word: kept,
       translation,
       definition,
       context: sentenceAround(request.text, place.start, place.end),

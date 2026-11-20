@@ -296,3 +296,55 @@ test("no highlights: only AI words, up to the maximum", () => {
   const result = checkPdfReply(reply([ai("road"), ai("lab"), ai("home")]), request({ highlights: [], maximum: 2 }));
   assert.deepEqual(words(result).map((w) => w.word), ["road", "lab"]);
 });
+
+// Owner, 2026-11-21: a real PDF lost "I am in favour of" because the model wrote the phrase in
+// base form ("be in favour of") or in American spelling ("in favor of").
+const favourText =
+  "Definitions: a. to support an idea. I am in favour of longer holidays. " +
+  "I'm in favour of school uniforms. The colour of the sky changed. We must organise the trip.";
+const favour = (over = {}) => request({ text: favourText, highlights: [], ...over });
+
+test("owner, 2026-11-21: a phrase passes when it is a run inside its seen span", () => {
+  const result = checkPdfReply(reply([ai("in favour of", "I am in favour of")]), favour());
+  assert.deepEqual(kept(result), ["in favour of"]);
+  assert.equal(words(result)[0].context, "I am in favour of longer holidays.");
+});
+
+test("owner, 2026-11-21: the base form 'be' matches am/is/are/was/… and 'm/'re/'s; the model's base form is kept", () => {
+  // The choice: a base-form phrase is the dictionary entry, so it is kept as the model wrote it
+  // ("be in favour of"), but only when every token other than "be" matches seen.
+  const result = checkPdfReply(
+    reply([ai("be in favour of", "I am in favour of"), ai("be in favour of school", "I'm in favour of school")]),
+    favour()
+  );
+  assert.deepEqual(kept(result), ["be in favour of", "be in favour of school"]);
+});
+
+test("owner, 2026-11-21: another spelling (favor/favour, color, organize) is kept as spelled in the text", () => {
+  const result = checkPdfReply(
+    reply([ai("in favor of", "in favour of"), ai("color", "colour"), ai("organize the trip", "organise the trip")]),
+    favour()
+  );
+  assert.deepEqual(kept(result), ["in favour of", "colour", "organise the trip"]);
+});
+
+test("owner, 2026-11-21: 'be in favor of' seen 'I am in favour of' is kept as 'be in favour of'", () => {
+  const result = checkPdfReply(reply([ai("be in favor of", "I am in favour of")]), favour());
+  assert.deepEqual(kept(result), ["be in favour of"]);
+});
+
+test("owner, 2026-11-21: still strict: unrelated words, another form than be, seen only in a sentence, an essay", () => {
+  const essay = "be in favour of longer holidays and write essays";
+  const result = checkPdfReply(
+    reply([
+      hl("osmosis"),
+      ai("be against it", "I am in favour of"), // other words
+      ai("is in favour of", "I am in favour of"), // only the token "be" stands for am/is/…
+      ai("be in favour of", "I was in favour of"), // seen is not in the text
+      ai("be of favour in", "I am in favour of"), // not in order
+      ai(essay, `I am ${essay}`), // over 6 words
+    ]),
+    favour({ highlights: [{ text: "osmosis", sentence: "I was in favour of it." }] })
+  );
+  assert.deepEqual(kept(result), []);
+});

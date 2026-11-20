@@ -99,6 +99,13 @@ test("review-6: max_tokens is (every highlight + the room left) x 90 + 400, belo
   assert.equal(pdfMaxTokens(req(5000, 100)), 64_000);
 });
 
+test("owner, 2026-11-21: the frame asks for each added word spelled exactly as in the text and seen as its exact span", () => {
+  const { system } = buildPdfPrompt(input);
+  assert.match(system, /exactly as it is spelled in <pdf_text>/);
+  assert.match(system, /British or American spelling/);
+  assert.match(system, /"seen": the exact span of <pdf_text>/);
+});
+
 test("the frame asks for exactly {\"no_english\": true} when the text has no English running text (AC-13)", () => {
   const { system } = buildPdfPrompt(input);
   assert.ok(system.includes('{"no_english": true}'));
