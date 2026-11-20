@@ -35,7 +35,7 @@ lib/
                                 order) and the publishedId + editToken a republish overwrites
                                 (good-looking-web, ADR-0008)
                                 session_source.dart (+.g) — Isar @embedded SessionSource: where words came from.
-                                SourceKind { photo, set, subtitles } (stored as the ordinal: photo
+                                SourceKind { photo, set, subtitles, pdf } (stored as the ordinal: photo
                                 first, so older records read as photos; new kinds only appended);
                                 id (the declared source id), fileName, takenAt, for a set its
                                 name + plain url, for subtitles the film/episode title as name
@@ -92,6 +92,8 @@ lib/
                                 url) and each row's sourceId; republishes with the stored token,
                                 good-looking-web)
                                 dictionary_service.dart (definition-mode: POST /define on the Worker)
+                                pdf_words_service.dart (words-from-pdf: POST /pdf/words on the Worker with
+                                the pages' text, highlights, rules, level, maximum; maps errors to messages)
                                 new_user_trial.dart (new-user-trial: moves the documents dir and
                                 every preference to new_user_backup/ in the support dir, and back)
                                 source_photo_store.dart (the kept 1600 px photo files under
@@ -152,6 +154,18 @@ lib/
                                 story_run_store.dart (Isar StoryRun: put/byId/watch; nothing is ever
                                 removed) and StoryPictureStore (mnemonic_pictures/<runId>-<attempt>.jpg,
                                 at most 3 MB each)
+    pdf/                        (words-from-pdf) PDF import logic, no widgets:
+                                pdf_document_reader.dart (PdfDocumentReader on pdfrx: open bytes,
+                                password / damaged / no-text checks, page count, structured text
+                                with character boxes per page, first-page JPEG)
+                                pdf_text_rules.dart (pure: hyphen and ligature cleaning, word or
+                                phrase at a char index, 6-word trim, sentence around a place,
+                                page-range text and the 150 000 bound)
+                                pdf_hit_test.dart (pure: a point on a page to a character index)
+                                pdf_highlights.dart (pure model of highlight entries + JSON)
+                                pdf_highlight_store.dart (highlights per file name + size in
+                                shared_preferences)
+                                pdf_default_rules.dart (the default Rules text)
     story/                      mnemonic-story logic shared by several features (rule 3 below):
                                 word_grouping.dart (pure: group sizes 7..19, "All words" / "New words",
                                 groupedWordsKey, planGrouping, applySplit)
@@ -190,6 +204,9 @@ lib/
                                       stamping it (edit-session-from-history); every save runs the
                                       dialogue edit rule; addImportDialogues keeps an import's
                                       dialogues (get-words-from-subtitles-improvment)
+      pdf_import_flow.dart            (words-from-pdf) runPdfImport: pick file → open and check →
+                                      settings dialog → highlight view → progress → results → Done
+                                      (adds rows and the PDF source to the collection it started in)
       subtitle_import_flow.dart       runSubtitleImport: import dialog → the phone picks the words →
                                       progress dialog while they are translated → results → Done;
                                       with "Get dialogues from subtitles" on it also asks for film
@@ -242,6 +259,13 @@ lib/
                                         of the set page (webview_flutter); the page is shown full
                                         size only while Quizlet's robot check is on screen
         translation_options_content.dart  the dots popup's body: dictionary chips by part of speech
+        pdf_settings_dialog.dart        (words-from-pdf) maximum, level, pages, Rules with counter
+                                        and Reset to default, note, Next
+        pdf_highlight_view.dart         full-screen viewer: highlights, counter, message line,
+                                        Back, Get words
+        pdf_page_view.dart              the pdfrx page view: tap and long-press drag highlights
+                                        under the text (AppDecor.pdfHighlight)
+        pdf_progress_dialog.dart        showPdfProgressDialog while the Worker picks the words
         words_speed_dial.dart      the FAB (flutter_speed_dial stays); "From subtitles" dark grey
                                         with the captions icon; it shares the Scaffold's floating-button
                                         slot with the Settings button, so both rise above a SnackBar

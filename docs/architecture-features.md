@@ -122,3 +122,41 @@ Details and tests: `docs/features/talk-mixed/spec.md`.
 - Deploy order: deploy the Worker BEFORE the app. An app that sends profile, rule or events to an old Worker
   would get rejected or ignored calls.
 Details and tests: `docs/features/learn-warm-up-v2/spec.md`.
+
+## PDF import (words-from-pdf)
+
+The + menu's "From PDF" (speed-dial item, `AppDecor.dialPdf`) runs `runPdfImport` in
+`features/words/pdf_import_flow.dart`: choose a file, `PdfDocumentReader` (pdfrx 2.11.0) opens it and
+refuses a password-protected, damaged or text-less file with a message on the Words screen. Then
+the settings dialog (maximum, level, pages, an editable Rules prompt of 800 characters with Reset to
+default), the highlight view (a tap highlights a word, a long-press drag up to 6 words; the highlight is
+drawn under the text in `AppDecor.pdfHighlight`), a progress dialog, the results dialog and Done.
+
+What goes to the Worker (`POST /pdf/words`, `PdfWordsService`): the cleaned text of the chosen pages
+(at most 150 000 characters), the highlights with their sentences, the rules, the level, the maximum
+and the words already in the collection. No file, no pictures. The first-page JPEG stays on the phone
+(source_photos/) as the source's picture.
+
+Reply check (`src/pdf/check.ts`): the model's list is parsed strictly (`prompt.ts`); every highlighted
+text is kept, a model word is dropped unless it appears in the page text (simple form matching), words
+already in the collection are dropped, the list is cut to the maximum. An incomplete or timed-out reply
+is "words not picked"; the highlights stay.
+
+Allowance (`src/pdf/allowance.ts`, D1 migration `0011_pdf_import_allowance.sql`): at most 10 imports per
+10 minutes per address and 20 per UTC day in all, counted apart from subtitles; the unit is taken before
+the model call and stays counted when the learner cancels or the reply finds no English text.
+
+The PDF source: `SourceKind.pdf` / `SourceType.pdf` (appended ordinals) with the file name; a PDF of the
+same name reuses its source (`upsertPdfSource`, `addWordsTo(..., pdf:)`). It is never published, never
+uploaded and not part of "Include photos"; every `SourceKind` switch has a pdf case.
+
+Highlights and prefs: highlights are kept per file name + size in `shared_preferences`
+(`PdfHighlightStore`) and cleared when words were added; the PDF prefs (maximum, level, rules) are
+`pdfImportPrefsProvider`, saved at Get words.
+
+Late results: cancel or back in the progress dialog drops the request and a reply that arrives later is
+ignored (the allowance unit stays counted). At Done, if the start collection is no longer current the
+words go to it through `addWordsTo`; if it was erased nothing is written and it is logged.
+
+Deploy order: the Worker with migration 0011 first, then the app. The design is in
+`docs/features/words-from-pdf/sad.md`.
