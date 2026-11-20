@@ -257,4 +257,4 @@ Committed approach: a fourth speed-dial item, "From PDF", opens the PDF the lear
 
 ## 8. Open questions
 
-- [ ] Which dialog layout: A (full-screen PDF with a collapsible bottom panel), B (highlight first, then a settings dialog), or C (counter and Get words at the bottom, settings in a sheet from the top bar)? Default now: A. — owner: owner proxy, due: before sdd:tasks (screens board)
+- [x] Which dialog layout? — resolved by the owner proxy (S1, 2026-11-20): variant A, the full-screen PDF with a bottom panel that starts collapsed; see [screens.md](./screens.md).
