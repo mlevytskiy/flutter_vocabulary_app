@@ -14,7 +14,7 @@
         "AC-13",
         "AC-17"
       ],
-      "dod": "Unit tests pass for isPublicWebAddress (http/https only; refuses file/content/intent/javascript/data, localhost, *.local, loopback, private, link-local and CGNAT IPv4/IPv6 literals), Google rewrites (Slides/Docs/Sheets edit, view, present and /u/0 forms; Drive file/d, open?id, uc?id; virus-scan confirm link extraction), cleanLinkAddress (K2 rules; Google id form), wall detection (< 500 chars + English wall words), paragraph rules (headings own paragraphs, < 3-word non-heading lines join the next, captions/code dropped) and the 150 000 paragraph range.",
+      "dod": "Unit tests pass for isPublicWebAddress (http/https only; refuses file/content/intent/javascript/data, localhost, *.local, loopback, private, link-local and CGNAT IPv4/IPv6 literals), Google rewrites (Slides/Docs/Sheets edit, view, present and /u/0 forms; Drive file/d, open?id, uc?id; virus-scan confirm link extraction), cleanLinkAddress (K2 rules) and linkSourceKey (google:<id> for any Google file form, else the cleaned address), the canonical openable Google address,, wall detection (< 500 chars + English wall words), paragraph rules (headings own paragraphs, < 3-word non-heading lines join the next, captions/code dropped) and the 150 000 paragraph range.",
       "files_hint": [
         "lib/core/link/link_rules.dart",
         "test/link_rules_test.dart"
@@ -35,7 +35,7 @@
         "AC-11",
         "AC-17"
       ],
-      "dod": "LinkFetcher tests with a local HttpServer pass: PDF detected by %PDF- or content type with or without .pdf; HTML → page(finalUrl); redirects followed by hand, max 10, each checked (unsafe hop → unsafe); stream cut at 50 MB (50 MB ok, +1 byte → tooLarge); 60 s / 30 s timeouts (injectable); Google sign-in/request-access redirect → notShared; Drive non-PDF → notPdfDrive; one virus-scan confirm followed, a second → driveBlocked; cancel stops it.",
+      "dod": "LinkFetcher tests with a local HttpServer pass: pdf results carry bytes, name and the address to keep (canonical Google address, never a signed host); PDF detected by %PDF- or content type with or without .pdf; HTML → page(finalUrl); redirects followed by hand, max 10, each checked by name and by resolved address with an injectable resolver (unsafe hop → unsafe); stream cut at 50 MB (50 MB ok, +1 byte → tooLarge); 60 s download / one 30 s page budget shared with the reader (injectable); Google sign-in/request-access redirect → notShared; Drive non-PDF → notPdfDrive; one virus-scan confirm followed, a second → driveBlocked; cancel stops it.",
       "files_hint": [
         "lib/core/link/link_fetcher.dart",
         "test/link_fetcher_test.dart"
@@ -54,7 +54,7 @@
         "AC-08",
         "AC-09"
       ],
-      "dod": "link_page_script.dart (the injected JS, ADR-0004) and LinkPageReader: fresh WebView, cookies cleared, no pop-ups/downloads, every main-frame navigation checked with isPublicWebAddress (unsafe → stops with unsafe), 30 s load + up to 3 s quiet, returns {title, paragraphs} or noText/wall; Dart tests on saved script outputs for 5 page shapes (article, main-less blog, consent overlay, paywall teaser, wall only); the script's JS is unit-tested where possible or listed as a device check in the task file.",
+      "dod": "link_page_script.dart (the injected JS, ADR-0004) and LinkPageReader: fresh WebView per import (cookies NOT cleared — shared with Quizlet), no pop-ups/downloads, every main-frame navigation checked by name and resolved address (unsafe → stops with unsafe), the rest of the one 30 s page budget, incl. up to 3 s quiet, returns {title, paragraphs} or noText/wall; Dart tests on saved script outputs for 5 page shapes (article, main-less blog, consent overlay, paywall teaser, wall only); the script's JS is unit-tested where possible or listed as a device check in the task file.",
       "files_hint": [
         "lib/core/link/link_page_script.dart",
         "lib/core/link/link_page_reader.dart",
@@ -71,7 +71,7 @@
         "AC-14",
         "AC-16"
       ],
-      "dod": "SourceKind.link and SourceType.link appended (build_runner); every SourceKind/SourceType switch handles link (tile: link badge Icons.link, no picture, 'N words' over the name; Collections badge kind link; panel lists it; Notes tap → launchUrl external); never published, uploaded or exported beyond words; pin tests updated deliberately; existing source tests pass.",
+      "dod": "SourceKind.link and SourceType.link appended (build_runner); every SourceKind/SourceType switch handles link (tile: link badge Icons.link, no picture, 'N words' over the name; Collections badge kind link; panel lists it; Notes tap → launchUrl external); never published, uploaded or exported beyond words; pin tests updated deliberately; existing source tests pass. Includes the SourceType switches in lib/core/words/context_backfill.dart, lib/features/words/word_rows.dart and the learn flow stories (a link word's origin reads \"a web page\").",
       "files_hint": [
         "lib/core/models/session_source.dart",
         "lib/core/models/word_origin.dart",
@@ -80,7 +80,10 @@
         "lib/features/collections/collections_notifier.dart",
         "lib/features/notes/notes_screen.dart",
         "lib/core/services/collection_publish_service.dart",
-        "test/link_source_kind_test.dart"
+        "test/link_source_kind_test.dart",
+        "lib/core/words/context_backfill.dart",
+        "lib/features/words/word_rows.dart",
+        "lib/features/learn/"
       ]
     },
     {
@@ -94,7 +97,7 @@
       "acs": [
         "AC-13"
       ],
-      "dod": "WordsNotifier upserts a link source (kind link or pdf with an http(s) url) by its cleaned url, in the current collection and through addWordsTo for the start collection; a PDF picked as a file still joins by name; tests.",
+      "dod": "WordsNotifier upserts a link source (kind link, or pdf with an http(s) url) by linkSourceKey(url), in the current collection and through addWordsTo for the start collection, keeping the openable url; a PDF picked as a file joins only PDF sources without an http(s) url, by name, and never overwrites a link source's url (_putPdfSource fixed); tests.",
       "files_hint": [
         "lib/features/words/words_notifier.dart",
         "test/link_sources_test.dart"
@@ -171,7 +174,7 @@
     },
     {
       "id": "L10",
-      "title": "Start the PDF import from downloaded bytes",
+      "title": "Let the PDF import start from downloaded bytes",
       "layer": "app",
       "deps": [
         "L5"
@@ -181,10 +184,11 @@
         "AC-03",
         "AC-14"
       ],
-      "dod": "runPdfImport accepts already-downloaded bytes, a name and a source link (cleaned address stored in url, joined by address per L5) instead of picking a file; the picked-file path is unchanged; tests.",
+      "dod": "pdf_import_flow.dart gets a public entry that starts at the settings dialog from bytes, a name and the link to keep, and shares the existing progress → results → Done tail (_run) with the picked-file path; _hasPdfSource in words_screen.dart and the Done path pass the link through so the source is joined per L5; the picked-file path is unchanged and its tests pass; tests for the bytes entry.",
       "files_hint": [
         "lib/features/words/pdf_import_flow.dart",
-        "test/pdf_import_flow_test.dart"
+        "test/pdf_import_flow_test.dart",
+        "lib/features/words/words_screen.dart"
       ]
     },
     {
@@ -231,7 +235,7 @@
         "AC-15",
         "AC-16"
       ],
-      "dod": "runLinkImport: link dialog → Opening link… (probe, Google rewrite) → PDF bytes → runPdfImport from bytes; page → reader → wall/noText messages → settings (web mode) ↔ text view → shared progress/results → Done adds rows (origin link, context = sentence, source name = cleaned title or host) under the web-page source; every LinkImportMessages text from the spec; flow tests with fake fetcher/reader/service; other imports' tests pass.",
+      "dod": "runLinkImport: link dialog → Opening link… (probe, Google rewrite) → PDF bytes → runPdfImport from bytes; page → reader → wall/noText messages → settings (web mode) ↔ text view → shared progress/results → Done adds rows through the shared tail (origin link, context = sentence, source name = cleaned title or host) under the web-page source; every LinkImportMessages text from the spec; flow tests with fake fetcher/reader/service; other imports' tests pass.",
       "files_hint": [
         "lib/features/words/link_import_flow.dart",
         "lib/core/link/link_import_messages.dart",

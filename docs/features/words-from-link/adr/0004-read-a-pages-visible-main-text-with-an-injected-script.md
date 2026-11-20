@@ -23,7 +23,7 @@ Many pages build their text with scripts (AC-04); hidden text and menus must not
 
 ## Decision outcome
 
-**Chosen:** option 1 in `link_page_script.dart` + `link_page_reader.dart`; JavaScript on, no cookies kept (a fresh, cleared WebView), pop-ups and new windows refused, downloads refused, file access off. Dart then applies the paragraph rules (headings own paragraphs; < 3-word non-heading lines join the next), wall detection (< 500 chars + English wall words, AC-08), the 150 000 range (AC-10).
+**Chosen:** option 1 in `link_page_script.dart` + `link_page_reader.dart`; JavaScript on, a fresh WebView per import, pop-ups and new windows refused, downloads refused, file access off. Cookies are NOT cleared (owner proxy D5): webview_flutter's clearCookies() empties the app's whole shared cookie store and would wipe the Quizlet import's; known limit — a site's cookies may persist between imports. One overall 30 s budget covers the page open (probe + load + up to 3 s of quiet). Dart then applies the paragraph rules (headings own paragraphs; < 3-word non-heading lines join the next), wall detection (< 500 chars + English wall words, AC-08), the 150 000 range (AC-10).
 
 ## Consequences
 

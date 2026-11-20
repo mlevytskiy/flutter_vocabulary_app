@@ -23,7 +23,7 @@ The strategy must follow what the address sends, not its look (AC-03); every red
 
 ## Decision outcome
 
-**Chosen:** option 1 in `core/link/link_fetcher.dart` (pure parts in `link_rules.dart`): max 10 redirects, 60 s for a download, 30 s for a page; a Google sign-in or "request access" page (redirect to accounts.google.com or ServiceLogin) → not-shared message (AC-06). An HTML answer is then loaded in the hidden WebView by its final address (ADR-0004).
+**Chosen:** option 1 in `core/link/link_fetcher.dart` (pure parts in `link_rules.dart`): max 10 redirects; every hop checked by its name and by the addresses its name resolves to (InternetAddress.lookup; any non-public result refuses it — DNS rebinding between the check and the request remains possible and is accepted); 60 s for a download; 30 s for the whole page open, probe and WebView together; a Google sign-in or "request access" page (redirect to accounts.google.com or ServiceLogin) → not-shared message (AC-06). A PDF result carries its bytes, a name and the address to keep (ADR-0006); an HTML answer is then loaded in the hidden WebView by its final address (ADR-0004).
 
 ## Consequences
 

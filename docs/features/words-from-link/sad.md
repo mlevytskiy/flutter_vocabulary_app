@@ -70,7 +70,7 @@ C4Container
 | Block | Responsibility |
 |---|---|
 | `core/link/link_rules.dart` | pure: public-address check, Google rewrite, cleaned address, wall words, paragraph rules |
-| `core/link/link_fetcher.dart` | `http` probe with hand-followed checked redirects, 50 MB stream cap, timeouts, PDF sniffing, Google sign-in detection; result: pdf(bytes, name) / page(finalUrl) / failure(kind) |
+| `core/link/link_fetcher.dart` | `http` probe with hand-followed redirects checked by name and resolved address, 50 MB stream cap, timeouts, PDF sniffing, Google sign-in detection; result: pdf(bytes, name, keepUrl) / page(finalUrl) / failure(kind) |
 | `core/link/link_page_script.dart`, `link_page_reader.dart` | hidden WebView + injected script → `{title, paragraphs}`; navigation checks; 30 s + 3 s quiet |
 | `features/words/link_import_flow.dart` | `runLinkImport`: link dialog → Opening link… → PDF import (from bytes) or page settings → text view → shared progress/results/Done |
 | `features/words/widgets/link_dialog.dart`, `link_opening_dialog.dart`, `link_text_view.dart` | SCR-02, SCR-03, SCR-05 |
@@ -117,8 +117,8 @@ App only; no Worker deploy, no migration. Android: `INTERNET` already declared; 
 
 ## 8. Crosscutting concepts
 
-- **Safety:** `isPublicWebAddress` on the pasted link, every probe redirect and every WebView main-frame navigation; sub-loads accepted (ADR-0005). The WebView: fresh, cookies cleared before and after, no pop-ups/new windows, downloads refused, file access off.
-- **Limits:** 50 MB stream cap, 60 s download, 30 s page + 3 s quiet, 10 redirects, 150 000 characters per import (paragraph range).
+- **Safety:** `isPublicWebAddress` on the pasted link, every probe redirect and every WebView main-frame navigation; sub-loads accepted (ADR-0005). The WebView: fresh per import, cookies not cleared (they are shared with the Quizlet import; ADR-0004), no pop-ups/new windows, downloads refused, file access off. Names are checked by their resolved addresses too (ADR-0002).
+- **Limits:** 50 MB stream cap, 60 s download, 30 s for a whole page open (incl. up to 3 s quiet), 10 redirects, 150 000 characters per import (paragraph range).
 - **Messages:** `LinkImportMessages` (AC-05, AC-06, AC-07, AC-08, AC-14, AC-17), then the PDF import's own.
 - **Privacy:** the link and page text stay in the source on the phone; never published, uploaded or exported (AC-12).
 - **Late results / allowance / highlights:** exactly as words-from-pdf.
@@ -139,17 +139,18 @@ App only; no Worker deploy, no migration. Android: `INTERNET` already declared; 
 
 | ID | Scenario | How verified |
 |---|---|---|
-| QG-1 | "0 non-public addresses opened, including after redirects" (spec §6) | unit tests on `isPublicWebAddress` + fetcher tests with a local redirecting server |
+| QG-1 | "0 non-public addresses opened, including after redirects" (spec §6) — for the pasted link, probe hops and main-frame navigations, by name and resolved address; sub-loads excepted (ADR-0005) | unit tests on `isPublicWebAddress` + fetcher tests with a local redirecting server |
 | QG-2 | "stops at 50 MB; a 50 MB + 1 byte file gets the AC-07 message" | fetcher test with a local server |
-| QG-3 | "30 s page, 60 s download" | fetcher/reader tests with a slow server (injectable clock/timeouts) |
+| QG-3 | "30 s page, 60 s download" — 30 s is the whole page open, probe and WebView together | fetcher/reader tests with a slow server (injectable clock/timeouts) |
 | QG-4 | "≥ 90% of the article's paragraphs, ≤ 5% menu/footer text" on 10 saved pages | Dart rules on saved script outputs + device check of the script |
-| QG-5 | "settings dialog ≤ 10 s" (30-slide deck), "text view ≤ 8 s" (article), Wi-Fi | device pass |
+| QG-5 | "settings dialog ≤ 10 s on Wi-Fi" ("Opening a shared Google Slides deck of 30 slides", "device pass, 3 decks"); "text view ≤ 8 s on Wi-Fi" ("Opening an article", "device pass, 5 news/blog pages") | device pass |
 
 ## 11. Risks and technical debt
 
 | Risk | Severity | Mitigation / owner |
 |---|---|---|
-| Sub-loads to local addresses are not blocked (ADR-0005) | Medium | same-origin keeps them out of the text; native interception later if needed — Security Lead |
+| Sub-loads to local addresses are not blocked (ADR-0005); a CORS-permissive local service could be read by a hostile page's script into its text | Medium | needs a hostile page and such a service; the learner sees the text before Get words; native interception later if needed — Security Lead |
+| DNS rebinding between the address check and the request | Low | accepted (ADR-0002) |
 | Google changes export addresses | Low | clear message; rewrite rules in one file |
 | Main-text heuristic misreads some sites | Medium | the learner sees the text before Get words; 10-page check |
 | iOS ATS blocks plain-http pages | Low | load-failure message |

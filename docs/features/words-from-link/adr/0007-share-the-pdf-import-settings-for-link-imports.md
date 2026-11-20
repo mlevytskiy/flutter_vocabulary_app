@@ -18,8 +18,8 @@ Clarify K9: Rules, level and maximum are one setting shared by PDF and link impo
 
 ## Considered options
 
-1. **Reuse `PdfImportPrefsNotifier`** — the web page dialog reads and records the same values.
-2. **A second notifier** — against K9.
+1. **One dialog with a mode parameter, one `PdfImportPrefsNotifier`** — the web page mode reads and records the same values.
+2. **A separate web-page settings dialog** — independent of the PDF dialog, but a copy of the level/maximum/Rules/note code that drifts; the PDF dialog's tests already cover those parts.
 
 ## Decision outcome
 
