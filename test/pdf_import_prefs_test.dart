@@ -23,20 +23,27 @@ void main() {
   }
 
   test('the default Rules are the AC-10 text', () {
-    expect(pdfDefaultRules, startsWith('Pick English words and short phrases from the text'));
-    expect(pdfDefaultRules, endsWith('and the sentence from the text where it appears.'));
+    expect(pdfDefaultRules, startsWith('Pick English words and phrases worth learning for a Ukrainian speaker'));
+    expect(pdfDefaultRules, endsWith('and the sentence where it appears.'));
+    expect(pdfDefaultRules,
+        'Pick English words and phrases worth learning for a Ukrainian speaker at my level. First take the vocabulary the material itself teaches, even if it is easy: words and phrases on a vocabulary page (its title may say New vocabulary, Key words, Glossary or Word list), ones given with definitions or translations, ones used in gap-fill, matching or discussion tasks, and phrases repeated across several pages. Then add other useful words above my level. Keep phrasal verbs, idioms and fixed expressions as one entry, written as in the text (for example "in favour of"). Skip names, numbers, abbreviations, page numbers and instructions to the reader. For each entry give a Ukrainian translation that fits the text, a short English definition, and the sentence where it appears.');
     expect(pdfDefaultRules.length <= 800, isTrue);
   });
 
-  test('owner, 2026-11-20: the default Rules point the AI at vocabulary pages', () {
-    expect(pdfDefaultRules, contains('vocabulary page'));
-    expect(pdfDefaultRules, contains('New vocabulary'));
-    expect(pdfDefaultRules, contains('every word and phrase listed on such a page'));
+  test('owner, 2026-11-21: the default Rules take the material\'s own vocabulary first', () {
+    expect(pdfDefaultRules, contains('First take the vocabulary the material itself teaches, even if it is easy'));
+    expect(pdfDefaultRules, contains('gap-fill, matching or discussion tasks'));
+    expect(pdfDefaultRules, contains('phrases repeated across several pages'));
+    expect(pdfDefaultRules, contains('written as in the text (for example "in favour of")'));
   });
 
-  test('owner, 2026-11-20: Rules saved as the old default become the new default', () async {
-    final c = fresh({'pdf_rules': pdfPreviousDefaultRules.first});
-    expect((await read(c)).rules, pdfDefaultRules);
+  test('owner, 2026-11-21: Rules saved as any previous default become the new default', () async {
+    expect(pdfPreviousDefaultRules, hasLength(2));
+    for (final old in pdfPreviousDefaultRules) {
+      expect(old, isNot(pdfDefaultRules));
+      final c = fresh({'pdf_rules': old});
+      expect((await read(c)).rules, pdfDefaultRules);
+    }
   });
 
   test('Rules the learner edited stay as they are', () async {
