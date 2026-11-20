@@ -8,7 +8,7 @@
 | L4 | Add the web-page source kind across the app | domain | — | done |
 | L5 | Join link sources by cleaned address | app | L1, L4 | done |
 | L6 | Add the From web link speed-dial item | ui | — | done |
-| L7 | Build the link dialog and Opening link… dialog | ui | L1 | todo |
+| L7 | Build the link dialog and Opening link… dialog | ui | L1 | done |
 | L8 | Give the PDF settings dialog a web-page mode | ui | L1 | done |
 | L9 | Build the text highlight view | ui | L1 | todo |
 | L10 | Start the PDF import from downloaded bytes | app | L5 | todo |
