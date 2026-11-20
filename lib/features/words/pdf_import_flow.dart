@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfrx/pdfrx.dart' show pdfrxFlutterInitialize;
 
+import '../../core/link/link_rules.dart';
+import '../../core/models/session_source.dart';
 import '../../core/models/subtitle_import_options.dart';
 import '../../core/models/vocab_word.dart';
 import '../../core/models/word_origin.dart';
@@ -22,6 +24,7 @@ import 'widgets/pdf_page_view.dart';
 import 'widgets/pdf_progress_dialog.dart';
 import 'widgets/pdf_settings_dialog.dart';
 import 'widgets/vocab_result_dialog.dart';
+import 'words_notifier.dart';
 
 /// The largest PDF accepted (spec AC-13, §6).
 const pdfMaxFileBytes = 50 * 1024 * 1024;
@@ -87,7 +90,78 @@ Future<void> runPdfImport({
   if (size > pdfMaxFileBytes) return say(PdfImportMessages.tooLarge);
 
   final bytes = await file.readAsBytes();
-  final opened = await (openPdf ?? _openWithPdfrx)(bytes, file.name);
+  if (!context.mounted) return;
+  await _openAndRun(
+    context: context,
+    ref: ref,
+    bytes: bytes,
+    fileName: file.name,
+    fileUrl: pdfFileUrl(file.path),
+    currentCollectionId: currentCollectionId,
+    collectionWords: collectionWords,
+    addWords: addWords,
+    addWordsTo: addWordsTo,
+    openPdf: openPdf,
+    say: say,
+  );
+}
+
+/// The PDF import from a PDF a link sent (words-from-link L10, AC-02, AC-03):
+/// the [bytes] already downloaded, the file [name] and the [linkUrl] the
+/// source keeps (ADR-0006). It starts at the same open checks and settings
+/// dialog as [runPdfImport] and ends with the same progress → results → Done;
+/// at Done [addWords] / [addWordsTo] get [linkUrl] in the place of the file
+/// link, so the words go under a PDF source joined by [linkSourceKey]
+/// ([putPdfImportSource], [addPdfImportWordsTo]). The bytes are kept only for
+/// this import.
+Future<void> runPdfImportFromBytes({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Uint8List bytes,
+  required String name,
+  required String linkUrl,
+  required String? Function() currentCollectionId,
+  required List<String> Function() collectionWords,
+  required PdfAdded Function(
+          List<VocabWord> words, String pdfName, String pictureFileName, SubtitleFilmRow pdfRow, String? fileUrl)
+      addWords,
+  Future<PdfAdded> Function(String collectionId, List<VocabWord> words, String pdfName, String pictureFileName,
+          SubtitleFilmRow pdfRow, String? fileUrl)?
+      addWordsTo,
+  PdfFileOpener? openPdf,
+}) async {
+  void say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  if (bytes.length > pdfMaxFileBytes) return say(PdfImportMessages.tooLarge);
+  await _openAndRun(
+    context: context,
+    ref: ref,
+    bytes: bytes,
+    fileName: name,
+    fileUrl: linkUrl,
+    currentCollectionId: currentCollectionId,
+    collectionWords: collectionWords,
+    addWords: addWords,
+    addWordsTo: addWordsTo,
+    openPdf: openPdf,
+    say: say,
+  );
+}
+
+/// The open checks (AC-13: password, damaged, no text), then [_run].
+Future<void> _openAndRun({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Uint8List bytes,
+  required String fileName,
+  required String? fileUrl,
+  required String? Function() currentCollectionId,
+  required List<String> Function() collectionWords,
+  required PdfAdded Function(List<VocabWord>, String, String, SubtitleFilmRow, String?) addWords,
+  required Future<PdfAdded> Function(String, List<VocabWord>, String, String, SubtitleFilmRow, String?)? addWordsTo,
+  required PdfFileOpener? openPdf,
+  required void Function(String) say,
+}) async {
+  final opened = await (openPdf ?? _openWithPdfrx)(bytes, fileName);
   if (!context.mounted) {
     opened.file?.dispose();
     return;
@@ -106,8 +180,8 @@ Future<void> runPdfImport({
       context: context,
       ref: ref,
       pdf: pdf,
-      fileName: file.name,
-      fileUrl: pdfFileUrl(file.path),
+      fileName: fileName,
+      fileUrl: fileUrl,
       currentCollectionId: currentCollectionId,
       collectionWords: collectionWords,
       addWords: addWords,
@@ -344,6 +418,45 @@ String? pdfFileUrl(String path) {
   if (path.isEmpty) return null;
   return Uri.file(File(path).absolute.path).toString();
 }
+
+/// Whether [url] is a web (http or https) address: the link a PDF found by
+/// link keeps (words-from-link ADR-0006), not a picked file's `file://` link.
+bool isPdfLinkUrl(String? url) {
+  final u = url?.trim().toLowerCase();
+  return u != null && (u.startsWith('http://') || u.startsWith('https://'));
+}
+
+/// Whether [sources] already hold the source a PDF import's Done with [name]
+/// and [url] goes under, so it keeps its own picture: for a link PDF a link
+/// or link-PDF source with the same [linkSourceKey] (words-from-link AC-13,
+/// ADR-0006), for a picked file a PDF source of that name without a web
+/// address (words-from-pdf AC-07).
+bool hasPdfImportSource(List<SessionSource>? sources, String name, String? url) {
+  if (sources == null) return false;
+  if (isPdfLinkUrl(url)) {
+    final key = linkSourceKey(url!);
+    return sources.any((s) =>
+        (s.kind == SourceKind.link || (s.kind == SourceKind.pdf && isPdfLinkUrl(s.url))) &&
+        linkSourceKey(s.url!) == key);
+  }
+  return sources.any((s) => s.kind == SourceKind.pdf && s.name == name && !isPdfLinkUrl(s.url));
+}
+
+/// The source id a PDF import's Done puts its words under in the open
+/// collection: a link PDF joins by address ([WordsNotifier.upsertLinkSource]),
+/// a picked file by name ([WordsNotifier.upsertPdfSource]).
+String putPdfImportSource(WordsNotifier notifier, String name, String pictureFileName, String? url) =>
+    isPdfLinkUrl(url)
+        ? notifier.upsertLinkSource(SourceKind.pdf, name, url!, pictureFileName: pictureFileName)
+        : notifier.upsertPdfSource(name, pictureFileName: pictureFileName, fileUrl: url);
+
+/// [putPdfImportSource] for a late Done into [collectionId] (AC-20).
+Future<bool> addPdfImportWordsTo(WordsNotifier notifier, String collectionId, List<WordPair> rows, String name,
+        String pictureFileName, String? url) =>
+    isPdfLinkUrl(url)
+        ? notifier.addWordsTo(collectionId, rows,
+            link: (kind: SourceKind.pdf, name: name, url: url!, pictureFileName: pictureFileName))
+        : notifier.addWordsTo(collectionId, rows, pdf: (name: name, pictureFileName: pictureFileName), pdfFileUrl: url);
 
 /// The PDF's name as the learner sees it: the file name without ".pdf".
 String pdfNameOf(String fileName) {

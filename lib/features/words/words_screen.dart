@@ -781,37 +781,38 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
         context: context,
         ref: ref,
         currentCollectionId: () => ref.read(wordsProvider).value?.collectionId,
-        // The whole collection: the flow sends only the words on the chosen
-        // pages or highlighted, and skips held words at Done (AC-21).
-        collectionWords: () => [
-          for (final pair in ref.read(wordsProvider).value?.words ?? const <WordPair>[])
-            if (pair.word.trim().isNotEmpty) pair.word.trim(),
-        ],
-        addWords: (words, name, picture, pdfRow, fileUrl) {
-          if (!mounted) return PdfAdded.nothing;
-          final reused = _hasPdfSource(ref.read(wordsProvider).value?.sources, name);
-          final sourceId = ref
-              .read(wordsProvider.notifier)
-              .upsertPdfSource(name, pictureFileName: picture, fileUrl: fileUrl);
-          _addWordsFromPhoto(words, sourceId: sourceId, filmRow: pdfRow);
-          return reused ? PdfAdded.oldPicture : PdfAdded.newPicture;
-        },
-        addWordsTo: (collectionId, words, name, picture, pdfRow, fileUrl) async {
-          if (!mounted) return PdfAdded.nothing;
-          final before = await (await ref.read(collectionStoreProvider.future)).byId(collectionId);
-          final added = await ref.read(wordsProvider.notifier).addWordsTo(
-                collectionId,
-                [for (final w in words) pdfRow(wordPairFromPhoto(w))],
-                pdf: (name: name, pictureFileName: picture),
-                pdfFileUrl: fileUrl,
-              );
-          if (!added) return PdfAdded.nothing;
-          return _hasPdfSource(before?.sources, name) ? PdfAdded.oldPicture : PdfAdded.newPicture;
-        },
+        collectionWords: _pdfCollectionWords,
+        addWords: _addPdfWords,
+        addWordsTo: _addPdfWordsTo,
       );
 
-  static bool _hasPdfSource(List<SessionSource>? sources, String name) =>
-      sources?.any((s) => s.kind == SourceKind.pdf && s.name == name) ?? false;
+  // The whole collection: the flow sends only the words on the chosen
+  // pages or highlighted, and skips held words at Done (AC-21).
+  List<String> _pdfCollectionWords() => [
+        for (final pair in ref.read(wordsProvider).value?.words ?? const <WordPair>[])
+          if (pair.word.trim().isNotEmpty) pair.word.trim(),
+      ];
+
+  /// Done of a PDF import (a picked file, or a PDF a link sent): [fileUrl] is
+  /// the file link, or the web link the source keeps and is joined by
+  /// (words-from-link L10, ADR-0006).
+  PdfAdded _addPdfWords(List<VocabWord> words, String name, String picture, SubtitleFilmRow pdfRow, String? fileUrl) {
+    if (!mounted) return PdfAdded.nothing;
+    final reused = hasPdfImportSource(ref.read(wordsProvider).value?.sources, name, fileUrl);
+    final sourceId = putPdfImportSource(ref.read(wordsProvider.notifier), name, picture, fileUrl);
+    _addWordsFromPhoto(words, sourceId: sourceId, filmRow: pdfRow);
+    return reused ? PdfAdded.oldPicture : PdfAdded.newPicture;
+  }
+
+  Future<PdfAdded> _addPdfWordsTo(String collectionId, List<VocabWord> words, String name, String picture,
+      SubtitleFilmRow pdfRow, String? fileUrl) async {
+    if (!mounted) return PdfAdded.nothing;
+    final before = await (await ref.read(collectionStoreProvider.future)).byId(collectionId);
+    final added = await addPdfImportWordsTo(ref.read(wordsProvider.notifier), collectionId,
+        [for (final w in words) pdfRow(wordPairFromPhoto(w))], name, picture, fileUrl);
+    if (!added) return PdfAdded.nothing;
+    return hasPdfImportSource(before?.sources, name, fileUrl) ? PdfAdded.oldPicture : PdfAdded.newPicture;
+  }
 
   /// words-from-subtitles: the "From subtitles" speed-dial item. Kept words
   /// go through [_addWordsFromPhoto] with no source photo, so they are

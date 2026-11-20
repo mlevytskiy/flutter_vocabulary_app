@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io' show Directory, HttpOverrides;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isar_community/isar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_vocabulary_app/core/models/session_source.dart';
@@ -15,11 +17,13 @@ import 'package:flutter_vocabulary_app/core/pdf/pdf_document_reader.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_highlights.dart';
 import 'package:flutter_vocabulary_app/core/pdf/pdf_text_rules.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
+import 'package:flutter_vocabulary_app/core/services/collection_store.dart';
 import 'package:flutter_vocabulary_app/core/services/pdf_words_service.dart';
 import 'package:flutter_vocabulary_app/core/services/source_photo_store.dart';
 import 'package:flutter_vocabulary_app/features/words/pdf_import_flow.dart';
 import 'package:flutter_vocabulary_app/features/words/subtitle_import_flow.dart' show SubtitleFilmRow;
 import 'package:flutter_vocabulary_app/features/words/widgets/pdf_highlight_view.dart';
+import 'package:flutter_vocabulary_app/features/words/words_notifier.dart';
 
 /// words-from-pdf T15: the From PDF flow — file checks, settings ↔ highlight
 /// view, progress, results, Done (sad §6) — with a fake PDF, service and pick.
@@ -122,6 +126,10 @@ const osmosis = PdfPickedWord(
 const tide = PdfPickedWord(
     word: 'tide', translation: 'приплив', definition: 'Sea rising.', context: 'The tide came.', highlight: false, inCollection: false);
 
+/// words-from-link L10: a PDF a link sent, already downloaded.
+final linkBytes = Uint8List.fromList([37, 80, 68, 70, 45]);
+const lectureUrl = 'https://example.com/slides/lecture.pdf';
+
 XFile pdfFile({String name = 'Biology notes.pdf', int? length}) =>
     XFile.fromData(Uint8List.fromList([37, 80, 68, 70]), name: name, path: '/docs/$name', length: length);
 
@@ -137,8 +145,9 @@ void main() {
   late PdfAdded addResult;
   late XFile? picked;
   late List<String> collection;
+  late List<({Uint8List bytes, String name})> openedWith;
 
-  Future<void> pumpHost(WidgetTester tester, {int pageCount = 3}) async {
+  Future<void> pumpHost(WidgetTester tester, {int pageCount = 3, bool fromLink = false}) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -154,6 +163,7 @@ void main() {
     addResult = PdfAdded.newPicture;
     picked = pdfFile();
     collection = ['Text', 'harbour'];
+    openedWith = [];
     final container = ProviderContainer(overrides: [
       pdfWordsServiceProvider.overrideWithValue(service),
       sourcePhotoStoreProvider.overrideWithValue(photos),
@@ -164,28 +174,51 @@ void main() {
       child: MaterialApp(
         home: Scaffold(
           body: Consumer(
-            builder: (context, ref, _) => TextButton(
-              onPressed: () => runPdfImport(
-                context: context,
-                ref: ref,
-                currentCollectionId: () => collectionId,
-                collectionWords: () => collection,
-                addWords: (words, name, picture, row, fileUrl) {
-                  added.add((words: words, name: name, picture: picture, row: row, fileUrl: fileUrl));
-                  return addResult;
-                },
-                addWordsTo: (id, words, name, picture, row, fileUrl) async {
-                  addedLate.add((id: id, words: words, name: name, picture: picture, fileUrl: fileUrl));
-                  return addResult;
-                },
-                pickFile: () async => picked,
-                openPdf: (bytes, name) async {
-                  opened++;
-                  return failure == null ? (file: pdf, failure: null) : (file: null, failure: failure);
-                },
-              ),
-              child: const Text('import'),
-            ),
+            builder: (context, ref, _) {
+              PdfAdded addWords(List<VocabWord> words, String name, String picture, SubtitleFilmRow row, String? fileUrl) {
+                added.add((words: words, name: name, picture: picture, row: row, fileUrl: fileUrl));
+                return addResult;
+              }
+
+              Future<PdfAdded> addWordsTo(
+                  String id, List<VocabWord> words, String name, String picture, SubtitleFilmRow row, String? fileUrl) async {
+                addedLate.add((id: id, words: words, name: name, picture: picture, fileUrl: fileUrl));
+                return addResult;
+              }
+
+              Future<({PdfImportFile? file, PdfOpenResult? failure})> openPdf(Uint8List bytes, String name) async {
+                opened++;
+                openedWith.add((bytes: bytes, name: name));
+                return failure == null ? (file: pdf, failure: null) : (file: null, failure: failure);
+              }
+
+              return TextButton(
+                onPressed: () => fromLink
+                    ? runPdfImportFromBytes(
+                        context: context,
+                        ref: ref,
+                        bytes: linkBytes,
+                        name: 'Lecture slides.pdf',
+                        linkUrl: lectureUrl,
+                        currentCollectionId: () => collectionId,
+                        collectionWords: () => collection,
+                        addWords: addWords,
+                        addWordsTo: addWordsTo,
+                        openPdf: openPdf,
+                      )
+                    : runPdfImport(
+                        context: context,
+                        ref: ref,
+                        currentCollectionId: () => collectionId,
+                        collectionWords: () => collection,
+                        addWords: addWords,
+                        addWordsTo: addWordsTo,
+                        pickFile: () async => picked,
+                        openPdf: openPdf,
+                      ),
+                child: const Text('import'),
+              );
+            },
           ),
         ),
       ),
@@ -572,5 +605,137 @@ void main() {
     expect(pdfNameOf('Biology notes.pdf'), 'Biology notes');
     expect(pdfNameOf('Notes.PDF'), 'Notes');
     expect(pdfNameOf('plain'), 'plain');
+  });
+
+  group('words-from-link L10 (AC-02, AC-03, AC-14): the import from downloaded bytes', () {
+    testWidgets('opens the settings dialog with the link PDF\'s name and pages, nothing picked', (tester) async {
+      await pumpHost(tester, pageCount: 4, fromLink: true);
+      picked = null;
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(openedWith.single.bytes, linkBytes);
+      expect(openedWith.single.name, 'Lecture slides.pdf');
+      expect(find.text('Words from PDF'), findsOneWidget);
+      expect(find.textContaining('Lecture slides'), findsWidgets);
+      expect(find.textContaining('1–4'), findsWidgets, reason: 'its four pages');
+      expect(find.text('Next'), findsOneWidget);
+    });
+
+    for (final c in [
+      (const PdfDamaged(), PdfImportMessages.cannotOpen),
+      (const PdfPasswordProtected(), PdfImportMessages.passwordProtected),
+      (const PdfNoText(2), PdfImportMessages.noText),
+    ]) {
+      testWidgets('the same open checks: ${c.$1.runtimeType} says "${c.$2}"', (tester) async {
+        await pumpHost(tester, fromLink: true);
+        failure = c.$1;
+        await tester.tap(find.text('import'));
+        await tester.pumpAndSettle();
+        expect(find.text(c.$2), findsOneWidget);
+        expect(find.text('Next'), findsNothing);
+      });
+    }
+
+    testWidgets('Done hands over the https link, never a file link', (tester) async {
+      await pumpHost(tester, fromLink: true);
+      await toHighlightView(tester);
+      await getWords(tester);
+      service.pending!.complete(answer([tide]));
+      await tester.pumpAndSettle();
+      expect(find.text('Lecture slides'), findsOneWidget, reason: 'the results dialog names the PDF');
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(added.single.name, 'Lecture slides');
+      expect(added.single.fileUrl, lectureUrl);
+      expect(added.single.row(WordPair(word: 'tide', translation: '')).origin.typeOfSource, SourceType.pdf);
+      expect(pdf.disposed, isTrue);
+    });
+
+    testWidgets('a late Done hands the link to addWordsTo', (tester) async {
+      await pumpHost(tester, fromLink: true);
+      await toHighlightView(tester);
+      await getWords(tester);
+      service.pending!.complete(answer([tide]));
+      await tester.pumpAndSettle();
+      collectionId = 'col-B';
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(addedLate.single.id, 'col-A');
+      expect(addedLate.single.fileUrl, lectureUrl);
+    });
+  });
+
+  group('words-from-link L10 (AC-14, ADR-0006): where a PDF import\'s Done puts its words', () {
+    setUpAll(() async {
+      final saved = HttpOverrides.current;
+      HttpOverrides.global = null;
+      try {
+        await Isar.initializeIsarCore(download: true);
+      } finally {
+        HttpOverrides.global = saved;
+      }
+    });
+
+    late Directory dir;
+    late CollectionStore store;
+    late ProviderContainer container;
+    late WordsNotifier notifier;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      dir = Directory.systemTemp.createTempSync('pdf_import_link_test');
+      store = await CollectionStore.open(directory: dir.path);
+      container = ProviderContainer(overrides: [collectionStoreProvider.overrideWith((ref) async => store)]);
+      await container.read(wordsProvider.future);
+      notifier = container.read(wordsProvider.notifier);
+    });
+
+    tearDown(() async {
+      container.dispose();
+      await store.close();
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+
+    List<SessionSource> sources() => container.read(wordsProvider).value!.sources;
+
+    test('a link PDF becomes a pdf source with the https url', () {
+      expect(hasPdfImportSource(sources(), 'Lecture slides', lectureUrl), isFalse);
+      final id = putPdfImportSource(notifier, 'Lecture slides', 'p.jpg', lectureUrl);
+      final s = sources().single;
+      expect([s.id, s.kind, s.name, s.fileName, s.url], [id, SourceKind.pdf, 'Lecture slides', 'p.jpg', lectureUrl]);
+    });
+
+    test('a second import of the same link joins it, by address not by name', () {
+      final a = putPdfImportSource(notifier, 'Lecture slides', 'p.jpg', lectureUrl);
+      const again = 'https://www.example.com/slides/lecture.pdf?utm_source=mail';
+      expect(hasPdfImportSource(sources(), 'Renamed', again), isTrue);
+      expect(putPdfImportSource(notifier, 'Renamed', 'q.jpg', again), a);
+      expect(sources().length, 1);
+      expect(sources().single.fileName, 'p.jpg', reason: 'it keeps its own picture');
+      expect(sources().single.url, lectureUrl, reason: 'and its openable url');
+    });
+
+    test('a picked file of the same name neither joins nor counts as the link source', () {
+      putPdfImportSource(notifier, 'Lecture slides', 'p.jpg', lectureUrl);
+      const file = 'file:///docs/Lecture%20slides.pdf';
+      expect(hasPdfImportSource(sources(), 'Lecture slides', file), isFalse);
+      putPdfImportSource(notifier, 'Lecture slides', 'q.jpg', file);
+      expect(sources().length, 2);
+      expect(hasPdfImportSource(sources(), 'Lecture slides', file), isTrue);
+      expect(sources().first.url, lectureUrl);
+    });
+
+    test('a late Done of a link PDF joins the start collection\'s link source', () async {
+      final other = container.read(wordsProvider).value!.collectionId;
+      notifier.setPairs([WordPair(word: 'harbour', rowId: 'row-1'), WordPair()]);
+      await notifier.flush();
+      expect(await notifier.switchTo((await store.create(keep: true)).collectionId), isTrue);
+      expect(await addPdfImportWordsTo(notifier, other, [WordPair(word: 'tide', translation: '')], 'Lecture slides', 'p.jpg', lectureUrl), isTrue);
+      expect(await addPdfImportWordsTo(notifier, other, [WordPair(word: 'osmosis', translation: '')], 'Again', 'q.jpg', lectureUrl), isTrue);
+      final c = (await store.byId(other))!;
+      expect(c.sources.length, 1);
+      expect([c.sources.single.kind, c.sources.single.url], [SourceKind.pdf, lectureUrl]);
+      expect([for (final w in c.words) if (w.word == 'tide' || w.word == 'osmosis') w.sourceId], [c.sources.single.id, c.sources.single.id]);
+    });
   });
 }
