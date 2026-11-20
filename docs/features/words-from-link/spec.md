@@ -20,7 +20,7 @@ Why now: the owner asked for it on 2026-11-20 right after the PDF import was bui
 Committed approach: a fifth speed-dial item, "From web link", opens a link dialog. The app works out what the link is, in this order: (A) a Google Slides, Docs, Sheets or Drive file link is turned into Google's own download-as-PDF address; (B) any link whose download is a PDF; both then run the PDF import exactly as today, starting at its settings dialog. (C) Any other web page is opened invisibly on the phone, its visible main text is read and split into paragraphs, and the learner sees a settings dialog and then a full-screen text highlight view that looks and works like the PDF highlight view; Get words then uses the same AI word picking. Everything is fetched by the phone; links and documents never pass through the service, only the chosen text does. The sharpest risks from the failure-mode review are unsafe addresses (the phone's own files, the home network), wall pages read as content, and the link — a key to a private document — leaking to the partner; AC-05, AC-12, AC-13 and §6.1 are there to prevent them.
 
 - Decision (owner proxy L1–L14, 2026-11-20): a separate item right after "From PDF"; a Quizlet-style link dialog; the order A → B → C; a PDF from a link is an ordinary PDF source; one page only, no crawling; no Google sign-in, no new package, no fetching on the service, no logins in the hidden page; Rules shared with the PDF import; the PDF import's allowance shared; titles "Words from PDF" / "Words from web page".
-- Decision (assumption for clarify, 2026-11-20): from the failure-mode review — only public http(s) addresses, checked again after every redirect; a download stops at 50 MB; walls, sign-in and "need access" pages are recognised and named before Get words; only text visible on the page is read; a long page gets a paragraph range like a PDF's page range; a source is matched by its address with tracking parts removed, not by its title; the link is never published or exported.
+- Decision (owner proxy, from the failure-mode review and clarify K1–K12, 2026-11-20): only public http(s) addresses — the pasted link, every redirect and every load of the hidden page (blocked loads are skipped silently); a download stops at 50 MB; a wall is recognised before Get words (less than 500 characters of visible main text with English wall words — a teaser above a paywall goes through); only text the page shows after loading is read (up to 3 s for late text, nothing expanded or scrolled); a long page gets a paragraph range like a PDF's page range, at most 150 000 characters; a link source keeps the web link and joins an existing source by cleaned address, never by name; the link is never published or exported; Rules, level and maximum are one setting shared with the PDF import; no language check on the phone (the service's "No English text" message, as PDF).
 - Decision (owner proxy L11, 2026-11-20): no KPIs (§7).
 
 ## 2. Goals
@@ -83,12 +83,12 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 ### AC-04 (US-03) — happy
 **Given** a link to an English article
 **When** the learner taps Next
-**Then** after "Opening link…" a settings dialog titled "Words from web page" opens (level, maximum, paragraphs "all (1–N)", the shared Rules, the privacy note, Next), then a full-screen text view shows the page's visible main text in paragraphs, with the page title and site in the top bar and the PDF view's bottom bar; highlighting works exactly as in the PDF view (PDF-AC-03, PDF-AC-04, PDF-AC-25, adjacent taps), and Get words, progress, results and Done work as in PDF-AC-06 … PDF-AC-21
+**Then** after "Opening link…" a settings dialog titled "Words from web page" opens (level, maximum, paragraphs "all (1–N)", the shared Rules, the privacy note, Next), then a full-screen text view shows the page's visible main text in paragraphs, with the page title and site in the top bar and the PDF view's bottom bar; highlighting works as in the PDF view (PDF-AC-03, PDF-AC-04, PDF-AC-25, adjacent taps) with a paragraph in the place of a page — adjacent taps join words of one paragraph with only spaces between them, however the screen wraps it, and a drag stays within one paragraph; Get words, progress, results and Done work as in PDF-AC-06 … PDF-AC-21, except that the source is a web-page source joined by address (AC-13) and the PDF page and file rules (PDF-AC-11, PDF-AC-12, PDF-AC-13) are replaced by AC-07, AC-08 and AC-10
 
 ### AC-05 (US-04) — error
 **Given** the learner pastes text that is not a public http or https address — another scheme, a phone file, a local network or loopback address — or a link that redirects to one
 **When** the learner taps Next, or the redirect happens
-**Then** nothing is opened or read, and the app says "This link can't be opened. Paste a web link (https://…)."
+**Then** nothing is opened or read, and the app says "This link can't be opened. Paste a web link (https://…)."; a public page that tries to load something from such an address while it opens gets nothing from it, without a message
 
 ### AC-06 (US-04) — error
 **Given** a Google file that is not shared "Anyone with the link"
@@ -103,17 +103,17 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 ### AC-08 (US-04) — error
 **Given** a page that is a cookie or consent wall, a sign-in page, a paywall or a "checking your browser" page
 **When** the learner opens it
-**Then** if the page shows only that wall, no word picking starts and the app says "This page blocks reading. Open it in a browser, or download it."; the allowance is not used
+**Then** when the page's visible main text is shorter than 500 characters and reads as a wall, no word picking starts and the app says "This page blocks reading. Open it in a browser, or download it.", and the allowance is not used; a teaser of real text above a paywall goes on with what is visible, and a consent banner over an article is left out as not part of the main text
 
 ### AC-09 (US-03) — domain invariant
 **Given** a page with text hidden from the reader (hidden elements, invisible text) or added outside the main content (menus, footers, cookie banners, "read next" feeds)
 **When** its text is read
-**Then** only the visible main text is shown and sent ("only what the learner can see is material")
+**Then** only the main text the page shows after it has loaded (waiting up to 3 s for late text) is shown and sent; collapsed "Read more" parts and text further down that the page has not loaded are not read ("only what the learner can see is material")
 
 ### AC-10 (US-03) — happy
 **Given** a long article of 900 paragraphs
 **When** the settings dialog opens
-**Then** the paragraph range opens at the first paragraphs that fit one import, with a note, and the learner can choose another range, as pages for a PDF (PDF-AC-12)
+**Then** the paragraph range opens at the first paragraphs that fit 150 000 characters, with the note "At most 150 000 characters are read at a time", and the learner can choose another range, as pages for a PDF (PDF-AC-12); a heading is its own short paragraph, a line of fewer than 3 words that is not a heading joins the next paragraph, and captions and code are left out
 
 ### AC-11 (US-01) — happy
 **Given** the learner tapped Cancel in "Opening link…"
@@ -125,20 +125,25 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 **When** the learner shares the collection's link or exports it
 **Then** the partner and the export see only the words; the link, the page text and the source's name are never published
 
-### AC-13 (US-05) — cross-context
-**Given** the same article opened twice into one collection, once with tracking parameters and once from its mobile address, and two unrelated pages both titled "Home"
+### AC-13 (US-03) — cross-context
+**Given** the same article opened twice into one collection, once with tracking parameters and "www." and once without, and two unrelated pages or Google decks both titled "Home"
 **When** each import's Done adds words
-**Then** the two copies of the article join one source, and the two "Home" pages stay separate sources ("a source is the page's address, not its title")
+**Then** the two copies of the article join one source, and the two "Home" items stay separate sources ("a source is the page's address, not its title"); the address compared is the final one after redirects, with the host in lower case, "www." dropped ("m." kept), http and https equal, the part after # dropped, tracking parameters (utm_…, fbclid, gclid, ref) dropped and a trailing slash dropped; a Google file is the same file by its id; a PDF picked as a file still joins by name (PDF-AC-07)
 
 ### AC-14 (US-03) — cross-context
 **Given** a web-page source on the Notes page or the photo panel
 **When** the learner looks at it and taps it
-**Then** its tile shows a link badge, "N words" and its name (the page title, cleaned and shortened, or the site's name), with no picture, and a tap opens the link in the browser; a PDF source from a link opens as PDF sources do (PDF-AC-27)
+**Then** its tile shows a link badge, "N words" and its name (the page title, cleaned and shortened, or the site's name), with no picture, and a tap opens the link in the browser; a PDF source from a link keeps its web link, and a tap on its picture downloads it again (50 MB, 60 s, not kept) and opens it in the plain PDF viewer, or says "This link can't be opened any more."
+
+### AC-17 (US-02, US-04) — error
+**Given** a Drive link to a file that is neither a PDF nor a Google document (a Word file, an image, a video), or a big Drive file behind Google's "can't scan for viruses" page
+**When** the learner opens it
+**Then** for another type the app says "This Drive file isn't a PDF or a Google document. Download it as PDF and use From PDF."; Google's confirmation step is passed once on the learner's behalf, and if a second one appears the app says "Can't download this Drive file. Download it and use From PDF."
 
 ### AC-15 (US-04) — authorization
 **Given** a link import of either kind
 **When** the learner taps Get words
-**Then** it counts toward the same allowance as PDF imports (PDF-AC-16); opening a link and failing before Get words never counts
+**Then** it counts toward the same allowance as PDF imports (PDF-AC-16); opening a link and failing before Get words never counts; a page with no English text gets the service's "No English text found on these pages." after Get words and counts, as for a PDF (PDF-AC-13)
 
 ### AC-16 (US-01) — cross-context
 **Given** this feature is in the app
