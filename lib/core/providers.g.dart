@@ -1373,6 +1373,51 @@ final class SubtitleWordsServiceProvider extends $FunctionalProvider<
 String _$subtitleWordsServiceHash() =>
     r'56f13395451925ab40ca0224660f990ec0cd6ce7';
 
+/// Word picking from a PDF's page text and highlights, via the Worker (words-from-pdf).
+
+@ProviderFor(pdfWordsService)
+final pdfWordsServiceProvider = PdfWordsServiceProvider._();
+
+/// Word picking from a PDF's page text and highlights, via the Worker (words-from-pdf).
+
+final class PdfWordsServiceProvider extends $FunctionalProvider<PdfWordsService,
+    PdfWordsService, PdfWordsService> with $Provider<PdfWordsService> {
+  /// Word picking from a PDF's page text and highlights, via the Worker (words-from-pdf).
+  PdfWordsServiceProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'pdfWordsServiceProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$pdfWordsServiceHash();
+
+  @$internal
+  @override
+  $ProviderElement<PdfWordsService> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  PdfWordsService create(Ref ref) {
+    return pdfWordsService(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PdfWordsService value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PdfWordsService>(value),
+    );
+  }
+}
+
+String _$pdfWordsServiceHash() => r'52f26476bfc4a405ccbf2abdb473a124e3e9587e';
+
 /// Subtitle files found by film name, through the Worker (OpenSubtitles).
 
 @ProviderFor(subtitleSearchService)

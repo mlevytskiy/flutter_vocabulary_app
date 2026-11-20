@@ -20,6 +20,7 @@ import 'services/exam_result_sink.dart';
 import 'services/google_translate_service.dart';
 import 'services/learn_api_service.dart';
 import 'services/new_user_trial.dart';
+import 'services/pdf_words_service.dart';
 import 'services/photo_scaler.dart';
 import 'services/photo_upload_service.dart';
 import 'services/openai_voice_service.dart';
@@ -253,6 +254,10 @@ CollectionPublishService collectionPublishService(Ref ref) => CollectionPublishS
 /// Word picking from a subtitle file's lines, via the Worker (words-from-subtitles).
 @Riverpod(keepAlive: true)
 SubtitleWordsService subtitleWordsService(Ref ref) => SubtitleWordsService();
+
+/// Word picking from a PDF's page text and highlights, via the Worker (words-from-pdf).
+@Riverpod(keepAlive: true)
+PdfWordsService pdfWordsService(Ref ref) => PdfWordsService();
 
 /// Subtitle files found by film name, through the Worker (OpenSubtitles).
 @Riverpod(keepAlive: true)
