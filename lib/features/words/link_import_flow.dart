@@ -82,7 +82,8 @@ Future<void> runLinkImport({
         if (cancel.isCancelled) return const _Failed(null);
         final read = await pageReader.read(finalUrl, budget: remaining, cancel: cancel.whenCancelled);
         return switch (read) {
-          LinkPageText() => _Page(read, finalUrl),
+          // The page's own final address (location.href) when known (AC-13).
+          LinkPageText(:final url) => _Page(read, url ?? finalUrl),
           LinkPageFailure(:final reason) => _Failed(_readMessage(reason)),
         };
     }

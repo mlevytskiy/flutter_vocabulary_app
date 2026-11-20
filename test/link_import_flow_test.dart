@@ -356,6 +356,21 @@ void main() {
       expect(pageAdded.single.source.name, 'example.org');
     });
 
+    testWidgets('AC-13: the page\'s own final address is the source\'s and the top bar\'s', (tester) async {
+      await pumpHost(tester);
+      pageAnswers();
+      final moved = Uri.parse('https://news.example.net/tides?id=7');
+      reader.answer = LinkPageText('', paragraphs, url: moved);
+      await openLink(tester);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('news.example.net'), findsWidgets, reason: 'the site in the top bar');
+      await tapWord(tester, 2, 'moon');
+      await getWordsAndDone(tester);
+      expect(pageAdded.single.source.url, moved.toString());
+      expect(pageAdded.single.source.name, 'news.example.net');
+    });
+
     testWidgets('AC-15: no English text after Get words has the PDF message', (tester) async {
       await pumpHost(tester);
       await toTextView(tester);
