@@ -3,7 +3,7 @@
 | Task | Title | Layer | Deps | Status |
 |---|---|---|---|---|
 | L1 | Write the pure link rules | domain | — | done |
-| L2 | Build the checked HTTP probe | infra | L1 | todo |
+| L2 | Build the checked HTTP probe | infra | L1 | done |
 | L3 | Read a page's visible main text in a hidden WebView | infra | L1 | todo |
 | L4 | Add the web-page source kind across the app | domain | — | done |
 | L5 | Join link sources by cleaned address | app | L1, L4 | todo |
