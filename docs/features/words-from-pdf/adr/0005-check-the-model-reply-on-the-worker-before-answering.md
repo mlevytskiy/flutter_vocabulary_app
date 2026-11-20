@@ -1,0 +1,46 @@
+---
+status: Accepted
+owner: "Maksym (Tech Lead)"
+reviewers: ["Maksym (Tech Lead)", "Maksym (Security Lead)"]
+updated_at: "2026-11-20"
+feature_size: "M"
+ticket: "docs/features/words-from-pdf/spec.md"
+---
+
+# 0005 — Check the model reply on the Worker before answering
+
+- **Status:** Accepted
+- **Date:** 2026-11-20
+- **Deciders:** Maksym (owner) through an owner proxy, with Claude during the design walk
+
+## Context
+
+The rules field is free text and the PDF may hide instructions; with the app secret in the app, the route could become a general AI (spec §6.1, the sharpest vector). The spec requires: highlights always kept and translated, AI words found in the text (or a form of them), not already in the collection, at most the maximum, and all or nothing (AC-08, AC-14, AC-17, AC-21, AC-26).
+
+## Decision drivers
+
+- Never return anything but a word list.
+- Never trust the model for the invariants.
+
+## Considered options
+
+1. **Strict parse + Worker check** — the prompt fences the text in `<pdf_text>` and the rules in `<learner_rules>`, stating both are data and the rules only steer word choice; the Worker parses a JSON array of {word, seen, translation, definition, context}, where `seen` is the exact form the model saw in the text; anything else is `words_not_picked`. Then: a highlight missing or untranslated → `words_not_picked`; AI words dropped when neither their `seen` form is in the text (case-insensitive) nor, as a fallback, the word itself after removing -s/-es/-ed/-ing/-d endings on either side (owner proxy E5: irregular forms like "took" pass through `seen`), untranslated, a repeat, or in `collectionWords` (trimmed, lower-case); trim to the maximum.
+2. **Model-enforced structured output (a tool / JSON schema) without a Worker check** — guarantees the shape, but not the invariants: a schema can't say "found in this text", "not in the collection" or "every highlight present".
+3. **Structured output and the Worker check** — the shape by schema, invariants by the Worker; one more moving part than option 1 for the same guarantees, since the strict parse already rejects any other shape.
+
+## Decision outcome
+
+**Chosen:** option 1 in `src/pdf/check.ts`, pure and unit-tested. The text check uses the chosen pages' `text` only, never the highlight sentences (AC-12b). Highlights found in `collectionWords` are returned with `inCollection: true` and not counted toward the maximum (AC-21). When the pages hold no English running text the model answers `{"no_english": true}` and the Worker returns `no_english_text` (AC-13). Highlights come first in PDF order, then AI words in the model's order. Output tokens are capped for the call (maximum × ~120 tokens).
+
+## Consequences
+
+**Positive**
+- The route can only ever return a checked word list.
+
+**Negative**
+- The check trusts the model to report `seen`; a wrong `seen` only drops a word, it never lets in text that is not on the pages.
+
+## Links
+
+- Spec: [[../spec.md]] AC-08, AC-14, AC-17, AC-21, AC-26, §6.1
+- SAD: [[../sad.md]] §4, §8, §10 QG-1, QG-4
