@@ -16,6 +16,7 @@ const _privateDocId = 'BBBBBBBBBBBBBBBBBBBB2';
 const _driveOnce = 'CCCCCCCCCCCCCCCCCCCC3';
 const _driveTwice = 'DDDDDDDDDDDDDDDDDDDD4';
 const _driveDocx = 'EEEEEEEEEEEEEEEEEEEE5';
+const _driveThenPage = 'FFFFFFFFFFFFFFFFFFFF6';
 
 final _pdf = utf8.encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
 
@@ -99,6 +100,8 @@ void main() {
         } else if (path == '/page') {
           res.headers.contentType = ContentType.html;
           res.write('<html><body><p>An article.</p></body></html>');
+        } else if (path == '/members') {
+          redirect('https://accounts.google.com/ServiceLogin?continue=https://forum.example.com/members');
         } else if (path == '/r1') {
           redirect('/r2', 301);
         } else if (path == '/r2') {
@@ -161,6 +164,9 @@ void main() {
             res.headers.contentType =
                 ContentType('application', 'vnd.openxmlformats-officedocument.wordprocessingml.document');
             res.add(utf8.encode('PK\x03\x04 docx'));
+          } else if (id == _driveThenPage && q['confirm'] == 't') {
+            res.headers.contentType = ContentType.html;
+            res.write('<html><body><p>Too many users have viewed or downloaded this file.</p></body></html>');
           } else if (id == _driveOnce && q['confirm'] == 't') {
             res.headers.contentType = ContentType('application', 'pdf');
             res.headers.set('content-disposition', 'attachment; filename="Big book.pdf"');
@@ -332,6 +338,16 @@ void main() {
     test('a second virus-scan confirm means Drive blocks the download', () async {
       final r = await fetcher().probe(Uri.parse('https://drive.google.com/file/d/$_driveTwice/view'));
       expect((r as LinkFailure).kind, LinkFailureKind.driveBlocked);
+    });
+
+    test('after one confirm, an HTML answer without a confirm form means Drive blocks the download', () async {
+      final r = await fetcher().probe(Uri.parse('https://drive.google.com/file/d/$_driveThenPage/view'));
+      expect((r as LinkFailure).kind, LinkFailureKind.driveBlocked);
+    });
+
+    test('a sign-in redirect from a link that is not a Google file cannot be opened', () async {
+      final r = await fetcher().probe(Uri.parse('https://forum.example.com/members'));
+      expect((r as LinkFailure).kind, LinkFailureKind.cannotOpen);
     });
 
     test('a Drive file of another type is not a PDF', () async {

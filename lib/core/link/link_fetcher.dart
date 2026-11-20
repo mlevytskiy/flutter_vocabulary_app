@@ -180,7 +180,10 @@ class _Run {
         final location = res.headers['location'];
         if (location == null || location.isEmpty) return const LinkFailure(LinkFailureKind.cannotOpen);
         final next = url.resolve(location);
-        if (_isSignIn(next)) return const LinkFailure(LinkFailureKind.notShared);
+        // A sign-in page means "not shared" only for a Google file (AC-06).
+        if (_isSignIn(next)) {
+          return LinkFailure(googleId != null ? LinkFailureKind.notShared : LinkFailureKind.cannotOpen);
+        }
         if (++redirects > linkMaxRedirects) return const LinkFailure(LinkFailureKind.cannotOpen);
         url = next;
         continue;
@@ -213,10 +216,12 @@ class _Run {
         return LinkPage(url, left.isNegative ? Duration.zero : left);
       }
       if (isHtml) {
+        // Past one confirm, any HTML answer is Drive refusing (AC-17).
+        if (confirms > 0) return const LinkFailure(LinkFailureKind.driveBlocked);
         final html = await _readHtml(bytes);
         final confirm = googleKind == GoogleFileKind.drive ? driveConfirmUri(html, url) : null;
         if (confirm == null) return const LinkFailure(LinkFailureKind.notShared);
-        if (++confirms > 1) return const LinkFailure(LinkFailureKind.driveBlocked);
+        confirms++;
         _closeBody();
         url = confirm;
         continue;
