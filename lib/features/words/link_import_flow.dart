@@ -19,6 +19,7 @@ import 'subtitle_import_flow.dart' show SubtitleFilmRow;
 import 'widgets/link_dialog.dart';
 import 'widgets/link_opening_dialog.dart';
 import 'widgets/link_text_view.dart';
+import 'widgets/pdf_progress_dialog.dart' show pdfProgressPageTitle;
 import 'widgets/pdf_highlight_view.dart';
 import 'widgets/pdf_settings_dialog.dart';
 import 'words_notifier.dart';
@@ -190,6 +191,7 @@ Future<void> _runPage({
     currentCollectionId: currentCollectionId,
     collectionWords: collectionWords,
     say: say,
+    progressTitle: pdfProgressPageTitle,
   );
   if (picked == null || !context.mounted) return;
   final fresh = freshPdfWords(picked.kept, collectionWords());

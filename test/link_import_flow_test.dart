@@ -368,6 +368,18 @@ void main() {
     });
   });
 
+  testWidgets('AC-04: a page\'s progress says "Picking words from the page…"', (tester) async {
+    await pumpHost(tester);
+    await toTextView(tester);
+    await tester.tap(find.text('Get words'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Picking words from the page…'), findsOneWidget);
+    expect(find.text('Picking words from the PDF…'), findsNothing);
+    service.pending!.complete(answer([moon]));
+    await tester.pumpAndSettle();
+  });
+
   group('AC-05 … AC-08, AC-17: every failure has its message, nothing is picked', () {
     testWidgets('AC-05: a loopback address is refused in the dialog, nothing is opened', (tester) async {
       await pumpHost(tester);

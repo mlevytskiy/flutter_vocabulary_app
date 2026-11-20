@@ -310,6 +310,7 @@ Future<({List<PdfResultWord> kept, String? startedIn})?> pickPdfWords({
   required String? Function() currentCollectionId,
   required List<String> Function() collectionWords,
   required void Function(String) say,
+  String progressTitle = pdfProgressTitle,
 }) async {
   await ref.read(pdfImportPrefsProvider.notifier).recordUsed(settings.maximum, settings.level, settings.rules);
   if (!context.mounted) return null;
@@ -329,7 +330,7 @@ Future<({List<PdfResultWord> kept, String? startedIn})?> pickPdfWords({
       )
       .whenComplete(stopwatch.stop);
 
-  final outcome = await showPdfProgressDialog(context, words: request);
+  final outcome = await showPdfProgressDialog(context, words: request, title: progressTitle);
   if (!context.mounted) return null;
   final PdfWordsResult result;
   switch (outcome) {
