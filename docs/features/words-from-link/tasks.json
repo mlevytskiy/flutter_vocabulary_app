@@ -1,0 +1,260 @@
+{
+  "slug": "words-from-link",
+  "tasks": [
+    {
+      "id": "L1",
+      "title": "Write the pure link rules",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-02",
+        "AC-05",
+        "AC-08",
+        "AC-10",
+        "AC-13",
+        "AC-17"
+      ],
+      "dod": "Unit tests pass for isPublicWebAddress (http/https only; refuses file/content/intent/javascript/data, localhost, *.local, loopback, private, link-local and CGNAT IPv4/IPv6 literals), Google rewrites (Slides/Docs/Sheets edit, view, present and /u/0 forms; Drive file/d, open?id, uc?id; virus-scan confirm link extraction), cleanLinkAddress (K2 rules; Google id form), wall detection (< 500 chars + English wall words), paragraph rules (headings own paragraphs, < 3-word non-heading lines join the next, captions/code dropped) and the 150 000 paragraph range.",
+      "files_hint": [
+        "lib/core/link/link_rules.dart",
+        "test/link_rules_test.dart"
+      ]
+    },
+    {
+      "id": "L2",
+      "title": "Build the checked HTTP probe",
+      "layer": "infra",
+      "deps": [
+        "L1"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-11",
+        "AC-17"
+      ],
+      "dod": "LinkFetcher tests with a local HttpServer pass: PDF detected by %PDF- or content type with or without .pdf; HTML → page(finalUrl); redirects followed by hand, max 10, each checked (unsafe hop → unsafe); stream cut at 50 MB (50 MB ok, +1 byte → tooLarge); 60 s / 30 s timeouts (injectable); Google sign-in/request-access redirect → notShared; Drive non-PDF → notPdfDrive; one virus-scan confirm followed, a second → driveBlocked; cancel stops it.",
+      "files_hint": [
+        "lib/core/link/link_fetcher.dart",
+        "test/link_fetcher_test.dart"
+      ]
+    },
+    {
+      "id": "L3",
+      "title": "Read a page's visible main text in a hidden WebView",
+      "layer": "infra",
+      "deps": [
+        "L1"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-05",
+        "AC-08",
+        "AC-09"
+      ],
+      "dod": "link_page_script.dart (the injected JS, ADR-0004) and LinkPageReader: fresh WebView, cookies cleared, no pop-ups/downloads, every main-frame navigation checked with isPublicWebAddress (unsafe → stops with unsafe), 30 s load + up to 3 s quiet, returns {title, paragraphs} or noText/wall; Dart tests on saved script outputs for 5 page shapes (article, main-less blog, consent overlay, paywall teaser, wall only); the script's JS is unit-tested where possible or listed as a device check in the task file.",
+      "files_hint": [
+        "lib/core/link/link_page_script.dart",
+        "lib/core/link/link_page_reader.dart",
+        "test/link_page_reader_test.dart"
+      ]
+    },
+    {
+      "id": "L4",
+      "title": "Add the web-page source kind across the app",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-12",
+        "AC-14",
+        "AC-16"
+      ],
+      "dod": "SourceKind.link and SourceType.link appended (build_runner); every SourceKind/SourceType switch handles link (tile: link badge Icons.link, no picture, 'N words' over the name; Collections badge kind link; panel lists it; Notes tap → launchUrl external); never published, uploaded or exported beyond words; pin tests updated deliberately; existing source tests pass.",
+      "files_hint": [
+        "lib/core/models/session_source.dart",
+        "lib/core/models/word_origin.dart",
+        "lib/core/words/word_origin_rules.dart",
+        "lib/features/words/photo_panel/",
+        "lib/features/collections/collections_notifier.dart",
+        "lib/features/notes/notes_screen.dart",
+        "lib/core/services/collection_publish_service.dart",
+        "test/link_source_kind_test.dart"
+      ]
+    },
+    {
+      "id": "L5",
+      "title": "Join link sources by cleaned address",
+      "layer": "app",
+      "deps": [
+        "L1",
+        "L4"
+      ],
+      "acs": [
+        "AC-13"
+      ],
+      "dod": "WordsNotifier upserts a link source (kind link or pdf with an http(s) url) by its cleaned url, in the current collection and through addWordsTo for the start collection; a PDF picked as a file still joins by name; tests.",
+      "files_hint": [
+        "lib/features/words/words_notifier.dart",
+        "test/link_sources_test.dart"
+      ]
+    },
+    {
+      "id": "L6",
+      "title": "Add the From web link speed-dial item",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-01"
+      ],
+      "dod": "AppDecor.dialLink set in all five themes; WordsSpeedDial shows 'From web link' (Icons.link) right after 'From PDF' and calls onFromLink; widget tests on order and callback; existing dial tests updated.",
+      "files_hint": [
+        "lib/core/theme/app_decor.dart",
+        "lib/core/theme/themes/",
+        "lib/features/words/widgets/words_speed_dial.dart",
+        "lib/features/words/words_screen.dart",
+        "test/words_speed_dial_test.dart"
+      ]
+    },
+    {
+      "id": "L7",
+      "title": "Build the link dialog and Opening link… dialog",
+      "layer": "ui",
+      "deps": [
+        "L1"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-05",
+        "AC-11"
+      ],
+      "dod": "showLinkDialog: paste field prefilled from the clipboard only for http(s) text, Paste, Close, Next off when empty, 'Paste a web link (https://…)' for non-addresses; showLinkOpeningDialog: indeterminate bar + Cancel returning cancelled; widget tests.",
+      "files_hint": [
+        "lib/features/words/widgets/link_dialog.dart",
+        "lib/features/words/widgets/link_opening_dialog.dart",
+        "test/link_dialog_test.dart"
+      ]
+    },
+    {
+      "id": "L8",
+      "title": "Give the PDF settings dialog a web-page mode",
+      "layer": "ui",
+      "deps": [
+        "L1"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-10"
+      ],
+      "dod": "pdf_settings_dialog.dart takes a mode: web page → title 'Words from web page', the page title under it, a Paragraphs range ('all (1–N)' / a–b, opening within 150 000 characters with the note) instead of Pages; shared prefs; PDF mode unchanged (its tests pass); new widget tests.",
+      "files_hint": [
+        "lib/features/words/widgets/pdf_settings_dialog.dart",
+        "test/link_settings_dialog_test.dart"
+      ]
+    },
+    {
+      "id": "L9",
+      "title": "Build the text highlight view",
+      "layer": "ui",
+      "deps": [
+        "L1"
+      ],
+      "acs": [
+        "AC-04"
+      ],
+      "dod": "link_text_view.dart: full screen, top bar Back + page title + host, paragraphs as selectable-looking text with word taps (word boundaries from pdf_text_rules), adjacent taps join within a paragraph, hold-and-drag within one paragraph (≤ 6 words), highlights in AppDecor.pdfHighlight, the PDF view's bottom bar and messages; returns back / getWords(highlights); uses PdfHighlights with paragraph index as page; widget tests.",
+      "files_hint": [
+        "lib/features/words/widgets/link_text_view.dart",
+        "test/link_text_view_test.dart"
+      ]
+    },
+    {
+      "id": "L10",
+      "title": "Start the PDF import from downloaded bytes",
+      "layer": "app",
+      "deps": [
+        "L5"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-03",
+        "AC-14"
+      ],
+      "dod": "runPdfImport accepts already-downloaded bytes, a name and a source link (cleaned address stored in url, joined by address per L5) instead of picking a file; the picked-file path is unchanged; tests.",
+      "files_hint": [
+        "lib/features/words/pdf_import_flow.dart",
+        "test/pdf_import_flow_test.dart"
+      ]
+    },
+    {
+      "id": "L11",
+      "title": "Open a link PDF from Notes by downloading it again",
+      "layer": "ui",
+      "deps": [
+        "L2",
+        "L4"
+      ],
+      "acs": [
+        "AC-14"
+      ],
+      "dod": "Tapping a PDF source whose url is http(s) downloads it with LinkFetcher (50 MB / 60 s, not kept) and opens the plain viewer, or shows 'This link can't be opened any more.'; file:// PDF sources behave as before; tests with a fake fetcher.",
+      "files_hint": [
+        "lib/features/notes/pdf_source_viewer.dart",
+        "lib/features/notes/notes_screen.dart",
+        "test/link_pdf_viewer_test.dart"
+      ]
+    },
+    {
+      "id": "L12",
+      "title": "Wire the link import into the Words screen",
+      "layer": "wiring",
+      "deps": [
+        "L2",
+        "L3",
+        "L5",
+        "L6",
+        "L7",
+        "L8",
+        "L9",
+        "L10"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-08",
+        "AC-11",
+        "AC-15",
+        "AC-16"
+      ],
+      "dod": "runLinkImport: link dialog → Opening link… (probe, Google rewrite) → PDF bytes → runPdfImport from bytes; page → reader → wall/noText messages → settings (web mode) ↔ text view → shared progress/results → Done adds rows (origin link, context = sentence, source name = cleaned title or host) under the web-page source; every LinkImportMessages text from the spec; flow tests with fake fetcher/reader/service; other imports' tests pass.",
+      "files_hint": [
+        "lib/features/words/link_import_flow.dart",
+        "lib/core/link/link_import_messages.dart",
+        "lib/features/words/words_screen.dart",
+        "test/link_import_flow_test.dart"
+      ]
+    },
+    {
+      "id": "L13",
+      "title": "Document the feature and its device checks",
+      "layer": "docs",
+      "deps": [
+        "L12",
+        "L11"
+      ],
+      "acs": [],
+      "dod": "docs/folder-layout.md, docs/architecture-features.md (Link import section), docs/approved-changes.md (Rule 3 looks: speed-dial item, link dialog, Opening link…, web settings mode, text view, link tile; Rule 5: SourceKind.link, SourceType.link), tasks/tracker.md device checks (QG-4, QG-5, a real Google deck, 10 pages).",
+      "files_hint": [
+        "docs/folder-layout.md",
+        "docs/architecture-features.md",
+        "docs/approved-changes.md",
+        "docs/features/words-from-link/tasks/tracker.md"
+      ]
+    }
+  ]
+}
