@@ -348,3 +348,13 @@ test("owner, 2026-11-21: still strict: unrelated words, another form than be, se
   );
   assert.deepEqual(kept(result), []);
 });
+
+test("owner, 2026-11-21: a straight or curly apostrophe is the same letter (That’s / That's)", () => {
+  const text = "That’s a valid point about the risk. I don't agree.";
+  const result = checkPdfReply(
+    reply([ai("That's a valid point", "That's a valid point"), ai("don’t agree", "don’t agree"), ai("valid point", "That’s a valid point")]),
+    request({ text, highlights: [] })
+  );
+  // Kept as the model wrote it: only the apostrophe's look differs from the text.
+  assert.deepEqual(kept(result), ["That's a valid point", "don’t agree", "valid point"]);
+});

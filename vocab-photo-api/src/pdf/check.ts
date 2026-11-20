@@ -60,11 +60,16 @@ function parse(raw: string): unknown {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Typographic apostrophes (’ ‘ ʼ) read as the plain one, so "That's" and "That’s" are one word (owner, 2026-11-21). */
+const APOSTROPHES = /[’‘ʼ]/g;
+const plainApostrophes = (s: string) => s.replace(APOSTROPHES, "'");
+
 /** Where `form` stands in `text` as whole words, case-insensitive, any run of spaces matching any other; null when it is not there. */
 function findForm(text: string, form: string): { start: number; end: number } | null {
   const parts = form.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return null;
-  const pattern = `(?<![\\p{L}\\p{N}])${parts.map(escape).join("\\s+")}(?![\\p{L}\\p{N}])`;
+  const part = (p: string) => escape(plainApostrophes(p)).replace(/'/g, "['’‘ʼ]");
+  const pattern = `(?<![\\p{L}\\p{N}])${parts.map(part).join("\\s+")}(?![\\p{L}\\p{N}])`;
   const match = new RegExp(pattern, "iu").exec(text);
   return match ? { start: match.index, end: match.index + match[0].length } : null;
 }
@@ -79,8 +84,8 @@ function stems(token: string): Set<string> {
   return out;
 }
 
-const TOKEN = /[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu;
-const tokens = (s: string) => s.toLowerCase().match(TOKEN) ?? [];
+const TOKEN = /[\p{L}\p{N}]+(?:['’‘ʼ-][\p{L}\p{N}]+)*/gu;
+const tokens = (s: string) => plainApostrophes(s).toLowerCase().match(TOKEN) ?? [];
 const meets = (a: Set<string>, b: Set<string>) => [...a].some((s) => b.has(s));
 
 interface TextToken {
@@ -121,6 +126,7 @@ const spellingKey = (token: string) =>
 
 /** How a word token stands for a seen token: the same, another spelling of it, the base "be", or not at all. */
 function tokenMatch(token: string, seen: string): "same" | "spelling" | "be" | null {
+  if (token !== seen && plainApostrophes(token) === plainApostrophes(seen)) return "spelling";
   if (token === seen || meets(stems(token), stems(seen))) return "same";
   if (token === "be" && isBeForm(seen)) return "be";
   const key = (set: Set<string>) => new Set([...set].map(spellingKey));
@@ -236,7 +242,7 @@ export function checkPdfReply(raw: string, request: PdfWordsRequest): PdfCheck {
     if (!tied) place = null;
     place ??= findByEnding(
       (textTokens ??= [...request.text.matchAll(TOKEN)].map((m) => ({
-        stems: stems(m[0].toLowerCase()),
+        stems: stems(plainApostrophes(m[0]).toLowerCase()),
         start: m.index!,
         end: m.index! + m[0].length,
       }))),
