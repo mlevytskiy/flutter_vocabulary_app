@@ -171,7 +171,8 @@ void main() {
     test('Slides, Docs and Sheets in edit, view, present, /u/0 and /pub forms', () {
       const slides = 'https://docs.google.com/presentation/d/$id/export/pdf';
       const doc = 'https://docs.google.com/document/d/$id/export?format=pdf';
-      const sheet = 'https://docs.google.com/spreadsheets/d/$id/export?format=pdf';
+      // Sheets export as CSV, never PDF (words-from-table ADR-0001).
+      const sheet = 'https://docs.google.com/spreadsheets/d/$id/export?format=csv';
       final cases = {
         'https://docs.google.com/presentation/d/$id/edit?usp=sharing': slides,
         'https://docs.google.com/presentation/d/$id/view': slides,
@@ -183,7 +184,7 @@ void main() {
         'https://docs.google.com/document/d/$id/edit?tab=t.0': doc,
         'https://docs.google.com/document/u/1/d/$id/view': doc,
         'https://docs.google.com/document/d/$id/pub': doc,
-        'https://docs.google.com/spreadsheets/d/$id/edit#gid=0': sheet,
+        'https://docs.google.com/spreadsheets/d/$id/edit#gid=0': '$sheet&gid=0',
         'https://docs.google.com/spreadsheets/u/0/d/$id/htmlview': sheet,
       };
       cases.forEach((link, export) {
@@ -222,6 +223,67 @@ void main() {
         expect(googleFileId(Uri.parse(link)), isNull, reason: link);
         expect(googleExportUri(Uri.parse(link)), isNull, reason: link);
       }
+    });
+
+    group('tables (words-from-table AC-01, ADR-0001)', () {
+      const csv = 'https://docs.google.com/spreadsheets/d/$id/export?format=csv';
+      const pubId = '2PACX-1vQabcdefghijklmnopqrstuvwxyz0123456789';
+
+      test('Sheets links export as CSV with the gid from the query or the #gid= fragment', () {
+        final cases = {
+          'https://docs.google.com/spreadsheets/d/$id/edit?usp=sharing': csv,
+          'https://docs.google.com/spreadsheets/d/$id/htmlview': csv,
+          'https://docs.google.com/spreadsheets/d/$id/edit#gid=1234': '$csv&gid=1234',
+          'https://docs.google.com/spreadsheets/d/$id/edit?gid=55': '$csv&gid=55',
+          'https://docs.google.com/spreadsheets/d/$id/edit?gid=55#gid=55': '$csv&gid=55',
+          'https://docs.google.com/spreadsheets/u/0/d/$id/view#gid=7': '$csv&gid=7',
+          'https://docs.google.com/spreadsheets/d/$id/edit#range=A1&gid=9': '$csv&gid=9',
+        };
+        cases.forEach((link, export) {
+          expect(googleTableUri(Uri.parse(link)).toString(), export, reason: link);
+          expect(googleExportUri(Uri.parse(link)).toString(), export, reason: link);
+        });
+      });
+
+      test('a published sheet (any output) is asked for output=csv, keeping gid and single', () {
+        const pub = 'https://docs.google.com/spreadsheets/d/e/$pubId/pub';
+        final cases = {
+          'https://docs.google.com/spreadsheets/d/e/$pubId/pubhtml': '$pub?output=csv',
+          'https://docs.google.com/spreadsheets/d/e/$pubId/pub?output=tsv': '$pub?output=csv',
+          'https://docs.google.com/spreadsheets/d/e/$pubId/pub?gid=3&single=true&output=xlsx':
+              '$pub?output=csv&gid=3&single=true',
+          'https://docs.google.com/spreadsheets/d/e/$pubId/pubhtml?gid=0&single=true': '$pub?output=csv&gid=0&single=true',
+          'https://docs.google.com/spreadsheets/d/e/$pubId/pub?output=csv': '$pub?output=csv',
+        };
+        cases.forEach((link, export) {
+          expect(googleTableUri(Uri.parse(link)).toString(), export, reason: link);
+          expect(isPublishedSheet(Uri.parse(link)), isTrue, reason: link);
+        });
+        expect(isPublishedSheet(Uri.parse('https://docs.google.com/spreadsheets/d/$id/edit')), isFalse);
+        expect(isPublishedSheet(Uri.parse('https://docs.google.com/document/d/e/$pubId/pub')), isFalse);
+      });
+
+      test('Docs, Slides, Drive and other links are not tables', () {
+        for (final link in [
+          ownerLink,
+          'https://docs.google.com/document/d/$id/edit',
+          'https://docs.google.com/document/d/e/$pubId/pub',
+          'https://drive.google.com/file/d/$id/view',
+          'https://example.com/words.csv',
+          'https://docs.google.com.evil.com/spreadsheets/d/$id/edit',
+        ]) {
+          expect(googleTableUri(Uri.parse(link)), isNull, reason: link);
+        }
+      });
+
+      test('a Drive answer that points to the spreadsheet with that id', () {
+        expect(
+            driveSheetIdIn('<a href="https://docs.google.com/spreadsheets/d/$id/edit?usp=drive_web">Open</a>', id), id);
+        expect(driveSheetIdIn('<a href="https://docs.google.com/spreadsheets/u/0/d/$id/htmlview">x</a>', id), id);
+        expect(driveSheetIdIn('<a href="https://docs.google.com/document/d/$id/edit">Open</a>', id), isNull);
+        expect(driveSheetIdIn('<a href="https://docs.google.com/spreadsheets/d/OTHEROTHEROTHEROTHER9/edit">', id), isNull);
+        expect(driveSheetIdIn('<p>no link</p>', id), isNull);
+      });
     });
 
     test('the canonical openable address (ADR-0006)', () {

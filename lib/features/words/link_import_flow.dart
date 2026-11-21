@@ -78,6 +78,9 @@ Future<void> runLinkImport({
         return _Failed(_probeMessage(kind));
       case LinkPdf():
         return _Pdf(probe);
+      case LinkTable():
+        // words-from-table W6 opens the "Words from table" dialog here.
+        return const _Failed(LinkImportMessages.cannotOpen);
       case LinkPage(:final finalUrl, :final remaining):
         if (cancel.isCancelled) return const _Failed(null);
         final read = await pageReader.read(finalUrl, budget: remaining, cancel: cancel.whenCancelled);
@@ -250,6 +253,9 @@ String? _probeMessage(LinkFailureKind kind) => switch (kind) {
       LinkFailureKind.tooLarge => LinkImportMessages.tooLarge,
       LinkFailureKind.timedOut => LinkImportMessages.timedOut,
       LinkFailureKind.cancelled => null,
+      LinkFailureKind.excel => LinkImportMessages.excel,
+      LinkFailureKind.sheetNotShared => LinkImportMessages.sheetNotShared,
+      LinkFailureKind.tableTooLarge => LinkImportMessages.tableTooLarge,
     };
 
 String? _readMessage(LinkPageFailureReason reason) => switch (reason) {

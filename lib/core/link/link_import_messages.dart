@@ -37,4 +37,15 @@ abstract final class LinkImportMessages {
 
   /// AC-17: a second Drive confirmation step.
   static const driveBlocked = "Can't download this Drive file. Download it and use From PDF.";
+
+  /// words-from-table AC-06: a Google Sheet not shared "Anyone with the
+  /// link", or a published sheet link that no longer opens.
+  static const sheetNotShared =
+      "This sheet isn't shared with 'Anyone with the link'. Share it that way and try again.";
+
+  /// words-from-table AC-07: an Excel file.
+  static const excel = 'This is an Excel file. Save it as Google Sheets or CSV and share that link.';
+
+  /// words-from-table AC-07: a table download over 5 MB.
+  static const tableTooLarge = 'This table is too large. The largest accepted is 5 MB.';
 }

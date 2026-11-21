@@ -3,7 +3,10 @@
 // followed by hand with every hop checked by name and by resolved address
 // (AC-05), the body streamed and cut at 50 MB (AC-07), PDF told by its first
 // bytes (AC-03), Google sign-in → not shared (AC-06), one Drive virus-scan
-// confirm followed (AC-17), time limits and cancel (AC-07, AC-11).
+// confirm followed (AC-17), time limits and cancel (AC-07, AC-11). Tables
+// (words-from-table W3, ADR-0001) are told before the PDF route: Sheets,
+// published sheets and Drive files Google points to a spreadsheet are read
+// as their CSV export, CSV answers as a table (5 MB cap), Excel refused.
 
 import 'dart:async';
 import 'dart:convert';
@@ -40,6 +43,17 @@ final class LinkPdf extends LinkProbe {
   final String keepUrl;
 }
 
+/// A table (CSV): its [bytes], a [name] (the file name without `.csv` and,
+/// for a Sheet, without its ` - <tab>` part; else the host) and the address a
+/// source keeps ([keepUrl]: `https://docs.google.com/spreadsheets/d/<id>` for
+/// a Sheet, else the final address).
+final class LinkTable extends LinkProbe {
+  const LinkTable(this.bytes, this.name, this.keepUrl);
+  final Uint8List bytes;
+  final String name;
+  final String keepUrl;
+}
+
 /// An HTML page at [finalUrl], to be read in the hidden WebView within the
 /// [remaining] page budget.
 final class LinkPage extends LinkProbe {
@@ -48,7 +62,25 @@ final class LinkPage extends LinkProbe {
   final Duration remaining;
 }
 
-enum LinkFailureKind { unsafe, notShared, notPdfDrive, driveBlocked, tooLarge, timedOut, cannotOpen, cancelled }
+enum LinkFailureKind {
+  unsafe,
+  notShared,
+  notPdfDrive,
+  driveBlocked,
+  tooLarge,
+  timedOut,
+  cannotOpen,
+  cancelled,
+
+  /// words-from-table AC-07: an Excel file (.xlsx / .xls).
+  excel,
+
+  /// words-from-table AC-06: a Sheet not shared, or a published sheet gone.
+  sheetNotShared,
+
+  /// words-from-table AC-07: a table download over [LinkFetcher.maxTableBytes].
+  tableTooLarge,
+}
 
 final class LinkFailure extends LinkProbe {
   const LinkFailure(this.kind);
@@ -73,6 +105,7 @@ class LinkFetcher {
     this.downloadLimit = const Duration(seconds: 60),
     this.pageLimit = const Duration(seconds: 30),
     this.maxBytes = 50 * 1024 * 1024,
+    this.maxTableBytes = 5 * 1024 * 1024,
   })  : _client = client ?? http.Client(),
         _ownsClient = client == null,
         _resolve = resolve ?? InternetAddress.lookup;
@@ -83,6 +116,9 @@ class LinkFetcher {
   final Duration downloadLimit;
   final Duration pageLimit;
   final int maxBytes;
+
+  /// Most bytes of a table download (words-from-table AC-07).
+  final int maxTableBytes;
 
   /// Closes the HTTP client when this fetcher created it; a passed client
   /// stays open (its owner closes it).
@@ -172,10 +208,23 @@ class _Run {
   Future<LinkProbe> go(Uri link) async {
     final googleId = googleFileId(link);
     final googleKind = googleFileKind(link);
-    final keepGoogle = googleId == null ? null : canonicalGoogleUrl(googleId, googleKind!);
-    var url = googleExportUri(link) ?? link;
+    final published = googleTableUri(link) != null && googleId == null;
+    var keepGoogle = googleId == null ? null : canonicalGoogleUrl(googleId, googleKind!);
+    if (published) keepGoogle = googleTableUri(link).toString();
+    // A Sheet (or published sheet) is fetched as CSV; a Drive file becomes one
+    // when Google points it to a spreadsheet (ADR-0001).
+    var sheet = googleKind == GoogleFileKind.spreadsheets || published;
+    var url = googleTableUri(link) ?? googleExportUri(link) ?? link;
     var redirects = 0;
     var confirms = 0;
+
+    // Point the run at the CSV export of Sheet [id] (a Drive file Google
+    // points to a spreadsheet).
+    void toSheet(String id, Uri pointer) {
+      sheet = true;
+      keepGoogle = canonicalGoogleUrl(id, GoogleFileKind.spreadsheets);
+      url = googleTableUri(pointer) ?? googleTableUri(Uri.parse(keepGoogle!))!;
+    }
 
     while (true) {
       if (!await _isSafe(url)) return const LinkFailure(LinkFailureKind.unsafe);
@@ -190,18 +239,42 @@ class _Run {
         final next = url.resolve(location);
         // A sign-in page means "not shared" only for a Google file (AC-06).
         if (_isSignIn(next)) {
+          if (sheet) return const LinkFailure(LinkFailureKind.sheetNotShared);
           return LinkFailure(googleId != null ? LinkFailureKind.notShared : LinkFailureKind.cannotOpen);
         }
         if (++redirects > linkMaxRedirects) return const LinkFailure(LinkFailureKind.cannotOpen);
+        if (googleKind == GoogleFileKind.drive && !sheet && googleFileKind(next) == GoogleFileKind.spreadsheets) {
+          toSheet(googleFileId(next)!, next);
+          continue;
+        }
         url = next;
         continue;
       }
       if (res.statusCode < 200 || res.statusCode > 299) {
+        if (sheet && res.statusCode >= 400 && res.statusCode <= 499) {
+          return const LinkFailure(LinkFailureKind.sheetNotShared);
+        }
         final private = googleId != null && (res.statusCode == 401 || res.statusCode == 403);
         return LinkFailure(private ? LinkFailureKind.notShared : LinkFailureKind.cannotOpen);
       }
 
       final type = (res.headers['content-type'] ?? '').toLowerCase();
+      final disposition = res.headers['content-disposition'];
+      final fileName = _name(disposition, url).toLowerCase();
+      // Tables before the PDF route (ADR-0001).
+      if (type.contains('spreadsheetml.sheet') ||
+          type.contains('vnd.ms-excel') ||
+          fileName.endsWith('.xlsx') ||
+          fileName.endsWith('.xls')) {
+        return const LinkFailure(LinkFailureKind.excel);
+      }
+      if (type.contains('text/csv') || type.contains('application/csv') || fileName.endsWith('.csv')) {
+        _pageTimer.cancel(); // a download has the download limit
+        final all = await _readAll(BytesBuilder(copy: false), f.maxTableBytes);
+        if (all == null) return const LinkFailure(LinkFailureKind.tableTooLarge);
+        return LinkTable(all, _tableName(disposition, link, sheet: sheet), keepGoogle ?? url.toString());
+      }
+
       final bytes = BytesBuilder(copy: false);
       // Read until there are enough bytes to tell a PDF.
       while (bytes.length < 5 && await _race(_body!.moveNext())) {
@@ -213,11 +286,13 @@ class _Run {
 
       if (isPdf) {
         _pageTimer.cancel(); // a download has the download limit
-        final all = await _readAll(bytes);
+        final all = await _readAll(bytes, f.maxBytes);
         if (all == null) return const LinkFailure(LinkFailureKind.tooLarge);
-        return LinkPdf(all, _name(res.headers['content-disposition'], url), keepGoogle ?? url.toString());
+        return LinkPdf(all, _name(disposition, url), keepGoogle ?? url.toString());
       }
       final isHtml = type.contains('text/html') || type.contains('application/xhtml');
+      // A Sheet's export that answers with a page is not shared (AC-06).
+      if (isHtml && sheet) return const LinkFailure(LinkFailureKind.sheetNotShared);
       if (isHtml && googleId == null) {
         _closeBody();
         final left = f.pageLimit - _clock.elapsed;
@@ -227,6 +302,12 @@ class _Run {
         // Past one confirm, any HTML answer is Drive refusing (AC-17).
         if (confirms > 0) return const LinkFailure(LinkFailureKind.driveBlocked);
         final html = await _readHtml(bytes);
+        final sheetId = googleKind == GoogleFileKind.drive ? driveSheetIdIn(html, googleId!) : null;
+        if (sheetId != null) {
+          _closeBody();
+          toSheet(sheetId, Uri.parse(canonicalGoogleUrl(sheetId, GoogleFileKind.spreadsheets)));
+          continue;
+        }
         final confirm = googleKind == GoogleFileKind.drive ? driveConfirmUri(html, url) : null;
         if (confirm == null) return const LinkFailure(LinkFailureKind.notShared);
         confirms++;
@@ -239,12 +320,12 @@ class _Run {
     }
   }
 
-  /// The rest of the body after [bytes], or null past maxBytes.
-  Future<Uint8List?> _readAll(BytesBuilder bytes) async {
-    if (bytes.length > f.maxBytes) return null;
+  /// The rest of the body after [bytes], or null past [limit] bytes.
+  Future<Uint8List?> _readAll(BytesBuilder bytes, int limit) async {
+    if (bytes.length > limit) return null;
     while (await _race(_body!.moveNext())) {
       bytes.add(_body!.current);
-      if (bytes.length > f.maxBytes) return null;
+      if (bytes.length > limit) return null;
     }
     return bytes.takeBytes();
   }
@@ -262,24 +343,43 @@ class _Run {
 final _filenameStar = RegExp(r"""filename\*\s*=\s*([^']*)'[^']*'([^;]+)""", caseSensitive: false);
 final _filename = RegExp(r'''filename\s*=\s*(?:"([^"]*)"|([^;]+))''', caseSensitive: false);
 
+/// The file name in a content-disposition header (RFC 5987 `filename*`
+/// first), or null.
+String? _dispositionName(String? disposition) {
+  if (disposition == null) return null;
+  final star = _filenameStar.firstMatch(disposition);
+  if (star != null) {
+    try {
+      final n = Uri.decodeComponent(star.group(2)!.trim()).trim();
+      if (n.isNotEmpty) return n;
+    } on ArgumentError {
+      // fall through to the plain filename
+    }
+  }
+  final m = _filename.firstMatch(disposition);
+  final n = (m?.group(1) ?? m?.group(2))?.trim();
+  return n != null && n.isNotEmpty ? n : null;
+}
+
 /// A download's file name: content-disposition filename, else the last path
 /// segment, else the host.
 String _name(String? disposition, Uri url) {
-  if (disposition != null) {
-    final star = _filenameStar.firstMatch(disposition);
-    if (star != null) {
-      try {
-        final n = Uri.decodeComponent(star.group(2)!.trim()).trim();
-        if (n.isNotEmpty) return n;
-      } on ArgumentError {
-        // fall through to the plain filename
-      }
-    }
-    final m = _filename.firstMatch(disposition);
-    final n = (m?.group(1) ?? m?.group(2))?.trim();
-    if (n != null && n.isNotEmpty) return n;
-  }
+  final n = _dispositionName(disposition);
+  if (n != null) return n;
   final segs = url.pathSegments.where((s) => s.isNotEmpty);
   if (segs.isNotEmpty) return segs.last;
   return url.host;
+}
+
+final _csvEnd = RegExp(r'\.csv$', caseSensitive: false);
+
+/// A table's name: the content-disposition file name without `.csv` and, for
+/// a Sheet ([sheet]), without the ` - <tab>` Google adds; else [link]'s host.
+String _tableName(String? disposition, Uri link, {required bool sheet}) {
+  var n = (_dispositionName(disposition) ?? '').replaceFirst(_csvEnd, '').trim();
+  if (sheet) {
+    final cut = n.lastIndexOf(' - ');
+    if (cut > 0) n = n.substring(0, cut).trim();
+  }
+  return n.isEmpty ? link.host : n;
 }

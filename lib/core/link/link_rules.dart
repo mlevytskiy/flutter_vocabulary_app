@@ -270,16 +270,72 @@ String? googleFileId(Uri uri) => _googleFile(uri)?.id;
 GoogleFileKind? googleFileKind(Uri uri) => _googleFile(uri)?.kind;
 
 /// Google's download-as-PDF address for a Google file link (Drive: the
-/// download address), or null when [uri] is not one.
+/// download address; a Sheet: its CSV export), or null when [uri] is not one.
 Uri? googleExportUri(Uri uri) {
   final f = _googleFile(uri);
   if (f == null) return null;
   return Uri.parse(switch (f.kind) {
     GoogleFileKind.presentation => 'https://docs.google.com/presentation/d/${f.id}/export/pdf',
     GoogleFileKind.document => 'https://docs.google.com/document/d/${f.id}/export?format=pdf',
-    GoogleFileKind.spreadsheets => 'https://docs.google.com/spreadsheets/d/${f.id}/export?format=pdf',
+    // A Sheet is a table: its CSV export, never PDF (words-from-table ADR-0001).
+    GoogleFileKind.spreadsheets => googleTableUri(uri).toString(),
     GoogleFileKind.drive => 'https://drive.google.com/uc?export=download&id=${f.id}',
   });
+}
+
+// ---------------------------------------------------------------------------
+// Google tables (words-from-table AC-01, AC-06, ADR-0001)
+// ---------------------------------------------------------------------------
+
+final _fragmentGid = RegExp(r'(?:^|[&?#])gid=(\d+)');
+
+String? _gid(Uri uri) {
+  final q = uri.queryParameters['gid'];
+  if (q != null && RegExp(r'^\d+$').hasMatch(q)) return q;
+  return _fragmentGid.firstMatch(uri.fragment)?.group(1);
+}
+
+// The id of a published sheet: docs.google.com/spreadsheets/d/e/<id>/pub
+// (or /pubhtml), with or without /u/<n>/.
+String? _publishedSheetId(Uri uri) {
+  if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+  if (uri.host.toLowerCase() != 'docs.google.com') return null;
+  var segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (segs.length > 2 && segs[0] == 'u') segs = segs.sublist(2);
+  if (segs.length > 3 && segs[0] == 'spreadsheets' && segs[1] == 'u') segs = [segs[0], ...segs.sublist(3)];
+  if (segs.length != 5 || segs[0] != 'spreadsheets' || segs[1] != 'd' || segs[2] != 'e') return null;
+  if (!_googleId.hasMatch(segs[3]) || !segs[4].startsWith('pub')) return null;
+  return segs[3];
+}
+
+/// True when [uri] is a published Google sheet (`/spreadsheets/d/e/<id>/pub`).
+bool isPublishedSheet(Uri uri) => _publishedSheetId(uri) != null;
+
+/// The CSV address of a Google Sheets link — `export?format=csv` with the
+/// gid from the query or the `#gid=` fragment — or of a published sheet —
+/// `pub?output=csv`, keeping gid and single. Null for any other link.
+Uri? googleTableUri(Uri uri) {
+  final gid = _gid(uri);
+  final pub = _publishedSheetId(uri);
+  if (pub != null) {
+    final single = uri.queryParameters['single'];
+    return Uri.parse('https://docs.google.com/spreadsheets/d/e/$pub/pub').replace(queryParameters: {
+      'output': 'csv',
+      if (gid != null) 'gid': gid,
+      if (single != null) 'single': single,
+    });
+  }
+  final f = _googleFile(uri);
+  if (f == null || f.kind != GoogleFileKind.spreadsheets) return null;
+  return Uri.parse('https://docs.google.com/spreadsheets/d/${f.id}/export')
+      .replace(queryParameters: {'format': 'csv', if (gid != null) 'gid': gid});
+}
+
+/// [id] when the Drive answer [html] points to `docs.google.com/spreadsheets/d/<id>`
+/// (the Drive file is a Google Sheet), else null.
+String? driveSheetIdIn(String html, String id) {
+  final link = RegExp('docs\\.google\\.com/spreadsheets/(?:u/\\d+/)?d/${RegExp.escape(id)}(?![A-Za-z0-9_-])');
+  return link.hasMatch(html) ? id : null;
 }
 
 /// The address a Google file source keeps and opens (ADR-0006).
