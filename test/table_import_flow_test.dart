@@ -225,6 +225,14 @@ void main() {
     expect(find.text('Words from table'), findsNothing);
   });
 
+  testWidgets('review-8: a header with no rows under it says there are no rows', (tester) async {
+    await pumpHost(tester);
+    fetcher.answer = table('Word,Translation\n');
+    await openLink(tester);
+    expect(find.text(LinkImportMessages.noRows), findsOneWidget);
+    expect(find.text('Words from table'), findsNothing);
+  });
+
   testWidgets('Close in the dialog adds nothing', (tester) async {
     await pumpHost(tester);
     fetcher.answer = table('Word,Translation\ntide,приплив\n');

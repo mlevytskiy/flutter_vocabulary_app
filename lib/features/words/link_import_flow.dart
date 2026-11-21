@@ -238,8 +238,8 @@ Future<void> _runPage({
   }
 }
 
-/// A table import (words-from-table sad §6): the CSV is read (no rows says
-/// so, AC-07), the "Words from table" dialog maps the columns, the rows
+/// A table import (words-from-table sad §6): the CSV is read (no rows, or
+/// only a header, says so, AC-07), the "Words from table" dialog maps the columns, the rows
 /// with a word go to the results dialog (AC-03, AC-04) and Done adds the
 /// kept ones the collection does not hold, each row with the link origin
 /// named after the sheet and its context from the source.
@@ -259,7 +259,8 @@ Future<void> _runTable({
       ? readLinkTable(table.bytes)
       : await compute(readLinkTable, table.bytes);
   if (!context.mounted) return;
-  if (data.rows.isEmpty) {
+  // A header alone has no rows to read either.
+  if (data.rows.isEmpty || (data.rows.length == 1 && guessHeader(data))) {
     say(LinkImportMessages.noRows);
     return;
   }
