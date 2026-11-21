@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,8 @@ import '../../core/models/word_pair.dart';
 import '../../core/pdf/pdf_highlights.dart';
 import '../../core/pdf/pdf_text_rules.dart';
 import '../../core/providers.dart';
+import '../../core/table/table_columns.dart';
+import '../../core/table/table_csv.dart';
 import 'pdf_import_flow.dart';
 import 'subtitle_import_flow.dart' show SubtitleFilmRow;
 import 'widgets/link_dialog.dart';
@@ -22,12 +25,19 @@ import 'widgets/link_text_view.dart';
 import 'widgets/pdf_progress_dialog.dart' show pdfProgressPageTitle;
 import 'widgets/pdf_highlight_view.dart';
 import 'widgets/pdf_settings_dialog.dart';
+import 'widgets/table_columns_dialog.dart';
+import 'widgets/vocab_result_dialog.dart' show PdfResultWord, showTableResultDialog;
 import 'words_notifier.dart';
 
 /// The web-page source a page import's Done puts its words under
 /// (words-from-link AC-13, ADR-0006): the cleaned page title or the host,
 /// the final address and the page's text (kept on the phone only, AC-12).
 typedef LinkPageSource = ({String name, String url, String fullText});
+
+/// The table source a table import's Done puts its rows under
+/// (words-from-table AC-09): a link source named after the sheet, with the
+/// address [LinkTable.keepUrl], joined by [linkSourceKey].
+typedef LinkTableSource = ({String name, String url});
 
 /// One link import (words-from-link sad §6, L12), from the speed dial to
 /// Done: the link dialog (prefilled from the clipboard, AC-01; a non-public
@@ -41,6 +51,9 @@ typedef LinkPageSource = ({String name, String url, String fullText});
 /// PDF import's shared progress → results ([pickPdfWords]); Done adds rows
 /// with the link origin and their sentences through [addPageWords], or
 /// [addPageWordsTo] when another collection was opened since Get words.
+/// A table (words-from-table) is read on the phone, then the "Words from
+/// table" dialog, the results and Done through [addTableWords] (or
+/// [addTableWordsTo] when another collection was opened meanwhile); no AI.
 /// Every failure says its [LinkImportMessages] text; nothing counts toward
 /// the allowance before Get words (AC-15).
 Future<void> runLinkImport({
@@ -57,6 +70,9 @@ Future<void> runLinkImport({
   required void Function(List<VocabWord> words, LinkPageSource source, SubtitleFilmRow row) addPageWords,
   Future<void> Function(String collectionId, List<VocabWord> words, LinkPageSource source, SubtitleFilmRow row)?
       addPageWordsTo,
+  void Function(List<VocabWord> words, LinkTableSource source, SubtitleFilmRow row)? addTableWords,
+  Future<void> Function(String collectionId, List<VocabWord> words, LinkTableSource source, SubtitleFilmRow row)?
+      addTableWordsTo,
   Future<String?> Function()? readClipboard,
   PdfFileOpener? openPdf,
 }) async {
@@ -79,8 +95,7 @@ Future<void> runLinkImport({
       case LinkPdf():
         return _Pdf(probe);
       case LinkTable():
-        // words-from-table W6 opens the "Words from table" dialog here.
-        return const _Failed(LinkImportMessages.cannotOpen);
+        return _Table(probe);
       case LinkPage(:final finalUrl, :final remaining):
         if (cancel.isCancelled) return const _Failed(null);
         final read = await pageReader.read(finalUrl, budget: remaining, cancel: cancel.whenCancelled);
@@ -122,6 +137,16 @@ Future<void> runLinkImport({
         addWords: addPdfWords,
         addWordsTo: addPdfWordsTo,
         openPdf: openPdf,
+      );
+    case _Table(:final table):
+      return _runTable(
+        context: context,
+        table: table,
+        currentCollectionId: currentCollectionId,
+        collectionWords: collectionWords,
+        addTableWords: addTableWords,
+        addTableWordsTo: addTableWordsTo,
+        say: say,
       );
     case _Page(:final page, :final url):
       return _runPage(
@@ -212,6 +237,57 @@ Future<void> _runPage({
   }
 }
 
+/// A table import (words-from-table sad §6): the CSV is read (no rows says
+/// so, AC-07), the "Words from table" dialog maps the columns, the rows
+/// with a word go to the results dialog (AC-03, AC-04) and Done adds the
+/// kept ones the collection does not hold, each row with the link origin
+/// named after the sheet and its context from the source.
+Future<void> _runTable({
+  required BuildContext context,
+  required LinkTable table,
+  required String? Function() currentCollectionId,
+  required List<String> Function() collectionWords,
+  required void Function(List<VocabWord>, LinkTableSource, SubtitleFilmRow)? addTableWords,
+  required Future<void> Function(String, List<VocabWord>, LinkTableSource, SubtitleFilmRow)? addTableWordsTo,
+  required void Function(String) say,
+}) async {
+  final startedIn = currentCollectionId();
+  final data = readCsvTable(utf8.decode(table.bytes, allowMalformed: true));
+  if (data.rows.isEmpty) {
+    say(LinkImportMessages.noRows);
+    return;
+  }
+  final mapping = await showTableColumnsDialog(context, name: table.name, data: data);
+  if (mapping == null || !context.mounted) return;
+  final rows = tableCandidates(data, mapping.columns, mapping.header, collectionWords());
+  final dataRows = data.rows.length - (mapping.header ? 1 : 0);
+  final kept = await showTableResultDialog(
+    context,
+    rows,
+    sheetName: table.name,
+    truncated: data.truncated || dataRows > maxTableRows - 1,
+  );
+  if (kept == null || kept.isEmpty || !context.mounted) return;
+  final fresh = freshPdfWords([
+    for (final w in kept)
+      PdfResultWord(
+        word: w.word,
+        translation: w.translation ?? '',
+        definition: w.description ?? '',
+        context: w.context ?? '',
+      ),
+  ], collectionWords());
+  if (fresh == null) return;
+  final (:words, :contexts) = fresh;
+  final LinkTableSource source = (name: table.name, url: table.keepUrl);
+  WordPair row(WordPair r) => linkRow(r, pageName: table.name, contexts: contexts);
+  if (startedIn != null && currentCollectionId() != startedIn) {
+    await addTableWordsTo?.call(startedIn, words, source, row);
+  } else {
+    addTableWords?.call(words, source, row);
+  }
+}
+
 /// The clean text of paragraphs [from]–[to] (1-based), a blank line between
 /// paragraphs, as a PDF's pages.
 String linkChosenText(List<String> paragraphs, int from, int to) => [
@@ -243,6 +319,18 @@ Future<bool> addLinkPageWordsTo(
     notifier.addWordsTo(collectionId, rows,
         link: (kind: SourceKind.link, name: page.name, url: page.url, pictureFileName: null),
         linkFullText: page.fullText);
+
+/// The source id a table import's Done puts its rows under in the open
+/// collection: a link source joined by [linkSourceKey] (words-from-table
+/// AC-09), no page text.
+String putLinkTableSource(WordsNotifier notifier, LinkTableSource table) =>
+    notifier.upsertLinkSource(SourceKind.link, table.name, table.url);
+
+/// [putLinkTableSource] for a late Done into [collectionId].
+Future<bool> addLinkTableWordsTo(
+        WordsNotifier notifier, String collectionId, List<WordPair> rows, LinkTableSource table) =>
+    notifier.addWordsTo(collectionId, rows,
+        link: (kind: SourceKind.link, name: table.name, url: table.url, pictureFileName: null));
 
 String? _probeMessage(LinkFailureKind kind) => switch (kind) {
       LinkFailureKind.unsafe => LinkImportMessages.notWebLink,
@@ -283,6 +371,11 @@ sealed class _Opened {
 final class _Pdf extends _Opened {
   const _Pdf(this.pdf);
   final LinkPdf pdf;
+}
+
+final class _Table extends _Opened {
+  const _Table(this.table);
+  final LinkTable table;
 }
 
 final class _Page extends _Opened {

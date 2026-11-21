@@ -7,5 +7,5 @@
 | W3 | Teach the link probe tables | — | done |
 | W4 | Build the Words from table dialog | W2 | done |
 | W5 | Show table rows in the results dialog | W2 | done |
-| W6 | Wire tables into the link import | W3, W4, W5 | todo |
+| W6 | Wire tables into the link import | W3, W4, W5 | done |
 | W7 | Document the table import | W6 | todo |

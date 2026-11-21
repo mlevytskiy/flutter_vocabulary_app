@@ -48,4 +48,7 @@ abstract final class LinkImportMessages {
 
   /// words-from-table AC-07: a table download over 5 MB.
   static const tableTooLarge = 'This table is too large. The largest accepted is 5 MB.';
+
+  /// words-from-table AC-07: a table with no rows.
+  static const noRows = 'No rows to read in this table.';
 }

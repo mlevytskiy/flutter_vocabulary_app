@@ -790,6 +790,17 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
           await addLinkPageWordsTo(ref.read(wordsProvider.notifier), collectionId,
               [for (final w in words) row(wordPairFromPhoto(w))], page);
         },
+        // words-from-table: a table's rows go under its table source (AC-09).
+        addTableWords: (words, table, row) {
+          if (!mounted) return;
+          final sourceId = putLinkTableSource(ref.read(wordsProvider.notifier), table);
+          _addWordsFromPhoto(words, sourceId: sourceId, filmRow: row);
+        },
+        addTableWordsTo: (collectionId, words, table, row) async {
+          if (!mounted) return;
+          await addLinkTableWordsTo(ref.read(wordsProvider.notifier), collectionId,
+              [for (final w in words) row(wordPairFromPhoto(w))], table);
+        },
       );
 
   /// words-from-pdf: the "From PDF" speed-dial item. On Done the PDF joins

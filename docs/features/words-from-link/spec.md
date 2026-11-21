@@ -30,6 +30,8 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 - Every link either reaches the familiar highlight-and-pick flow or ends with a plain message saying why it can't, before any AI allowance is used.
 - Nothing about the link reaches anyone but the learner and, for the chosen text only, the AI.
 
+> **Sheets moved to words-from-table (2026-11-21):** a Google Sheet, a published-sheet link or any CSV download no longer reaches the highlight-and-pick flow; it opens the "Words from table" column dialog and its rows become words without AI ([words-from-table](../words-from-table/spec.md) AC-01).
+
 ## 3. Non-goals
 
 - Signing in to Google or any site — needs a new package and a Google project; the learner can share the file "Anyone with the link" or download it and use From PDF.
@@ -76,6 +78,8 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 **When** the learner pastes its edit link and taps Next
 **Then** "Opening link…" shows with Cancel, then the PDF import's settings dialog opens titled "Words from PDF" with the deck's name and its pages, and from there everything works as the PDF import (PDF-AC-02 … PDF-AC-27); the same holds for a Doc, a Sheet and a Drive file link
 
+> **Changed by words-from-table (2026-11-21):** not for a Sheet — a Sheet (or a Drive link Google points to a spreadsheet) opens the "Words from table" dialog, never the PDF import ([words-from-table](../words-from-table/spec.md) AC-01). Slides, Docs and Drive PDFs are unchanged.
+
 ### AC-03 (US-01) — happy
 **Given** a link to a page that sends a PDF, with or without ".pdf" in its address
 **When** the learner taps Next
@@ -95,6 +99,8 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 **Given** a Google file that is not shared "Anyone with the link"
 **When** the learner opens its link
 **Then** no word picking starts and the app says "This file isn't shared with 'Anyone with the link'. Share it that way, or download it and use From PDF."
+
+> **Changed by words-from-table (2026-11-21):** for a Google Sheet (and a published sheet link that no longer opens) the text is "This sheet isn't shared with 'Anyone with the link'. Share it that way and try again." ([words-from-table](../words-from-table/spec.md) AC-06).
 
 ### AC-07 (US-04) — error
 **Given** a link that downloads more than 50 MB, a page whose readable text is longer than allowed for one import (PDF-AC-12), a page with no readable text, or a link that doesn't open within 30 s (60 s for a download)
@@ -141,6 +147,8 @@ Committed approach: a fifth speed-dial item, "From web link", opens a link dialo
 **Given** a Drive link to a file that is neither a PDF nor a Google document (a Word file, an image, a video), or a big Drive file behind Google's "can't scan for viruses" page
 **When** the learner opens it
 **Then** for another type the app says "This Drive file isn't a PDF or a Google document. Download it as PDF and use From PDF."; Google's confirmation step is passed once on the learner's behalf, and if a second one appears the app says "Can't download this Drive file. Download it and use From PDF."
+
+> **Changed by words-from-table (2026-11-21):** a CSV file on Drive is read as a table, and an Excel file (.xlsx/.xls) says "This is an Excel file. Save it as Google Sheets or CSV and share that link." ([words-from-table](../words-from-table/spec.md) AC-01, AC-07).
 
 ### AC-15 (US-04) — authorization
 **Given** a link import of either kind
