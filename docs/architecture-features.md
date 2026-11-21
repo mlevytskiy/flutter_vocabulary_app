@@ -209,9 +209,17 @@ Design and tests: `docs/features/words-from-link/sad.md`.
 ### Table import (words-from-table)
 
 The probe also recognises tables: a Google Sheets link, a published Sheet, a Drive file that is a Sheet, or
-a CSV link. The CSV is read on the phone (`core/table/table_csv.dart`); there is no Worker call and no AI.
-`table_columns.dart` guesses the word and translation columns and the header; the "Words from table" dialog
-(`widgets/table_columns_dialog.dart`) lets the learner change them, then the results dialog
-(`vocab_result_dialog.dart`) shows the table rows. The source is a link source matched by the file id (the
-Sheet or Drive id, not the whole address), so the same table imported again reuses its source and shows its
-name. A private Sheet or an .xlsx gets the usual message. Design and tests: `docs/features/words-from-table/sad.md`.
+a CSV link (a `.csv` name or a CSV type wins over a `vnd.ms-excel` type). The CSV is read on the phone, in an
+isolate when it is over 64 KB: `core/table/table_text.dart` decodes it by the response charset or a guess
+(UTF-8, UTF-16, Windows-1251, Latin-1), `core/table/table_csv.dart` reads at most 1 001 rows and 50 columns;
+there is no Worker call and no AI. `table_columns.dart` guesses the word and translation columns and the
+header; in a Google Translate export each row's language columns say which side is English. The "Words from
+table" dialog (`widgets/table_columns_dialog.dart`) lets the learner change them, then the results dialog
+(`vocab_result_dialog.dart`) shows the table rows. The source is a link source keyed by `linkSourceKey`:
+`google:<id>` for a Sheet or a Drive file that is a Sheet (the address kept is
+`https://docs.google.com/spreadsheets/d/<id>`), else the cleaned address (a published Sheet keeps its
+`…/pubhtml` page with the gid), so the same table imported again reuses its source and shows its name. A
+private Sheet, or a published Sheet that no longer opens, says "This sheet isn't shared with 'Anyone with
+the link'…"; an .xlsx/.xls says "This is an Excel file. Save it as Google Sheets or CSV and share that
+link."; a table with no rows, or only a header, says "No rows to read in this table." Design and tests:
+`docs/features/words-from-table/sad.md`.

@@ -15,7 +15,7 @@
 - [ ] A real shared Sheet with English | Ukrainian imports with the right columns.
 - [ ] A Google Translate Saved export to Sheets imports.
 - [ ] A CSV link imports.
-- [ ] A private Sheet shows the sign-in message.
-- [ ] An .xlsx on Drive shows the message (not supported).
+- [ ] A private Sheet shows "This sheet isn't shared with 'Anyone with the link'. Share it that way and try again."
+- [ ] An .xlsx on Drive shows "This is an Excel file. Save it as Google Sheets or CSV and share that link."
 - [ ] 1 000 rows: from Next to the dialog in 3 s or less.
 - [ ] The name of the source is shown for the imported table.
