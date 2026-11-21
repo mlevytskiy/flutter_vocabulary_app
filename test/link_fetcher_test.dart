@@ -214,7 +214,21 @@ void main() {
           res.add(utf8.encode('PK\x03\x04 xlsx'));
         } else if (path == '/old') {
           res.headers.set('content-type', 'application/vnd.ms-excel');
-          res.add(utf8.encode('old xls'));
+          res.add([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0]);
+        } else if (path == '/excel-named-csv') {
+          res.headers.set('content-type', 'application/vnd.ms-excel');
+          res.headers.set('content-disposition', 'attachment; filename="Words.csv"');
+          res.add(_csv);
+        } else if (path == '/excel-type.csv') {
+          res.headers.set('content-type', 'application/vnd.ms-excel');
+          res.add(_csv);
+        } else if (path == '/excel-type-text') {
+          res.headers.set('content-type', 'application/vnd.ms-excel');
+          res.add(_csv);
+        } else if (path == '/excel-named-xls') {
+          res.headers.set('content-type', 'application/vnd.ms-excel');
+          res.headers.set('content-disposition', 'attachment; filename="Words.xls"');
+          res.add(_csv);
         } else if (path == '/file.xlsx') {
           res.headers.set('content-type', 'application/octet-stream');
           res.add(utf8.encode('PK\x03\x04 xlsx'));
@@ -541,6 +555,16 @@ void main() {
       }
       final d = await fetcher().probe(Uri.parse('https://drive.google.com/file/d/$_driveXlsx/view'));
       expect((d as LinkFailure).kind, LinkFailureKind.excel);
+    });
+
+    test('review-4: CSV served as vnd.ms-excel is a table; Excel only by an Excel name or bytes', () async {
+      for (final p in ['/excel-named-csv', '/excel-type.csv', '/excel-type-text']) {
+        final r = await fetcher().probe(Uri.parse('https://example.com$p'));
+        expect(r, isA<LinkTable>(), reason: p);
+        expect((r as LinkTable).bytes, _csv, reason: p);
+      }
+      final xls = await fetcher().probe(Uri.parse('https://example.com/excel-named-xls'));
+      expect((xls as LinkFailure).kind, LinkFailureKind.excel);
     });
 
     test('a table of exactly maxTableBytes is kept, one byte more is too large; the cap is 5 MB', () async {

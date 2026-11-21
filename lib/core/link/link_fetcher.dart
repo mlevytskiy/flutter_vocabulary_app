@@ -263,16 +263,28 @@ class _Run {
       final type = (res.headers['content-type'] ?? '').toLowerCase();
       final disposition = res.headers['content-disposition'];
       final fileName = _name(disposition, url).toLowerCase();
-      // Tables before the PDF route (ADR-0001).
-      if (type.contains('spreadsheetml.sheet') ||
-          type.contains('vnd.ms-excel') ||
-          fileName.endsWith('.xlsx') ||
-          fileName.endsWith('.xls')) {
-        return const LinkFailure(LinkFailureKind.excel);
+      // Tables before the PDF route (ADR-0001). A .csv name or a CSV type
+      // wins: servers often send CSV as vnd.ms-excel. An Excel type is
+      // Excel under any other name, or with no name when the bytes are not
+      // text.
+      final csv = type.contains('text/csv') || type.contains('application/csv') || fileName.endsWith('.csv');
+      final excelType = type.contains('spreadsheetml.sheet') || type.contains('vnd.ms-excel');
+      final table = BytesBuilder(copy: false);
+      if (!csv) {
+        if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) return const LinkFailure(LinkFailureKind.excel);
+        if (excelType) {
+          final segs = url.pathSegments.where((s) => s.isNotEmpty);
+          final named = _dispositionName(disposition) != null || (segs.isNotEmpty && segs.last.contains('.'));
+          if (named) return const LinkFailure(LinkFailureKind.excel);
+          while (table.length < 512 && await _race(_body!.moveNext())) {
+            table.add(_body!.current);
+          }
+          if (!_looksLikeText(table.toBytes())) return const LinkFailure(LinkFailureKind.excel);
+        }
       }
-      if (type.contains('text/csv') || type.contains('application/csv') || fileName.endsWith('.csv')) {
+      if (csv || excelType) {
         _pageTimer.cancel(); // a download has the download limit
-        final all = await _readAll(BytesBuilder(copy: false), f.maxTableBytes);
+        final all = await _readAll(table, f.maxTableBytes);
         if (all == null) return const LinkFailure(LinkFailureKind.tableTooLarge);
         return LinkTable(all, _tableName(disposition, link, sheet: sheet), keepGoogle ?? url.toString(),
             charset: _charset.firstMatch(type)?.group(1)?.trim());
@@ -372,6 +384,22 @@ String _name(String? disposition, Uri url) {
   final segs = url.pathSegments.where((s) => s.isNotEmpty);
   if (segs.isNotEmpty) return segs.last;
   return url.host;
+}
+
+/// False for an Excel file's start (a zip or an OLE file) or bytes with a
+/// NUL outside UTF-16 text; else true.
+bool _looksLikeText(Uint8List b) {
+  bool starts(List<int> magic) {
+    if (b.length < magic.length) return false;
+    for (var i = 0; i < magic.length; i++) {
+      if (b[i] != magic[i]) return false;
+    }
+    return true;
+  }
+
+  if (starts(const [0x50, 0x4B, 0x03, 0x04]) || starts(const [0xD0, 0xCF, 0x11, 0xE0])) return false;
+  if (starts(const [0xFF, 0xFE]) || starts(const [0xFE, 0xFF])) return true;
+  return !b.contains(0);
 }
 
 final _charset = RegExp(r'charset\s*=\s*([^;]+)');
