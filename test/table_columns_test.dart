@@ -120,6 +120,56 @@ void main() {
     });
   });
 
+  group('review-2: language columns by name and by shape', () {
+    test('Google names in English, Ukrainian and Russian are language names', () {
+      expect(isLanguageColumn(['Turkish', 'Japanese', 'English']), true);
+      expect(isLanguageColumn(['турецька', 'японська', 'Английский', 'украинский']), true);
+    });
+    test('few short repeated values over 5+ rows are a language column', () {
+      expect(isLanguageColumn(['日本語', '英語', '日本語', '英語', '英語']), true);
+      expect(isLanguageColumn(['日本語', '英語', '日本語', '英語']), false); // under 5 rows
+      expect(isLanguageColumn(['cat', 'dog', 'sun', 'sea', 'moon']), false); // no repeats
+      expect(isLanguageColumn(['Unit 1', 'Unit 1', 'Unit 2', 'Unit 2', 'Unit 1']), false); // digits
+      expect(isLanguageColumn(['Go.', 'Go.', 'Run!', 'Run!', 'Go.']), false); // punctuation
+    });
+    final export = [
+      ['Turkish', 'English', 'merhaba', 'hello'],
+      ['English', 'Ukrainian', 'cat', 'кіт'],
+      ['Japanese', 'English', '犬', 'dog'],
+      ['Ukrainian', 'English', 'приплив', 'tide'],
+      ['English', 'Japanese', 'moon', '月'],
+    ];
+    test('an export with Turkish and Japanese rows is recognised', () {
+      final data = t(export);
+      expect(isTranslateExport(data, false), true);
+      final r = tableCandidates(data, guessColumns(data, false), false, const []);
+      expect(r.candidates.map((c) => (c.word, c.translation)), [('cat', 'кіт'), ('tide', 'приплив')]);
+      expect(r.skippedOtherLanguage, 3);
+    });
+    test('the first row of an export without a header is data', () {
+      expect(
+          guessHeader(t([
+            ['Turkish', 'English', 'merhaba', 'hello'],
+            ['English', 'Ukrainian', 'cat', 'кіт'],
+            ['English', 'Ukrainian', 'dog', 'пес'],
+            ['English', 'Ukrainian', 'sun', 'сонце'],
+            ['English', 'Ukrainian', 'sea', 'море'],
+          ])),
+          false);
+    });
+    test('Word never falls back to a column that is mostly language names', () {
+      final c = guessColumns(
+          t([
+            ['English', 'кіт', 'cat'],
+            ['English', 'пес', 'dog'],
+            ['German', 'сонце', 'sun'],
+            ['note', 'море', 'sea'],
+          ]),
+          false);
+      expect((c.word, c.translation), (2, 1));
+    });
+  });
+
   group('tableCandidates', () {
     const cols = TableColumns(word: 0, translation: 1, definition: 2, context: 3);
     test('skips empty words, repeats (any case) and collection words', () {

@@ -32,10 +32,32 @@ const _knownHeaderNames = {
   ..._contextNames,
 };
 
+// Language names as Google Translate writes them (in English, Ukrainian and
+// Russian) and ISO codes that are not English words.
 const _languages = {
-  'english', 'ukrainian', 'українська', 'англійська', 'russian', 'german',
-  'french', 'spanish', 'italian', 'polish', 'portuguese', 'czech', 'dutch',
-  'en', 'uk', 'ua', 'ukr', 'eng', 'ru', 'de', 'fr', 'es', 'it', 'pl', 'pt', 'cs', 'nl',
+  ..._englishNames, ..._ukrainianNames,
+  'afrikaans', 'albanian', 'amharic', 'arabic', 'armenian', 'azerbaijani', 'basque',
+  'belarusian', 'bengali', 'bosnian', 'bulgarian', 'catalan', 'chinese',
+  'chinese (simplified)', 'chinese (traditional)', 'croatian', 'czech', 'danish',
+  'dutch', 'esperanto', 'estonian', 'filipino', 'finnish', 'french', 'galician',
+  'georgian', 'german', 'greek', 'gujarati', 'hebrew', 'hindi', 'hungarian',
+  'icelandic', 'indonesian', 'irish', 'italian', 'japanese', 'kazakh', 'korean',
+  'latvian', 'lithuanian', 'macedonian', 'malay', 'norwegian', 'persian', 'polish',
+  'portuguese', 'romanian', 'russian', 'serbian', 'slovak', 'slovenian', 'spanish',
+  'swahili', 'swedish', 'tamil', 'thai', 'turkish', 'urdu', 'uzbek', 'vietnamese',
+  'welsh',
+  'російська', 'німецька', 'французька', 'іспанська', 'італійська', 'польська',
+  'португальська', 'чеська', 'турецька', 'японська', 'китайська', 'корейська',
+  'арабська', 'грецька', 'нідерландська', 'шведська', 'норвезька', 'данська',
+  'фінська', 'угорська', 'румунська', 'болгарська', 'білоруська', 'грузинська',
+  'вірменська', 'іврит', 'гінді', 'литовська', 'латиська', 'естонська',
+  'русский', 'немецкий', 'французский', 'испанский', 'итальянский', 'польский',
+  'португальский', 'чешский', 'турецкий', 'японский', 'китайский', 'корейский',
+  'арабский', 'греческий', 'нидерландский', 'шведский', 'норвежский', 'датский',
+  'финский', 'венгерский', 'румынский', 'болгарский', 'белорусский', 'грузинский',
+  'армянский', 'хинди', 'литовский', 'латышский', 'эстонский',
+  'ru', 'rus', 'de', 'fr', 'es', 'it', 'pl', 'pt', 'cs', 'nl', 'tr', 'ja', 'zh', 'ko', 'ar',
+  'sv', 'da', 'fi', 'hu', 'ro', 'bg', 'ka', 'hy', 'lt', 'lv', 'et',
 };
 
 const _englishNames = {'english', 'en', 'eng', 'англійська', 'английский'};
@@ -44,6 +66,8 @@ const _ukrainianNames = {'ukrainian', 'uk', 'ua', 'ukr', 'українська',
 final _cyrillic = RegExp(r'[Ѐ-ӿ]');
 final _latin = RegExp(r'[A-Za-zÀ-ɏ]');
 final _number = RegExp(r'^[\d\s.,:;/-]+$');
+final _digit = RegExp(r'\d');
+final _sentencePunctuation = RegExp(r'[.,;:!?…"]');
 
 double _cyrillicShare(String s) {
   final c = _cyrillic.allMatches(s).length;
@@ -75,6 +99,11 @@ bool guessHeader(TableData data) {
       return true;
     }
   }
+  // A language name over a language column is an export's first data row.
+  for (var c = 0; c < first.length; c++) {
+    final values = _column(below, c);
+    if (values.isNotEmpty && _languages.contains(_norm(first[c])) && isLanguageColumn(values)) return false;
+  }
   if (first.any(_cyrillic.hasMatch)) return false;
   for (var c = 0; c < first.length; c++) {
     final values = _column(below, c);
@@ -89,17 +118,24 @@ bool guessHeader(TableData data) {
   return false;
 }
 
-/// True when every non-empty value is a language name or ISO code, and
-/// there is at least one.
+/// True when the non-empty values (at least one) are all language names or
+/// codes, or have a language column's shape: 5 or more values, at most 10
+/// distinct ones each used twice on average, every one at most 25
+/// characters with no digit and no sentence punctuation.
 bool isLanguageColumn(Iterable<String> values) {
-  var any = false;
-  for (final v in values) {
-    if (v.trim().isEmpty) continue;
-    if (!_languages.contains(_norm(v))) return false;
-    any = true;
-  }
-  return any;
+  final vs = [for (final v in values) if (v.trim().isNotEmpty) _norm(v)];
+  if (vs.isEmpty) return false;
+  if (vs.every(_languages.contains)) return true;
+  final distinct = vs.toSet();
+  return vs.length >= 5 &&
+      distinct.length <= 10 &&
+      distinct.length * 2 <= vs.length &&
+      distinct.every((v) => v.length <= 25 && !_digit.hasMatch(v) && !_sentencePunctuation.hasMatch(v));
 }
+
+/// The share of [values] that are language names or codes.
+double _languageShare(List<String> values) =>
+    values.isEmpty ? 0 : values.where((v) => _languages.contains(_norm(v))).length / values.length;
 
 List<int> _textColumns(TableData data, bool header) {
   final body = _body(data, header);
@@ -168,7 +204,9 @@ TableColumns guessColumns(TableData data, bool header) {
   if (word == null) {
     for (final c in text) {
       if (used.contains(c)) continue;
-      if (_column(body, c).any(_hasLatin)) {
+      final values = _column(body, c);
+      if (_languageShare(values) >= 0.5) continue;
+      if (values.any(_hasLatin)) {
         word = c;
         used.add(c);
         break;
