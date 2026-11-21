@@ -205,3 +205,13 @@ Privacy: the address and page text go nowhere but the phone, the site itself and
 page is never uploaded as a file or published; a private Google file shows the sign-in message instead.
 
 Design and tests: `docs/features/words-from-link/sad.md`.
+
+### Table import (words-from-table)
+
+The probe also recognises tables: a Google Sheets link, a published Sheet, a Drive file that is a Sheet, or
+a CSV link. The CSV is read on the phone (`core/table/table_csv.dart`); there is no Worker call and no AI.
+`table_columns.dart` guesses the word and translation columns and the header; the "Words from table" dialog
+(`widgets/table_columns_dialog.dart`) lets the learner change them, then the results dialog
+(`vocab_result_dialog.dart`) shows the table rows. The source is a link source matched by the file id (the
+Sheet or Drive id, not the whole address), so the same table imported again reuses its source and shows its
+name. A private Sheet or an .xlsx gets the usual message. Design and tests: `docs/features/words-from-table/sad.md`.

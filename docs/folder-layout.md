@@ -171,11 +171,17 @@ lib/
                                 link_rules.dart (pure: public-address check, Google rewrite, cleaned
                                 address and linkSourceKey, wall words, paragraph rules, 150 000 bound)
                                 link_fetcher.dart (LinkFetcher: checked http probe, hand-followed
-                                redirects, 50 MB cap, PDF sniffing, CancelToken)
+                                redirects, 50 MB cap, PDF sniffing, CancelToken; table probe
+                                (words-from-table): Sheets / published / Drive-Sheet / CSV links,
+                                CSV text read on the phone)
                                 link_page_script.dart (the JS the hidden page runs) and
                                 link_page_reader.dart (LinkPageReader: hidden WebView, navigation
                                 checks, {title, paragraphs, headings})
                                 link_import_messages.dart (LinkImportMessages: what the learner reads)
+    table/                      (words-from-table) table import logic, no widgets:
+                                table_csv.dart (pure: CSV text to rows, quotes, delimiters, BOM)
+                                table_columns.dart (pure: guess the word / translation columns and
+                                header, build word candidates)
     story/                      mnemonic-story logic shared by several features (rule 3 below):
                                 word_grouping.dart (pure: group sizes 7..19, "All words" / "New words",
                                 groupedWordsKey, planGrouping, applySplit)
@@ -220,7 +226,9 @@ lib/
                                       the source's url keeps a file:// link to the picked file)
       link_import_flow.dart           (words-from-link) runLinkImport: link dialog → Opening link… →
                                       PDF import from bytes, or page settings → text view → progress →
-                                      results → Done (web-page source joined by cleaned address)
+                                      results → Done (web-page source joined by cleaned address);
+                                      a table link (words-from-table): Words from table dialog →
+                                      results with the rows, no AI, source by the file id
       subtitle_import_flow.dart       runSubtitleImport: import dialog → the phone picks the words →
                                       progress dialog while they are translated → results → Done;
                                       with "Get dialogues from subtitles" on it also asks for film
@@ -281,6 +289,8 @@ lib/
                                         under the text (AppDecor.pdfHighlight)
         link_dialog.dart                (words-from-link) "Words from web link": paste field,
                                         clipboard prefill, Paste, Close, Next
+        table_columns_dialog.dart       (words-from-table) "Words from table": pick the word and
+                                        translation columns, header row, row range
         link_opening_dialog.dart        "Opening link…" progress with Cancel
         link_text_view.dart             full-screen text highlight view of a web page's paragraphs
         pdf_progress_dialog.dart        showPdfProgressDialog while the Worker picks the words
