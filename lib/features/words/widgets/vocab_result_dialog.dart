@@ -5,6 +5,7 @@ import '../../../core/models/subtitle_import_options.dart';
 import '../../../core/models/vocab_word.dart';
 import 'subtitle_poster.dart';
 import '../../../core/services/quizlet_cards.dart';
+import '../../../core/table/table_columns.dart';
 
 String _formatDuration(Duration d) {
   final seconds = d.inMilliseconds / 1000;
@@ -94,6 +95,44 @@ Future<List<VocabWord>?> showQuizletResultDialog(
       emptyMessage: 'No new words in this set.',
       setName: setName,
     );
+
+/// The skipped-rows line of a table import (words-from-table AC-04, AC-05).
+String tableSkippedLine(int skipped) =>
+    '$skipped ${skipped == 1 ? 'row' : 'rows'} skipped: already in the collection, repeated, without a word or in another language';
+
+/// The same dialog after a table import (words-from-table AC-03, AC-04,
+/// AC-07): the [sheetName] on top, "Only the first 1 000 rows are read" when
+/// the table was [truncated], the skipped-rows line only when rows were
+/// skipped, and "No new words in this table." when nothing is left. Each row
+/// shows the translation, definition and context the table gave; a context
+/// is marked from the source.
+Future<List<VocabWord>?> showTableResultDialog(
+  BuildContext context,
+  TableCandidates rows, {
+  required String sheetName,
+  required bool truncated,
+}) {
+  final skipped = rows.skipped + rows.skippedOtherLanguage;
+  return _showResultDialog(
+    context,
+    [
+      for (final r in rows.candidates)
+        VocabWord(
+          word: r.word,
+          translation: r.translation.isEmpty ? null : r.translation,
+          description: r.definition.isEmpty ? null : r.definition,
+          context: r.context.isEmpty ? null : r.context,
+          contextSource: r.context.isEmpty ? null : 'source',
+        ),
+    ],
+    headerText: [
+      if (truncated) 'Only the first 1 000 rows are read',
+      if (skipped > 0) tableSkippedLine(skipped),
+    ].join('\n'),
+    emptyMessage: 'No new words in this table.',
+    setName: sheetName,
+  );
+}
 
 /// One word of the PDF results dialog (words-from-pdf AC-06, AC-21): a word
 /// the learner highlighted ([highlight]) or one the AI picked. A highlight the
