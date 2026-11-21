@@ -82,7 +82,7 @@ Safety and limits from words-from-link; formula-looking cells are plain text; no
 | Risk | Severity | Mitigation |
 |---|---|---|
 | The Google Translate export's exact columns are unconfirmed | Medium | detection by content, not position; the dialog lets the learner fix it; device check with a real export |
-| Drive links to a Sheet may not redirect predictably | Low | fallback: the file-id CSV export address is tried for Drive ids that are Sheets |
+| Drive links to a Sheet may not redirect predictably | Low | a Drive answer pointing to the spreadsheet address is the signal (ADR-0001); otherwise the Drive rules of words-from-link apply; device check |
 
 ## 12. Glossary
 [CONTEXT.md](../../../CONTEXT.md): learner, collection, web-page source (a table source is a link source too).

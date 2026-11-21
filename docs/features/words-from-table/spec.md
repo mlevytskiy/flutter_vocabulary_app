@@ -19,6 +19,7 @@ Committed approach (owner, 2026-11-21): "From web link" recognises a table — a
 - Decision (owner, 2026-11-21): tables have their own logic, not the PDF path; a column dialog for word / translation / definition / context; all rows imported.
 - Decision (owner proxy T1–T12, 2026-11-21): this replaces LINK-AC-02 for Sheets (a Sheet no longer opens as a PDF); Excel files are out; the column choice is not remembered; empty translations stay empty (no machine translation, as Quizlet); at most 1 000 rows, cells cut at 500 characters, files up to 5 MB; the source is a link source keyed by the Google file id or the cleaned address; the Google Translate export is recognised and pre-filled.
 - Decision (owner proxy Q8): no KPIs; no remembered mapping.
+- Decision (critic resolution, 2026-11-21): tables get their own 5 MB message; the words-from-link spec notes that Sheets left its §2 promise of the highlight flow, LINK-AC-02, the LINK-AC-06 text for Sheets and LINK-AC-17 for Excel/CSV files on Drive.
 
 ## 2. Goals
 
@@ -51,7 +52,7 @@ Committed approach (owner, 2026-11-21): "From web link" recognises a table — a
 ### AC-01 (US-01) — happy
 **Given** a Google Sheet shared "Anyone with the link" (also a published-sheet CSV link, a Drive link to a Google Sheet, or any link whose download is CSV)
 **When** the learner pastes it in "From web link" and taps Next
-**Then** after "Opening link…" the "Words from table" dialog opens for that table — the tab the link names, else the first — and the PDF import does not open (this replaces LINK-AC-02 for Sheets)
+**Then** after "Opening link…" the "Words from table" dialog opens for that table — the tab the link names (in its address or after #), else the first — and the PDF import does not open (this replaces LINK-AC-02 for Sheets); a Drive link counts as a Sheet when Google points it to the spreadsheet; Drive PDF, Doc and Slides links work exactly as before
 
 ### AC-02 (US-02) — happy
 **Given** the "Words from table" dialog
@@ -66,7 +67,7 @@ Committed approach (owner, 2026-11-21): "From web link" recognises a table — a
 ### AC-04 (US-01) — domain invariant
 **Given** a table with rows without a word, repeated words (any letter case) and words already in the collection
 **When** it is imported
-**Then** those rows are left out, the results dialog says "N rows skipped: already in the collection, repeated or without a word", and if nothing is left it says "No new words in this table."; a line break inside a cell becomes "; " and a cell longer than 500 characters is cut to 500 ending in "…"
+**Then** those rows are left out, the results dialog says "N rows skipped: already in the collection, repeated, without a word or in another language", and if nothing is left it says "No new words in this table."; a line break inside a cell becomes "; " and a cell longer than 500 characters is cut to 500 ending in "…"
 
 ### AC-05 (US-03) — happy
 **Given** a Google Translate "Saved" export (two language columns and two text columns, English and Ukrainian in either direction, with or without a header)
@@ -76,12 +77,12 @@ Committed approach (owner, 2026-11-21): "From web link" recognises a table — a
 ### AC-06 (US-04) — error
 **Given** a Google Sheet not shared with "Anyone with the link"
 **When** the learner opens its link
-**Then** the app says "This sheet isn't shared with 'Anyone with the link'. Share it that way and try again."
+**Then** the app says "This sheet isn't shared with 'Anyone with the link'. Share it that way and try again." — also for a published sheet link that no longer opens (this replaces the LINK-AC-06 text for Sheets)
 
 ### AC-07 (US-04) — error
 **Given** a link to an Excel file, a table over 5 MB, a table of more than 1 000 rows, or a table with no rows
 **When** the learner opens it
-**Then** respectively: "This is an Excel file. Save it as Google Sheets or CSV and share that link."; the too-large message of LINK-AC-07; only the first 1 000 rows are read with the note "Only the first 1 000 rows are read"; "No rows to read in this table."
+**Then** respectively: "This is an Excel file. Save it as Google Sheets or CSV and share that link."; "This table is too large. The largest accepted is 5 MB."; only the first 1 000 rows are read, with "Only the first 1 000 rows are read" at the top of the results dialog; "No rows to read in this table."
 
 ### AC-08 (US-01) — domain invariant
 **Given** CSV with quoted cells holding commas, quotes or line breaks, a byte-order mark, and comma, semicolon or tab separators
@@ -91,7 +92,7 @@ Committed approach (owner, 2026-11-21): "From web link" recognises a table — a
 ### AC-09 (US-01) — cross-context
 **Given** the same Google Sheet imported twice into one collection, once by its edit link and once by a Drive link
 **When** each Done adds words
-**Then** both join one source named after the sheet (its file name as Google sends it, else the site's host), shown as a link source (link badge, opens in the browser) and never published or exported (LINK-AC-12, LINK-AC-13, LINK-AC-14)
+**Then** both join one source named after the sheet (the file name Google sends, without ".csv" and without the tab name after " - ", else the site's host), a table source, shown as a link source (link badge, opens in the browser) and never published or exported (LINK-AC-12, LINK-AC-13, LINK-AC-14)
 
 ### AC-10 (US-01) — authorization
 **Given** a table link
