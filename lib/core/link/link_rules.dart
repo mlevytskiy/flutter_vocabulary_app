@@ -311,6 +311,20 @@ String? _publishedSheetId(Uri uri) {
 /// True when [uri] is a published Google sheet (`/spreadsheets/d/e/<id>/pub`).
 bool isPublishedSheet(Uri uri) => _publishedSheetId(uri) != null;
 
+/// The page to open for a published sheet — `pubhtml`, keeping gid and
+/// single — or null for any other link (words-from-table review-7). The CSV
+/// address ([googleTableUri]) is only for fetching.
+Uri? publishedSheetPage(Uri uri) {
+  final pub = _publishedSheetId(uri);
+  if (pub == null) return null;
+  final gid = _gid(uri);
+  final single = uri.queryParameters['single'];
+  final page = Uri.parse('https://docs.google.com/spreadsheets/d/e/$pub/pubhtml');
+  return gid == null && single == null
+      ? page
+      : page.replace(queryParameters: {if (gid != null) 'gid': gid, if (single != null) 'single': single});
+}
+
 /// The CSV address of a Google Sheets link — `export?format=csv` with the
 /// gid from the query or the `#gid=` fragment — or of a published sheet —
 /// `pub?output=csv`, keeping gid and single. Null for any other link.

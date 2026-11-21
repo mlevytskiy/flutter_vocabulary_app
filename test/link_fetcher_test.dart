@@ -506,6 +506,14 @@ void main() {
       expect(client.seen.first.queryParameters, {'output': 'csv', 'gid': '3', 'single': 'true'});
     });
 
+    test('review-7: a published sheet keeps its pubhtml page (with gid), not the CSV address', () async {
+      final r = await fetcher()
+          .probe(Uri.parse('https://docs.google.com/spreadsheets/d/e/$_pubId/pub?output=csv&gid=3'));
+      expect((r as LinkTable).keepUrl, 'https://docs.google.com/spreadsheets/d/e/$_pubId/pubhtml?gid=3');
+      final page = await fetcher().probe(Uri.parse('https://docs.google.com/spreadsheets/d/e/$_pubId/pubhtml'));
+      expect((page as LinkTable).keepUrl, 'https://docs.google.com/spreadsheets/d/e/$_pubId/pubhtml');
+    });
+
     test('a published sheet that no longer opens is not shared', () async {
       final r = await fetcher().probe(Uri.parse('https://docs.google.com/spreadsheets/d/e/$_gonePub/pubhtml'));
       expect((r as LinkFailure).kind, LinkFailureKind.sheetNotShared);

@@ -46,7 +46,8 @@ final class LinkPdf extends LinkProbe {
 /// A table (CSV): its [bytes], a [name] (the file name without `.csv` and,
 /// for a Sheet, without its ` - <tab>` part; else the host) and the address a
 /// source keeps ([keepUrl]: `https://docs.google.com/spreadsheets/d/<id>` for
-/// a Sheet, else the final address) and the response's [charset] (the
+/// a Sheet, the `…/pubhtml` page with its gid for a published sheet, else the
+/// final address) and the response's [charset] (the
 /// content-type's `charset=`, null when it names none).
 final class LinkTable extends LinkProbe {
   const LinkTable(this.bytes, this.name, this.keepUrl, {this.charset});
@@ -212,7 +213,7 @@ class _Run {
     final googleKind = googleFileKind(link);
     final published = googleTableUri(link) != null && googleId == null;
     var keepGoogle = googleId == null ? null : canonicalGoogleUrl(googleId, googleKind!);
-    if (published) keepGoogle = googleTableUri(link).toString();
+    if (published) keepGoogle = publishedSheetPage(link).toString();
     // A Sheet (or published sheet) is fetched as CSV; a Drive file becomes one
     // when Google points it to a spreadsheet (ADR-0001).
     var sheet = googleKind == GoogleFileKind.spreadsheets || published;
