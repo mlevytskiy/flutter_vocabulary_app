@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -252,7 +253,12 @@ Future<void> _runTable({
   required void Function(String) say,
 }) async {
   final startedIn = currentCollectionId();
-  final data = readCsvTable(utf8.decode(table.bytes, allowMalformed: true));
+  // A table over 64 KB (up to 5 MB) is read in an isolate (compute), off the
+  // UI thread; a smaller one reads faster than an isolate starts.
+  final data = table.bytes.length < linkTableIsolateBytes
+      ? readLinkTable(table.bytes)
+      : await compute(readLinkTable, table.bytes);
+  if (!context.mounted) return;
   if (data.rows.isEmpty) {
     say(LinkImportMessages.noRows);
     return;
@@ -287,6 +293,13 @@ Future<void> _runTable({
     addTableWords?.call(words, source, row);
   }
 }
+
+/// From this many bytes a table is read in an isolate.
+const linkTableIsolateBytes = 64 * 1024;
+
+/// [bytes] of a table download read as a table; top level so [compute]
+/// can run it in an isolate.
+TableData readLinkTable(Uint8List bytes) => readCsvTable(utf8.decode(bytes, allowMalformed: true));
 
 /// The clean text of paragraphs [from]–[to] (1-based), a blank line between
 /// paragraphs, as a PDF's pages.

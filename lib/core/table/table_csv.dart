@@ -3,7 +3,12 @@
 
 /// A table read from CSV text.
 class TableData {
-  const TableData({required this.rows, required this.truncated, required this.separator});
+  const TableData({
+    required this.rows,
+    required this.truncated,
+    required this.separator,
+    this.columnsCut = false,
+  });
 
   /// Every row has the same number of cells.
   final List<List<String>> rows;
@@ -13,6 +18,10 @@ class TableData {
 
   /// The separator found: `,` `;` or a tab.
   final String separator;
+
+  /// True when a row had more than [maxTableColumns] cells and the rest were
+  /// dropped.
+  final bool columnsCut;
 }
 
 /// At most 1 000 data rows plus one row for a header, so 1 001 rows are kept.
@@ -21,11 +30,15 @@ class TableData {
 /// consumer that wants 1 000 drops the last.
 const maxTableRows = 1001;
 
+/// At most 50 columns are read; the cells after them are dropped.
+const maxTableColumns = 50;
+
 /// The longest text kept from one cell (the "…" counts).
 const maxCellChars = 500;
 
 /// Reads CSV [text]: strips a BOM, detects the separator, honours quotes,
-/// skips blank lines, pads short rows, cuts at [maxTableRows] rows.
+/// skips blank lines, pads short rows, cuts at [maxTableRows] rows and
+/// [maxTableColumns] columns.
 TableData readCsvTable(String text) {
   if (text.startsWith('﻿')) text = text.substring(1);
   final separator = _detectSeparator(text);
@@ -33,7 +46,12 @@ TableData readCsvTable(String text) {
   final truncated = all.length > maxTableRows;
   final rows = truncated ? all.sublist(0, maxTableRows) : all;
   var width = 0;
+  var columnsCut = false;
   for (final r in rows) {
+    if (r.length > maxTableColumns) {
+      r.removeRange(maxTableColumns, r.length);
+      columnsCut = true;
+    }
     if (r.length > width) width = r.length;
   }
   for (final r in rows) {
@@ -41,7 +59,7 @@ TableData readCsvTable(String text) {
       r.add('');
     }
   }
-  return TableData(rows: rows, truncated: truncated, separator: separator);
+  return TableData(rows: rows, truncated: truncated, separator: separator, columnsCut: columnsCut);
 }
 
 /// A cell as text: line breaks become "; ", trimmed, cut to 500 characters

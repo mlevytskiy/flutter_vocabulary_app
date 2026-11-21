@@ -65,6 +65,18 @@ void main() {
     expect(cut.truncated, true);
   });
 
+  test('review-5: at most 50 columns are read, extra cells dropped and flagged', () {
+    String line(int n, String p) => List.generate(n, (i) => '$p$i').join(',');
+    final ok = readCsvTable('${line(50, 'h')}\n${line(50, 'v')}\n');
+    expect(ok.rows.first.length, 50);
+    expect(ok.columnsCut, false);
+    final cut = readCsvTable('${line(50, 'h')}\n${line(51, 'v')}\n');
+    expect(maxTableColumns, 50);
+    expect(cut.rows.map((r) => r.length), [50, 50]);
+    expect(cut.rows.last.last, 'v49');
+    expect(cut.columnsCut, true);
+  });
+
   group('cellText', () {
     test('folds line breaks to "; " and trims', () {
       expect(cellText('  a\r\nb\nc  '), 'a; b; c');

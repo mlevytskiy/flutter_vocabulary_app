@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show Directory, HttpOverrides;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -247,6 +248,16 @@ void main() {
       expect(find.text('Words from table'), findsNothing);
     });
   }
+
+  test('review-5: a table over 64 KB reads in an isolate, at most 50 columns', () async {
+    final line = List.generate(60, (i) => 'c$i').join(',');
+    final bytes = Uint8List.fromList(utf8.encode(List.filled(400, line).join('\n')));
+    expect(bytes.length, greaterThan(linkTableIsolateBytes));
+    final data = await compute(readLinkTable, bytes);
+    expect(data.rows.length, 400);
+    expect(data.rows.first.length, 50);
+    expect(data.columnsCut, isTrue);
+  });
 
   test('the texts are the spec\'s', () {
     expect(LinkImportMessages.noRows, 'No rows to read in this table.');
