@@ -15,7 +15,7 @@ No new package is allowed (CLAUDE.md rule 5); cells may hold quotes, separators 
 2. **The `csv` package** — tested, but a new package needs the owner's approval for a few dozen lines of code.
 
 ## Decision outcome
-**Chosen:** option 1. Separator from the first 5 lines (the one giving the most consistent column count among `,` `;` tab); header guessed when the first row has no Cyrillic and differs in kind from the rows below or matches known names (word, term, english, translation, ukrainian, definition, meaning, context, example, sentence); Cyrillic share ≥ 50% → translation; language columns (values only language names/codes) are never guessed.
+**Chosen:** option 1. Separator from the first 5 lines (the one giving the most consistent column count among `,` `;` tab); header guessed when the first row has no Cyrillic and differs in kind from the rows below or matches at least two known names (word, term, english, translation, ukrainian, definition, meaning, context, example, sentence; review-6); Cyrillic share ≥ 50% → translation; language columns (values only language names/codes, or their shape: 5+ rows of at most 10 short repeated values; review-2) are never guessed; in a Translate export each row's language columns decide which side is English (review-1).
 
 ## Consequences
 + No package, fully testable. − Exotic CSV dialects (other quote chars) aren't supported.

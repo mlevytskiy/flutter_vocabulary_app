@@ -31,6 +31,14 @@ void main() {
     });
   });
 
+  group('review-6: one header name is not enough over data', () {
+    test('a single name over a data-like row is no header; two names are', () {
+      expect(guessHeader(readCsvTable('example,приклад\nhouse,дім')), false);
+      expect(guessHeader(readCsvTable('word,translation\nhouse,дім')), true);
+      expect(guessHeader(readCsvTable('Term,Notes\ncat,a pet\ndog,a friend')), false);
+    });
+  });
+
   group('isLanguageColumn', () {
     test('only language names or codes', () {
       expect(isLanguageColumn(['English', 'Ukrainian', 'Українська']), true);

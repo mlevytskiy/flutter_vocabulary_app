@@ -21,7 +21,7 @@ typedef TableCandidates = ({
   int skippedOtherLanguage,
 });
 
-const _wordNames = {'word', 'term', 'english', 'en', 'phrase'};
+const _wordNames = {'word', 'term', 'english', 'en', 'phrase', 'слово'};
 const _translationNames = {'translation', 'ukrainian', 'uk', 'переклад'};
 const _definitionNames = {'definition', 'meaning'};
 const _contextNames = {'context', 'example', 'sentence'};
@@ -85,20 +85,25 @@ List<List<String>> _body(TableData d, bool header) =>
 List<String> _column(List<List<String>> rows, int c) =>
     [for (final r in rows) if (c < r.length && r[c].trim().isNotEmpty) r[c]];
 
-/// True when the first row looks like a header: it names a known column, or
-/// it has no Cyrillic and differs in kind from the rows below (a column that
-/// is Cyrillic or numeric below but not in the first row).
+/// True when the first row looks like a header: it names two known columns,
+/// or it has no Cyrillic and differs in kind from the rows below (a column
+/// that is Cyrillic or numeric below but not in the first row). A language
+/// name over a language column makes it an export's data row.
 bool guessHeader(TableData data) {
   if (data.rows.isEmpty) return false;
   final first = data.rows.first;
   final below = data.rows.sublist(1);
   // A language name over more language names is data (a Google Translate
   // export without a header, AC-05), not a header name.
+  // One name alone can be a data cell ("example" over a Cyrillic cell), so
+  // two names make a header; one only with the kind rule below.
+  var names = 0;
   for (var c = 0; c < first.length; c++) {
     if (_knownHeaderNames.contains(_norm(first[c])) && !isLanguageColumn([first[c], ..._column(below, c)])) {
-      return true;
+      names++;
     }
   }
+  if (names >= 2) return true;
   // A language name over a language column is an export's first data row.
   for (var c = 0; c < first.length; c++) {
     final values = _column(below, c);
