@@ -117,6 +117,8 @@ Notes: tapping a PDF source's picture opens the PDF in a plain full-screen viewe
 
 Words from web link (owner Maksym via an owner proxy, 2026-11-20; docs/features/words-from-link): a 5th speed-dial item "From web link" (`Icons.link`, new slot `AppDecor.dialLink`) after "From PDF"; a link dialog "Words from web link" (paste field, clipboard prefill, Paste, Close, Next); an "Opening link…" progress dialog with Cancel; the PDF settings dialog's web-page mode "Words from web page" with a Paragraphs range; a full-screen text highlight view (the PDF view's bars, paragraphs, headings in the title style, highlights in `AppDecor.pdfHighlight`); a web-page source tile (link badge, no picture) and a Collections link badge; Notes opens a web-page source in the browser and downloads a link PDF again into the plain viewer. A web page's Get words progress dialog reads "Picking words from the page…" (the PDF's stays "Picking words from the PDF…"; review 2026-11-21).
 
+Words from table (owner Maksym via an owner proxy, 2026-11-21; docs/features/words-from-table): a 'Words from table' dialog after a table link opens (the sheet name, a preview of the first 5 rows, a 'First row is a header' switch, Word / Translation / Definition / Context choices, Import N words, Close), styled like the PDF settings dialog; the results dialog's table variant with the sheet name, an 'Only the first 1 000 rows are read' line and the skip line.
+
 ## Rule 5 — approved domain models and packages
 
 `Exercise` by learn-part-step-1; `WordGroup`, `StoryRun`, `StoryStep` and `WordPair.rowId` by mnemonic-story, ADR-0003; `FilmDialogue`, `WordGroup.dialogueId`,

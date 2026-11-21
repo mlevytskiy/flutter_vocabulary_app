@@ -64,9 +64,15 @@ List<String> _column(List<List<String>> rows, int c) =>
 bool guessHeader(TableData data) {
   if (data.rows.isEmpty) return false;
   final first = data.rows.first;
-  if (first.any((c) => _knownHeaderNames.contains(_norm(c)))) return true;
-  if (first.any(_cyrillic.hasMatch)) return false;
   final below = data.rows.sublist(1);
+  // A language name over more language names is data (a Google Translate
+  // export without a header, AC-05), not a header name.
+  for (var c = 0; c < first.length; c++) {
+    if (_knownHeaderNames.contains(_norm(first[c])) && !isLanguageColumn([first[c], ..._column(below, c)])) {
+      return true;
+    }
+  }
+  if (first.any(_cyrillic.hasMatch)) return false;
   for (var c = 0; c < first.length; c++) {
     final values = _column(below, c);
     if (values.isEmpty) continue;

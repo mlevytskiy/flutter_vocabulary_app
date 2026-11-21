@@ -20,6 +20,15 @@ void main() {
       expect(guessHeader(t([['Lemma', 'Gloss'], ['cat', 'кіт'], ['dog', 'пес']])), true);
       expect(guessHeader(t([['cat', 'dog'], ['mouse', 'bird']])), false);
     });
+    test('AC-05: a language name in a language column is not a header name', () {
+      expect(
+          guessHeader(t([
+            ['English', 'Ukrainian', 'harbour', 'гавань'],
+            ['Ukrainian', 'English', 'приплив', 'tide'],
+          ])),
+          false);
+      expect(guessHeader(t([['English', 'Ukrainian'], ['cat', 'кіт']])), true);
+    });
   });
 
   group('isLanguageColumn', () {
