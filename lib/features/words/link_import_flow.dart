@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
@@ -18,6 +17,7 @@ import '../../core/pdf/pdf_text_rules.dart';
 import '../../core/providers.dart';
 import '../../core/table/table_columns.dart';
 import '../../core/table/table_csv.dart';
+import '../../core/table/table_text.dart';
 import 'pdf_import_flow.dart';
 import 'subtitle_import_flow.dart' show SubtitleFilmRow;
 import 'widgets/link_dialog.dart';
@@ -255,9 +255,10 @@ Future<void> _runTable({
   final startedIn = currentCollectionId();
   // A table over 64 KB (up to 5 MB) is read in an isolate (compute), off the
   // UI thread; a smaller one reads faster than an isolate starts.
+  final download = (bytes: table.bytes, charset: table.charset);
   final data = table.bytes.length < linkTableIsolateBytes
-      ? readLinkTable(table.bytes)
-      : await compute(readLinkTable, table.bytes);
+      ? readLinkTable(download)
+      : await compute(readLinkTable, download);
   if (!context.mounted) return;
   // A header alone has no rows to read either.
   if (data.rows.isEmpty || (data.rows.length == 1 && guessHeader(data))) {
@@ -298,9 +299,11 @@ Future<void> _runTable({
 /// From this many bytes a table is read in an isolate.
 const linkTableIsolateBytes = 64 * 1024;
 
-/// [bytes] of a table download read as a table; top level so [compute]
-/// can run it in an isolate.
-TableData readLinkTable(Uint8List bytes) => readCsvTable(utf8.decode(bytes, allowMalformed: true));
+/// A table download's bytes, decoded by its charset (else guessed,
+/// [decodeTableBytes]), read as a table; top level so [compute] can run it
+/// in an isolate.
+TableData readLinkTable(({Uint8List bytes, String? charset}) download) =>
+    readCsvTable(decodeTableBytes(download.bytes, download.charset));
 
 /// The clean text of paragraphs [from]–[to] (1-based), a blank line between
 /// paragraphs, as a PDF's pages.

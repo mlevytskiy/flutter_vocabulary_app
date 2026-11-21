@@ -462,6 +462,13 @@ void main() {
       expect(client.seen.single.queryParameters, {'format': 'csv', 'gid': '42'});
     });
 
+    test('review-3: the response charset is carried, null when none is named', () async {
+      final r = await fetcher().probe(Uri.parse('https://docs.google.com/spreadsheets/d/$_sheetId/edit'));
+      expect((r as LinkTable).charset, 'utf-8');
+      final plain = await fetcher().probe(Uri.parse('https://example.com/list'));
+      expect((plain as LinkTable).charset, isNull);
+    });
+
     test('the gid can come from the query', () async {
       await fetcher().probe(Uri.parse('https://docs.google.com/spreadsheets/d/$_sheetId/edit?gid=7'));
       expect(client.seen.single.queryParameters, {'format': 'csv', 'gid': '7'});

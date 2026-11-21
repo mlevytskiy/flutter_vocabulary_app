@@ -46,12 +46,14 @@ final class LinkPdf extends LinkProbe {
 /// A table (CSV): its [bytes], a [name] (the file name without `.csv` and,
 /// for a Sheet, without its ` - <tab>` part; else the host) and the address a
 /// source keeps ([keepUrl]: `https://docs.google.com/spreadsheets/d/<id>` for
-/// a Sheet, else the final address).
+/// a Sheet, else the final address) and the response's [charset] (the
+/// content-type's `charset=`, null when it names none).
 final class LinkTable extends LinkProbe {
-  const LinkTable(this.bytes, this.name, this.keepUrl);
+  const LinkTable(this.bytes, this.name, this.keepUrl, {this.charset});
   final Uint8List bytes;
   final String name;
   final String keepUrl;
+  final String? charset;
 }
 
 /// An HTML page at [finalUrl], to be read in the hidden WebView within the
@@ -272,7 +274,8 @@ class _Run {
         _pageTimer.cancel(); // a download has the download limit
         final all = await _readAll(BytesBuilder(copy: false), f.maxTableBytes);
         if (all == null) return const LinkFailure(LinkFailureKind.tableTooLarge);
-        return LinkTable(all, _tableName(disposition, link, sheet: sheet), keepGoogle ?? url.toString());
+        return LinkTable(all, _tableName(disposition, link, sheet: sheet), keepGoogle ?? url.toString(),
+            charset: _charset.firstMatch(type)?.group(1)?.trim());
       }
 
       final bytes = BytesBuilder(copy: false);
@@ -370,6 +373,8 @@ String _name(String? disposition, Uri url) {
   if (segs.isNotEmpty) return segs.last;
   return url.host;
 }
+
+final _charset = RegExp(r'charset\s*=\s*([^;]+)');
 
 final _csvEnd = RegExp(r'\.csv$', caseSensitive: false);
 

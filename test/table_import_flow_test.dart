@@ -225,6 +225,18 @@ void main() {
     expect(find.text('Words from table'), findsNothing);
   });
 
+  testWidgets('review-3: a windows-1251 table is read by its charset', (tester) async {
+    await pumpHost(tester);
+    // "Word,Translation\ntide,приплив" with the Cyrillic in windows-1251.
+    fetcher.answer = LinkTable(
+        Uint8List.fromList([...ascii.encode('Word,Translation\ntide,'), 0xEF, 0xF0, 0xE8, 0xEF, 0xEB, 0xE8, 0xE2]),
+        'Teacher words',
+        sheetCanonical,
+        charset: 'windows-1251');
+    await openLink(tester);
+    expect(find.text('приплив'), findsWidgets);
+  });
+
   testWidgets('review-8: a header with no rows under it says there are no rows', (tester) async {
     await pumpHost(tester);
     fetcher.answer = table('Word,Translation\n');
@@ -261,7 +273,7 @@ void main() {
     final line = List.generate(60, (i) => 'c$i').join(',');
     final bytes = Uint8List.fromList(utf8.encode(List.filled(400, line).join('\n')));
     expect(bytes.length, greaterThan(linkTableIsolateBytes));
-    final data = await compute(readLinkTable, bytes);
+    final data = await compute(readLinkTable, (bytes: bytes, charset: null));
     expect(data.rows.length, 400);
     expect(data.rows.first.length, 50);
     expect(data.columnsCut, isTrue);

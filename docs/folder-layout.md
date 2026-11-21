@@ -179,6 +179,8 @@ lib/
                                 checks, {title, paragraphs, headings})
                                 link_import_messages.dart (LinkImportMessages: what the learner reads)
     table/                      (words-from-table) table import logic, no widgets:
+                                table_text.dart (pure: download bytes to text by charset or guess,
+                                UTF-8 / UTF-16 / Windows-1251 / Latin-1)
                                 table_csv.dart (pure: CSV text to rows, quotes, delimiters, BOM)
                                 table_columns.dart (pure: guess the word / translation columns and
                                 header, build word candidates)
