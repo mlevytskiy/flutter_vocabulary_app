@@ -102,6 +102,22 @@ void main() {
       expect(r.skippedOtherLanguage, 2);
       expect(r.skipped, 0);
     });
+    test('review-1: each row is decided by its own language columns', () {
+      final data = t([
+        ['German', 'Ukrainian', 'Haus', 'будинок'],
+        ['Russian', 'English', 'дом', 'house'],
+        ['English', 'Russian', 'cat', 'кот'],
+        ['Ukrainian', 'English', 'приплив', 'tide'],
+        ['English', 'Ukrainian', 'harbour', 'гавань'],
+        ['англійська', 'українська', 'moon', 'місяць'],
+        ['uk', 'en', 'зірка', 'star'],
+      ]);
+      final cols = guessColumns(data, false);
+      final r = tableCandidates(data, cols, false, const []);
+      expect(r.candidates.map((c) => (c.word, c.translation)),
+          [('tide', 'приплив'), ('harbour', 'гавань'), ('moon', 'місяць'), ('star', 'зірка')]);
+      expect(r.skippedOtherLanguage, 3);
+    });
   });
 
   group('tableCandidates', () {

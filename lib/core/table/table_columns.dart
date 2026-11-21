@@ -38,6 +38,9 @@ const _languages = {
   'en', 'uk', 'ua', 'ukr', 'eng', 'ru', 'de', 'fr', 'es', 'it', 'pl', 'pt', 'cs', 'nl',
 };
 
+const _englishNames = {'english', 'en', 'eng', 'англійська', 'английский'};
+const _ukrainianNames = {'ukrainian', 'uk', 'ua', 'ukr', 'українська', 'украинский'};
+
 final _cyrillic = RegExp(r'[Ѐ-ӿ]');
 final _latin = RegExp(r'[A-Za-zÀ-ɏ]');
 final _number = RegExp(r'^[\d\s.,:;/-]+$');
@@ -184,9 +187,10 @@ TableColumns guessColumns(TableData data, bool header) {
 
 /// The words to import: rows without a word, repeats (trimmed, any case) and
 /// words already in the collection are counted in `skipped`; in a Google
-/// Translate export the side in English is the word and the side in
-/// Ukrainian the translation, per row, and rows in other languages are
-/// counted in `skippedOtherLanguage` (AC-05). At most 1 000 data rows.
+/// Translate export each row's language columns decide: the cell whose
+/// language says English is the word and the one saying Ukrainian the
+/// translation; a row whose pair is not English + Ukrainian is counted in
+/// `skippedOtherLanguage` (AC-05). At most 1 000 data rows.
 TableCandidates tableCandidates(
   TableData data,
   TableColumns columns,
@@ -200,6 +204,7 @@ TableCandidates tableCandidates(
   var other = 0;
 
   final text = _textColumns(data, header);
+  final langs = _languageColumns(data, header);
   final exportPair = isTranslateExport(data, header) &&
       columns.word != null &&
       columns.translation != null &&
@@ -211,19 +216,19 @@ TableCandidates tableCandidates(
     var w = columns.word;
     var tr = columns.translation;
     if (exportPair) {
-      final a = cell(r, w), b = cell(r, tr);
-      if (a.isEmpty && b.isEmpty) {
+      if (cell(r, text[0]).isEmpty && cell(r, text[1]).isEmpty) {
         skipped++;
         continue;
       }
-      bool ukr(String s) => _cyrillicShare(s) >= 0.5;
-      bool eng(String s) => _hasLatin(s) && _cyrillicShare(s) < 0.5;
-      if (eng(a) && ukr(b)) {
-        // as mapped
-      } else if (ukr(a) && eng(b)) {
-        final x = w;
-        w = tr;
-        tr = x;
+      // The n-th language column names the language of the n-th text
+      // column; the row's own pair decides which side is the word.
+      final a = _norm(cell(r, langs[0])), b = _norm(cell(r, langs[1]));
+      if (_englishNames.contains(a) && _ukrainianNames.contains(b)) {
+        w = text[0];
+        tr = text[1];
+      } else if (_ukrainianNames.contains(a) && _englishNames.contains(b)) {
+        w = text[1];
+        tr = text[0];
       } else {
         other++;
         continue;
