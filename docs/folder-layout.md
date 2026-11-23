@@ -96,6 +96,8 @@ lib/
                                 dictionary_service.dart (definition-mode: POST /define on the Worker)
                                 pdf_words_service.dart (words-from-pdf: POST /pdf/words on the Worker with
                                 the pages' text, highlights, rules, level, maximum; maps errors to messages)
+                                ai_words_service.dart (words-from-ai: POST /words/generate on the Worker
+                                with topic, count, level, collection words; AiWordsMessages)
                                 new_user_trial.dart (new-user-trial: moves the documents dir and
                                 every preference to new_user_backup/ in the support dir, and back)
                                 source_photo_store.dart (the kept 1600 px photo files under
@@ -226,6 +228,8 @@ lib/
                                       settings dialog → highlight view → progress → results → Done
                                             (adds rows and the PDF source to the collection it started in;
                                       the source's url keeps a file:// link to the picked file)
+      ai_words_flow.dart              (words-from-ai) runAiWordsImport: Generate words with AI dialog →
+                                      progress → PDF results dialog → Done (rows with AI contexts)
       link_import_flow.dart           (words-from-link) runLinkImport: link dialog → Opening link… →
                                       PDF import from bytes, or page settings → text view → progress →
                                       results → Done (web-page source joined by cleaned address);
@@ -295,6 +299,7 @@ lib/
                                         translation columns, header row, row range
         link_opening_dialog.dart        "Opening link…" progress with Cancel
         link_text_view.dart             full-screen text highlight view of a web page's paragraphs
+        ai_words_dialog.dart            "Generate words with AI": topic, how many words, level
         pdf_progress_dialog.dart        showPdfProgressDialog while the Worker picks the words
         words_speed_dial.dart      the FAB (flutter_speed_dial stays); "From subtitles" dark grey
                                         with the captions icon; it shares the Scaffold's floating-button

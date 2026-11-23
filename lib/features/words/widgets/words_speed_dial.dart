@@ -10,9 +10,13 @@ import 'quizlet_logo_icon.dart';
 /// (words-from-pdf, red in Classic), from a web link (words-from-link, teal in
 /// Classic) or from a
 /// Quizlet set (import-from-quizlet, blue, in Screenshot's old place).
+/// Nearest the + button (the first children): "Add new word" and
+/// "Generate words with AI" (words-from-ai, owner 2026-11-23).
 /// Settings is not here -- it has its own bottom-left button on the screen
 /// (task-13), so this dial carries the capture actions only.
 class WordsSpeedDial extends StatelessWidget {
+  final VoidCallback onAddWord;
+  final VoidCallback onGenerateWords;
   final VoidCallback onTakePhoto;
   final VoidCallback onFromSubtitles;
   final VoidCallback onFromPdf;
@@ -21,6 +25,8 @@ class WordsSpeedDial extends StatelessWidget {
 
   const WordsSpeedDial({
     super.key,
+    required this.onAddWord,
+    required this.onGenerateWords,
     required this.onTakePhoto,
     required this.onFromSubtitles,
     required this.onFromPdf,
@@ -46,6 +52,20 @@ class WordsSpeedDial extends StatelessWidget {
       elevation: 8.0,
       shape: const CircleBorder(),
       children: [
+        SpeedDialChild(
+          child: const Icon(Icons.edit),
+          label: 'Add new word',
+          backgroundColor: decor.dialAddWord,
+          foregroundColor: decor.onDial,
+          onTap: onAddWord,
+        ),
+        SpeedDialChild(
+          child: const Icon(Icons.auto_awesome),
+          label: 'Generate words with AI',
+          backgroundColor: decor.dialAiWords,
+          foregroundColor: decor.onDial,
+          onTap: onGenerateWords,
+        ),
         SpeedDialChild(
           child: const Icon(Icons.camera_alt),
           label: 'Get words from photo',

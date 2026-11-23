@@ -33,6 +33,7 @@ import 'photo_panel/photo_panel.dart';
 import 'photo_panel/photo_panel_host.dart';
 import 'photo_panel/photos_with_words.dart';
 import 'photo_panel/row_jump.dart';
+import 'ai_words_flow.dart';
 import 'link_import_flow.dart';
 import 'pdf_import_flow.dart';
 import 'quizlet_import_flow.dart';
@@ -803,6 +804,40 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
         },
       );
 
+  /// words-from-ai AC-01: the "Add new word" speed-dial item. The list keeps a
+  /// blank row at its end (one is added when the last row has a word); it is
+  /// scrolled into view and its Word field takes focus, so the keyboard shows.
+  /// Drag mode has no fields, so it is turned off first.
+  Future<void> _addNewWord() async {
+    if (ref.read(dragModeProvider)) ref.read(dragModeProvider.notifier).toggle();
+    _checkAndAddNewPair();
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _wordFocusNodes.isEmpty) return;
+    final last = _wordPairs.length - 1;
+    await jumpToRow(_listScroll, last, _rowKeyOrNull);
+    if (!mounted || last >= _wordFocusNodes.length) return;
+    _wordFocusNodes[last].requestFocus();
+  }
+
+  /// words-from-ai AC-02–AC-06: the "Generate words with AI" speed-dial item.
+  /// Kept words are appended at the end of the list, each with its example
+  /// as an AI context; a late Done goes to the collection Generate started in.
+  Future<void> _generateWordsWithAi() => runAiWordsImport(
+        context: context,
+        ref: ref,
+        currentCollectionId: () => ref.read(wordsProvider).value?.collectionId,
+        collectionWords: _pdfCollectionWords,
+        addWords: (words, row) {
+          if (!mounted) return;
+          _addWordsFromPhoto(words, filmRow: row);
+        },
+        addWordsTo: (collectionId, words, row) async {
+          if (!mounted) return;
+          await ref.read(wordsProvider.notifier).addWordsTo(
+              collectionId, [for (final w in words) row(wordPairFromPhoto(w))]);
+        },
+      );
+
   /// words-from-pdf: the "From PDF" speed-dial item. On Done the PDF joins
   /// the session's sources with its first-page picture (or the source of the
   /// same name is reused, keeping its own picture), and the kept words are
@@ -1374,6 +1409,8 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
               child: const Icon(Icons.settings),
             ),
             WordsSpeedDial(
+              onAddWord: _addNewWord,
+              onGenerateWords: _generateWordsWithAi,
               onTakePhoto: _takePhotoForVocabulary,
               onFromSubtitles: _importFromSubtitles,
               onFromPdf: _importFromPdf,

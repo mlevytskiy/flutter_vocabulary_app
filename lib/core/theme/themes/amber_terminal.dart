@@ -50,6 +50,8 @@ final amberTerminal = AppThemeSpec(
         dialQuizlet: const Color(0xFFFF7A3D),
         dialPdf: const Color(0xFFFF5C5C),
         dialLink: const Color(0xFF4DD0E1),
+        dialAddWord: const Color(0xFFFFE57F),
+        dialAiWords: const Color(0xFFB388FF),
         pdfHighlight: const Color(0x66FFB000),
         dialFolder: glow,
         onDial: dark,

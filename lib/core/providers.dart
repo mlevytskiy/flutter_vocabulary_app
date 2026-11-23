@@ -23,6 +23,7 @@ import 'services/google_translate_service.dart';
 import 'services/learn_api_service.dart';
 import 'services/new_user_trial.dart';
 import 'services/pdf_words_service.dart';
+import 'services/ai_words_service.dart';
 import 'services/photo_scaler.dart';
 import 'services/photo_upload_service.dart';
 import 'services/openai_voice_service.dart';
@@ -260,6 +261,10 @@ SubtitleWordsService subtitleWordsService(Ref ref) => SubtitleWordsService();
 /// Word picking from a PDF's page text and highlights, via the Worker (words-from-pdf).
 @Riverpod(keepAlive: true)
 PdfWordsService pdfWordsService(Ref ref) => PdfWordsService();
+
+/// Words on a topic from the AI, via the Worker (words-from-ai).
+@Riverpod(keepAlive: true)
+AiWordsService aiWordsService(Ref ref) => AiWordsService();
 
 /// The checked HTTP probe for a pasted web link (words-from-link L2) and for
 /// opening a link PDF from Notes again (AC-14). Kept alive: a probe read with

@@ -119,6 +119,8 @@ Words from web link (owner Maksym via an owner proxy, 2026-11-20; docs/features/
 
 Words from table (owner Maksym via an owner proxy, 2026-11-21; docs/features/words-from-table): a 'Words from table' dialog after a table link opens (the sheet name, a preview of the first 5 rows, a 'First row is a header' switch, Word / Translation / Definition / Context choices, Import N words, Close), styled like the PDF settings dialog; the results dialog's table variant with the sheet name, an 'Only the first 1 000 rows are read' line and the skip line.
 
+Add new word · Generate words with AI (owner Maksym, 2026-11-23; docs/features/words-from-ai): two new speed-dial items nearest the + button, "Add new word" (`Icons.edit`, new slot `AppDecor.dialAddWord`) and "Generate words with AI" (`Icons.auto_awesome`, new slot `AppDecor.dialAiWords`), each coloured per theme. Add new word scrolls to the blank row at the end of the list and focuses its Word field (turning drag mode off first). Generate words with AI opens a "Generate words with AI" dialog styled like the PDF settings dialog (Topic, How many words 1–50, My English level, a privacy note, Close and Generate), then the PDF progress dialog titled "Generating words…" and the PDF results dialog named after the topic. No new models, no packages.
+
 ## Rule 5 — approved domain models and packages
 
 `Exercise` by learn-part-step-1; `WordGroup`, `StoryRun`, `StoryStep` and `WordPair.rowId` by mnemonic-story, ADR-0003; `FilmDialogue`, `WordGroup.dialogueId`,

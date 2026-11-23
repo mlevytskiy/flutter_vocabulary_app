@@ -87,6 +87,8 @@ void main() {
         tester.pumpWidget(MaterialApp(
           home: Scaffold(
             floatingActionButton: WordsSpeedDial(
+              onAddWord: () {},
+              onGenerateWords: () {},
               onTakePhoto: () {},
               onFromSubtitles: () {},
               onFromPdf: () {},
@@ -102,16 +104,25 @@ void main() {
       await tester.pumpAndSettle();
       final children =
           tester.widget<SpeedDial>(find.byType(SpeedDial)).children;
-      expect(children.map((c) => c.label),
-          ['Get words from photo', 'From subtitles', 'From PDF', 'From web link', 'Import from Quizlet']);
+      // words-from-ai (owner, 2026-11-23): Add new word and Generate words
+      // with AI come first, nearest the + button.
+      expect(children.map((c) => c.label), [
+        'Add new word',
+        'Generate words with AI',
+        'Get words from photo',
+        'From subtitles',
+        'From PDF',
+        'From web link',
+        'Import from Quizlet',
+      ]);
       expect(children.last.backgroundColor, Colors.blue);
-      expect(children.first.backgroundColor, Colors.green);
+      expect(children[2].backgroundColor, Colors.green);
       expect(children.last.foregroundColor, Colors.white);
       // A white Quizlet-like "Q", not a Material icon.
       expect(children.last.child, isA<QuizletLogoIcon>());
       // "From subtitles" is purple with the captions icon (owner, 2026-10-18).
-      expect(children[1].backgroundColor, const Color(0xFF7E57C2));
-      expect((children[1].child! as Icon).icon, Icons.closed_caption);
+      expect(children[3].backgroundColor, const Color(0xFF7E57C2));
+      expect((children[3].child! as Icon).icon, Icons.closed_caption);
     });
 
     testWidgets('choosing it starts the import', (tester) async {

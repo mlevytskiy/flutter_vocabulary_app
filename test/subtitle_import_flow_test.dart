@@ -465,6 +465,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         floatingActionButton: WordsSpeedDial(
+          onAddWord: () {},
+          onGenerateWords: () {},
           onTakePhoto: () {},
           onFromSubtitles: () => tapped = true,
           onFromPdf: () {},

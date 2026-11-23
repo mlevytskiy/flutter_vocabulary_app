@@ -1418,6 +1418,52 @@ final class PdfWordsServiceProvider extends $FunctionalProvider<PdfWordsService,
 
 String _$pdfWordsServiceHash() => r'52f26476bfc4a405ccbf2abdb473a124e3e9587e';
 
+/// Words on a topic from the AI, via the Worker (words-from-ai).
+
+@ProviderFor(aiWordsService)
+final aiWordsServiceProvider = AiWordsServiceProvider._();
+
+/// Words on a topic from the AI, via the Worker (words-from-ai).
+
+final class AiWordsServiceProvider
+    extends $FunctionalProvider<AiWordsService, AiWordsService, AiWordsService>
+    with $Provider<AiWordsService> {
+  /// Words on a topic from the AI, via the Worker (words-from-ai).
+  AiWordsServiceProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'aiWordsServiceProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$aiWordsServiceHash();
+
+  @$internal
+  @override
+  $ProviderElement<AiWordsService> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  AiWordsService create(Ref ref) {
+    return aiWordsService(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AiWordsService value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AiWordsService>(value),
+    );
+  }
+}
+
+String _$aiWordsServiceHash() => r'374dcdb3c9968dadc56879128f7e8e625d41809c';
+
 /// The checked HTTP probe for a pasted web link (words-from-link L2) and for
 /// opening a link PDF from Notes again (AC-14). Kept alive: a probe read with
 /// `ref.read` must not lose its client mid-download; the client is closed

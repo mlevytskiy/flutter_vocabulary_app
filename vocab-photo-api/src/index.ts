@@ -21,6 +21,8 @@ import { subtitleRoutes } from "./subtitles/routes";
 import { subtitleSearchRoutes } from "./subtitles/search";
 import { pdfRoutes } from "./pdf/routes";
 import { deleteOldPdfWindows } from "./pdf/allowance";
+import { generateRoutes } from "./generate/routes";
+import { deleteOldGenerateWindows } from "./generate/allowance";
 import { storyRoutes } from "./story/routes.ts";
 import { namingRoutes } from "./naming/routes.ts";
 import { deleteOldPictures } from "./story/store.ts";
@@ -173,6 +175,7 @@ const ROUTES: RouteDefinition[] = [
   ...subtitleRoutes,
   ...subtitleSearchRoutes,
   ...pdfRoutes,
+  ...generateRoutes,
   ...learnRoutes,
   ...storyRoutes,
   ...namingRoutes,
@@ -224,7 +227,7 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
     // Every clean-up runs even if one fails; a failure is still reported. The sessions one also
     // deletes the finished subtitle import windows; the PDF ones are deleted next to it.
-    const results = await Promise.allSettled([deleteExpiredSessions(env), deleteOldPdfWindows(env), deleteOldPictures(env)]);
+    const results = await Promise.allSettled([deleteExpiredSessions(env), deleteOldPdfWindows(env), deleteOldGenerateWindows(env), deleteOldPictures(env)]);
     for (const result of results) if (result.status === "rejected") throw result.reason;
   },
 };

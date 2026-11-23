@@ -52,6 +52,8 @@ final matcha = AppThemeSpec(
         dialQuizlet: Color(0xFF4F8A8B),
         dialPdf: Color(0xFFB5651D),
         dialLink: Color(0xFF6B7FA3),
+        dialAddWord: Color(0xFF7A8B5C),
+        dialAiWords: Color(0xFFA0607A),
         pdfHighlight: Color(0xFFFFE082),
         dialFolder: honey,
         onDial: Colors.white,

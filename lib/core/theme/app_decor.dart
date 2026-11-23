@@ -45,6 +45,8 @@ class AppDecor extends ThemeExtension<AppDecor> {
     this.dialQuizlet = Colors.blue,
     this.dialPdf = const Color(0xFFD84315),
     this.dialLink = const Color(0xFF00897B),
+    this.dialAddWord = const Color(0xFF5C6BC0),
+    this.dialAiWords = const Color(0xFFAD1457),
     this.dialFolder = const Color(0xFFFFA000),
     this.onDial = Colors.white,
     this.pdfHighlight = const Color(0xFFFFE082),
@@ -142,6 +144,9 @@ class AppDecor extends ThemeExtension<AppDecor> {
   final Color dialQuizlet;
   final Color dialPdf;
   final Color dialLink;
+  /// "Add new word" and "Generate words with AI" (words-from-ai, owner 2026-11-23).
+  final Color dialAddWord;
+  final Color dialAiWords;
   final Color dialFolder;
   final Color onDial;
 
