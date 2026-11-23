@@ -7,6 +7,7 @@ import '../../../core/pdf/pdf_highlights.dart';
 import '../../../core/pdf/pdf_ligatures.dart';
 import '../../../core/pdf/pdf_text_rules.dart';
 import '../../../core/services/pdf_words_service.dart' show PdfImportMessages;
+import 'highlight_coach.dart';
 import 'pdf_page_view.dart';
 
 /// How the highlight view closed: Back (to the settings dialog) or Get words,
@@ -58,6 +59,7 @@ typedef PdfPageViewBuilder = Widget Function(
 /// [chosenTextLength] is the number of characters on the chosen pages.
 /// The body shows [document] in a [PdfPagesView] (the caller keeps owning
 /// it), or what [pageView] builds (tests).
+/// With [showCoach] the [HighlightCoach] card covers the view until Got it.
 /// Resolves with [PdfHighlightBack] on Back (also the system back) or
 /// [PdfGetWords].
 Future<PdfHighlightViewResult> showPdfHighlightView(
@@ -70,6 +72,7 @@ Future<PdfHighlightViewResult> showPdfHighlightView(
   required int chosenTextLength,
   PdfDocument? document,
   PdfPageViewBuilder? pageView,
+  bool showCoach = false,
 }) async {
   assert(document != null || pageView != null);
   final result = await showDialog<PdfHighlightViewResult>(
@@ -82,6 +85,7 @@ Future<PdfHighlightViewResult> showPdfHighlightView(
         initial: initial,
         collectionWords: collectionWords.toList(),
         chosenTextLength: chosenTextLength,
+        showCoach: showCoach,
         pageView: pageView ??
             (context, hooks) => PdfPagesView(document: document!, hooks: hooks),
       ),
@@ -99,6 +103,7 @@ class _PdfHighlightView extends StatefulWidget {
     required this.collectionWords,
     required this.chosenTextLength,
     required this.pageView,
+    required this.showCoach,
   });
 
   final String fileName;
@@ -108,6 +113,7 @@ class _PdfHighlightView extends StatefulWidget {
   final List<String> collectionWords;
   final int chosenTextLength;
   final PdfPageViewBuilder pageView;
+  final bool showCoach;
 
   @override
   State<_PdfHighlightView> createState() => _PdfHighlightViewState();
@@ -117,6 +123,7 @@ class _PdfHighlightViewState extends State<_PdfHighlightView> {
   static const _noteTime = Duration(seconds: 2);
 
   late PdfHighlights _highlights = widget.initial;
+  late bool _coach = widget.showCoach;
   int _page = 1;
   Timer? _noteTimer;
 
@@ -151,42 +158,50 @@ class _PdfHighlightViewState extends State<_PdfHighlightView> {
     return PopScope<PdfHighlightViewResult>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (didPop) return;
+        _coach ? setState(() => _coach = false) : _back();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'Back',
-              onPressed: _back),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.fileName,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text('${widget.pageCount} pages · page $_page',
-                  style: theme.textTheme.bodySmall),
-            ],
+      child: Stack(children: [
+        Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Back',
+                onPressed: _back),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.fileName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('${widget.pageCount} pages · page $_page',
+                    style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          body: widget.pageView(
+            context,
+            PdfPageViewHooks(
+              highlights: _highlights,
+              onHighlightsChanged: (h) => setState(() => _highlights = h),
+              onTooManyWords: _showSixWordNote,
+              onPageChanged: (p) {
+                if (p != _page) setState(() => _page = p);
+              },
+            ),
+          ),
+          bottomNavigationBar: PdfHighlightBottomBar(
+            counted: counted,
+            maximum: widget.maximum,
+            message: message,
+            onGetWords: () => Navigator.pop(context, PdfGetWords(_highlights)),
           ),
         ),
-        body: widget.pageView(
-          context,
-          PdfPageViewHooks(
-            highlights: _highlights,
-            onHighlightsChanged: (h) => setState(() => _highlights = h),
-            onTooManyWords: _showSixWordNote,
-            onPageChanged: (p) {
-              if (p != _page) setState(() => _page = p);
-            },
+        if (_coach)
+          Positioned.fill(
+            child:
+                HighlightCoach(onDismiss: () => setState(() => _coach = false)),
           ),
-        ),
-        bottomNavigationBar: PdfHighlightBottomBar(
-          counted: counted,
-          maximum: widget.maximum,
-          message: message,
-          onGetWords: () => Navigator.pop(context, PdfGetWords(_highlights)),
-        ),
-      ),
+      ]),
     );
   }
 }

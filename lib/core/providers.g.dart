@@ -3366,6 +3366,67 @@ abstract class _$PdfImportPrefsNotifier extends $Notifier<PdfImportPrefs> {
   }
 }
 
+/// How many imports showed the highlight coach card ("Mark the words you must
+/// learn (it is optional)") over the PDF / web-page highlight view. The card
+/// shows on the first [shows] imports, once per import (owner, 2026-11-23).
+
+@ProviderFor(HighlightCoachSeenNotifier)
+final highlightCoachSeenProvider = HighlightCoachSeenNotifierProvider._();
+
+/// How many imports showed the highlight coach card ("Mark the words you must
+/// learn (it is optional)") over the PDF / web-page highlight view. The card
+/// shows on the first [shows] imports, once per import (owner, 2026-11-23).
+final class HighlightCoachSeenNotifierProvider
+    extends $NotifierProvider<HighlightCoachSeenNotifier, int> {
+  /// How many imports showed the highlight coach card ("Mark the words you must
+  /// learn (it is optional)") over the PDF / web-page highlight view. The card
+  /// shows on the first [shows] imports, once per import (owner, 2026-11-23).
+  HighlightCoachSeenNotifierProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'highlightCoachSeenProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$highlightCoachSeenNotifierHash();
+
+  @$internal
+  @override
+  HighlightCoachSeenNotifier create() => HighlightCoachSeenNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(int value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int>(value),
+    );
+  }
+}
+
+String _$highlightCoachSeenNotifierHash() =>
+    r'fc4de22754cc7a2f5fdc5cf6422d2005a6578073';
+
+/// How many imports showed the highlight coach card ("Mark the words you must
+/// learn (it is optional)") over the PDF / web-page highlight view. The card
+/// shows on the first [shows] imports, once per import (owner, 2026-11-23).
+
+abstract class _$HighlightCoachSeenNotifier extends $Notifier<int> {
+  int build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<int, int>;
+    final element = ref.element
+        as $ClassProviderElement<AnyNotifier<int, int>, int, Object?, Object?>;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// The photo tab's top, in logical pixels from the top of the main screen's
 /// words page (side-bar-for-main-screen, sad §4). The learner drags the tab
 /// up or down and the height is kept across restarts (spec AC-14). A display

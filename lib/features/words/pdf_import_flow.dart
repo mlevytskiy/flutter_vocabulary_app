@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show File;
 import 'dart:typed_data';
 
@@ -208,6 +209,10 @@ Future<void> _run({
   final pdfName = pdfNameOf(fileName);
   final prefsNotifier = ref.read(pdfImportPrefsProvider.notifier);
   await prefsNotifier.loaded;
+  // The coach card shows once, on the first view of this import, while due.
+  final coach = ref.read(highlightCoachSeenProvider.notifier);
+  await coach.loaded;
+  var showCoach = coach.due;
   if (!context.mounted) return;
   // Only for this import (owner, 2026-11-20, AC-18): never saved on the phone.
   var highlights = PdfHighlights.empty;
@@ -230,8 +235,10 @@ Future<void> _run({
     if (settings == null || !context.mounted) return;
     text = await _chosenText(pdf, settings.pageFrom, settings.pageTo, ligatures);
     if (!context.mounted) return;
+    if (showCoach) unawaited(coach.recordShown());
     final view = await showPdfHighlightView(
       context,
+      showCoach: showCoach,
       fileName: pdfName,
       pageCount: pdf.pageCount,
       maximum: settings.maximum,
@@ -252,6 +259,7 @@ Future<void> _run({
         ),
       ),
     );
+    showCoach = false;
     highlights = view.highlights;
     if (!context.mounted) return;
     if (view is PdfGetWords) break;

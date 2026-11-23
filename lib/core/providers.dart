@@ -1047,6 +1047,41 @@ class PdfImportPrefsNotifier extends _$PdfImportPrefsNotifier {
   }
 }
 
+/// How many imports showed the highlight coach card ("Mark the words you must
+/// learn (it is optional)") over the PDF / web-page highlight view. The card
+/// shows on the first [shows] imports, once per import (owner, 2026-11-23).
+@Riverpod(keepAlive: true)
+class HighlightCoachSeenNotifier extends _$HighlightCoachSeenNotifier {
+  static const prefsKey = 'highlight_coach_seen';
+  static const shows = 2;
+
+  late final Future<void> loaded = _load();
+  bool _setByLearner = false;
+
+  @override
+  int build() {
+    loaded;
+    return 0;
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_setByLearner) return;
+    state = prefs.getInt(prefsKey) ?? 0;
+  }
+
+  /// The card is due on this import.
+  bool get due => state < shows;
+
+  /// The card was shown on this import.
+  Future<void> recordShown() async {
+    _setByLearner = true;
+    state = state + 1;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(prefsKey, state);
+  }
+}
+
 /// The photo tab's top, in logical pixels from the top of the main screen's
 /// words page (side-bar-for-main-screen, sad §4). The learner drags the tab
 /// up or down and the height is kept across restarts (spec AC-14). A display

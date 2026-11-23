@@ -7,6 +7,7 @@ import '../../../core/pdf/pdf_highlights.dart';
 import '../../../core/pdf/pdf_hit_test.dart' show dragRange, dragSpan;
 import '../../../core/pdf/pdf_text_rules.dart';
 import '../../../core/theme/app_decor.dart';
+import 'highlight_coach.dart';
 import 'pdf_highlight_view.dart';
 import 'pdf_settings_dialog.dart' show PdfImportSettings;
 
@@ -16,7 +17,8 @@ import 'pdf_settings_dialog.dart' show PdfImportSettings;
 /// (1-based); a highlight's page is its paragraph's number. [headings] holds
 /// the numbers of the heading paragraphs. [collectionWords] do not count
 /// toward the maximum. Resolves with [PdfHighlightBack] on Back (also the
-/// system back) or [PdfGetWords].
+/// system back) or [PdfGetWords]. With [showCoach] the [HighlightCoach] card
+/// covers the view until Got it.
 Future<PdfHighlightViewResult> showLinkTextView(
   BuildContext context, {
   required String title,
@@ -26,6 +28,7 @@ Future<PdfHighlightViewResult> showLinkTextView(
   required PdfImportSettings settings,
   required PdfHighlights initial,
   required Iterable<String> collectionWords,
+  bool showCoach = false,
 }) async {
   final result = await showDialog<PdfHighlightViewResult>(
     context: context,
@@ -40,6 +43,7 @@ Future<PdfHighlightViewResult> showLinkTextView(
         maximum: settings.maximum,
         initial: initial,
         collectionWords: collectionWords.toList(),
+        showCoach: showCoach,
       ),
     ),
   );
@@ -57,6 +61,7 @@ class _LinkTextView extends StatefulWidget {
     required this.maximum,
     required this.initial,
     required this.collectionWords,
+    required this.showCoach,
   });
 
   final String title;
@@ -68,6 +73,7 @@ class _LinkTextView extends StatefulWidget {
   final int maximum;
   final PdfHighlights initial;
   final List<String> collectionWords;
+  final bool showCoach;
 
   @override
   State<_LinkTextView> createState() => _LinkTextViewState();
@@ -77,6 +83,7 @@ class _LinkTextViewState extends State<_LinkTextView> {
   static const _noteTime = Duration(seconds: 2);
 
   late PdfHighlights _highlights = widget.initial;
+  late bool _coach = widget.showCoach;
   Timer? _noteTimer;
 
   late final int _chosenTextLength = () {
@@ -116,49 +123,58 @@ class _LinkTextViewState extends State<_LinkTextView> {
     return PopScope<PdfHighlightViewResult>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (didPop) return;
+        _coach ? setState(() => _coach = false) : _back();
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: 'Back',
-              onPressed: _back),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(widget.host, style: theme.textTheme.bodySmall),
-            ],
+      child: Stack(children: [
+        Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Back',
+                onPressed: _back),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.title,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(widget.host, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          body: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            itemCount: count < 0 ? 0 : count,
+            itemBuilder: (context, i) {
+              final n = widget.from + i;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: _LinkParagraph(
+                  number: n,
+                  text: widget.paragraphs[n - 1],
+                  style: widget.headings.contains(n)
+                      ? theme.textTheme.titleMedium
+                      : theme.textTheme.bodyMedium,
+                  highlights: _highlights,
+                  onHighlightsChanged: (h) => setState(() => _highlights = h),
+                  onTooManyWords: _showSixWordNote,
+                ),
+              );
+            },
+          ),
+          bottomNavigationBar: PdfHighlightBottomBar(
+            counted: _highlights.countedFor(widget.collectionWords),
+            maximum: widget.maximum,
+            message: message,
+            onGetWords: () => Navigator.pop(context, PdfGetWords(_highlights)),
           ),
         ),
-        body: ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          itemCount: count < 0 ? 0 : count,
-          itemBuilder: (context, i) {
-            final n = widget.from + i;
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: _LinkParagraph(
-                number: n,
-                text: widget.paragraphs[n - 1],
-                style: widget.headings.contains(n)
-                    ? theme.textTheme.titleMedium
-                    : theme.textTheme.bodyMedium,
-                highlights: _highlights,
-                onHighlightsChanged: (h) => setState(() => _highlights = h),
-                onTooManyWords: _showSixWordNote,
-              ),
-            );
-          },
-        ),
-        bottomNavigationBar: PdfHighlightBottomBar(
-          counted: _highlights.countedFor(widget.collectionWords),
-          maximum: widget.maximum,
-          message: message,
-          onGetWords: () => Navigator.pop(context, PdfGetWords(_highlights)),
-        ),
-      ),
+        if (_coach)
+          Positioned.fill(
+            child:
+                HighlightCoach(onDismiss: () => setState(() => _coach = false)),
+          ),
+      ]),
     );
   }
 }

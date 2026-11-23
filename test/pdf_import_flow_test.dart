@@ -151,7 +151,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({HighlightCoachSeenNotifier.prefsKey: HighlightCoachSeenNotifier.shows}); // no coach card
     service = FakePdfWords();
     photos = FakePhotos();
     pdf = FakePdf(pageCount);
@@ -682,7 +682,7 @@ void main() {
     late WordsNotifier notifier;
 
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({HighlightCoachSeenNotifier.prefsKey: HighlightCoachSeenNotifier.shows}); // no coach card
       dir = Directory.systemTemp.createTempSync('pdf_import_link_test');
       store = await CollectionStore.open(directory: dir.path);
       container = ProviderContainer(overrides: [collectionStoreProvider.overrideWith((ref) async => store)]);
@@ -737,5 +737,26 @@ void main() {
       expect([c.sources.single.kind, c.sources.single.url], [SourceKind.pdf, lectureUrl]);
       expect([for (final w in c.words) if (w.word == 'tide' || w.word == 'osmosis') w.sourceId], [c.sources.single.id, c.sources.single.id]);
     });
+  });
+
+  testWidgets('owner, 2026-11-23: the coach card on the first view of an import, counted once', (tester) async {
+    await pumpHost(tester);
+    SharedPreferences.setMockInitialValues({}); // a first import
+    await tester.tap(find.text('import'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Mark the words you must learn'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    // Back to the settings and Next again: no card on the same import.
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mark the words you must learn'), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt(HighlightCoachSeenNotifier.prefsKey), 1);
   });
 }

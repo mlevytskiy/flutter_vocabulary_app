@@ -155,7 +155,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({HighlightCoachSeenNotifier.prefsKey: HighlightCoachSeenNotifier.shows}); // no coach card
     fetcher = FakeFetcher();
     reader = FakeReader();
     service = FakePdfWords();
@@ -530,7 +530,7 @@ void main() {
     late WordsNotifier notifier;
 
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({HighlightCoachSeenNotifier.prefsKey: HighlightCoachSeenNotifier.shows}); // no coach card
       dir = Directory.systemTemp.createTempSync('link_import_flow_test');
       store = await CollectionStore.open(directory: dir.path);
       container = ProviderContainer(overrides: [collectionStoreProvider.overrideWith((ref) async => store)]);

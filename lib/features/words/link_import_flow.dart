@@ -177,6 +177,10 @@ Future<void> _runPage({
 }) async {
   final prefsNotifier = ref.read(pdfImportPrefsProvider.notifier);
   await prefsNotifier.loaded;
+  // The coach card shows once, on the first view of this import, while due.
+  final coach = ref.read(highlightCoachSeenProvider.notifier);
+  await coach.loaded;
+  var showCoach = coach.due;
   if (!context.mounted) return;
   final title = page.title.trim();
   final name = title.isEmpty ? url.host : title;
@@ -194,8 +198,10 @@ Future<void> _runPage({
       previous: settings,
     );
     if (settings == null || !context.mounted) return;
+    if (showCoach) unawaited(coach.recordShown());
     final view = await showLinkTextView(
       context,
+      showCoach: showCoach,
       title: name,
       host: url.host,
       paragraphs: page.paragraphs,
@@ -204,6 +210,7 @@ Future<void> _runPage({
       initial: highlights,
       collectionWords: collectionWords(),
     );
+    showCoach = false;
     highlights = view.highlights;
     if (!context.mounted) return;
     if (view is PdfGetWords) break;
