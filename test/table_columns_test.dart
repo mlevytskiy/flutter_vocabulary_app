@@ -101,14 +101,37 @@ void main() {
           true);
       expect(isTranslateExport(t([['cat', 'кіт']]), false), false);
     });
-    test('both directions per row; other languages skipped and counted', () {
+    test('both directions per row; the English side is the word, any other language the translation', () {
       final data = t(en);
       final cols = guessColumns(data, false);
       final r = tableCandidates(data, cols, false, const []);
       expect(r.candidates.map((c) => (c.word, c.translation)),
-          [('cat', 'кіт'), ('dog', 'пес')]);
-      expect(r.skippedOtherLanguage, 2);
+          [('cat', 'кіт'), ('dog', 'пес'), ('house', 'Haus'), ('bird', 'oiseau')]);
+      expect(r.skippedOtherLanguage, 0);
       expect(r.skipped, 0);
+    });
+    test('owner 2026-11-23: an English ↔ Russian export keeps every row', () {
+      final data = t([
+        ['англійська', 'російська', 'kettle', 'чайник'],
+        ['англійська', 'російська', 'politely', 'вежливо'],
+        ['російська', 'англійська', 'скорее всего', 'likely'],
+        ['російська', 'англійська', 'утюг', 'iron'],
+        ['англійська', 'російська', 'fridge', 'холодильник'],
+      ]);
+      expect(guessHeader(data), false);
+      expect(isTranslateExport(data, false), true);
+      final r = tableCandidates(data, guessColumns(data, false), false, const []);
+      expect(r.candidates.map((c) => (c.word, c.translation)), [
+        ('kettle', 'чайник'),
+        ('politely', 'вежливо'),
+        ('likely', 'скорее всего'),
+        ('iron', 'утюг'),
+        ('fridge', 'холодильник'),
+      ]);
+      expect(r.skippedOtherLanguage, 0);
+      // Whatever columns the learner picks, each row's English is the word.
+      final picked = tableCandidates(data, const TableColumns(word: 2, translation: 3), false, const []);
+      expect(picked.candidates.map((c) => c.word), ['kettle', 'politely', 'likely', 'iron', 'fridge']);
     });
     test('review-1: each row is decided by its own language columns', () {
       final data = t([
@@ -122,9 +145,15 @@ void main() {
       ]);
       final cols = guessColumns(data, false);
       final r = tableCandidates(data, cols, false, const []);
-      expect(r.candidates.map((c) => (c.word, c.translation)),
-          [('tide', 'приплив'), ('harbour', 'гавань'), ('moon', 'місяць'), ('star', 'зірка')]);
-      expect(r.skippedOtherLanguage, 3);
+      expect(r.candidates.map((c) => (c.word, c.translation)), [
+        ('house', 'дом'),
+        ('cat', 'кот'),
+        ('tide', 'приплив'),
+        ('harbour', 'гавань'),
+        ('moon', 'місяць'),
+        ('star', 'зірка'),
+      ]);
+      expect(r.skippedOtherLanguage, 1);
     });
   });
 
@@ -151,8 +180,9 @@ void main() {
       final data = t(export);
       expect(isTranslateExport(data, false), true);
       final r = tableCandidates(data, guessColumns(data, false), false, const []);
-      expect(r.candidates.map((c) => (c.word, c.translation)), [('cat', 'кіт'), ('tide', 'приплив')]);
-      expect(r.skippedOtherLanguage, 3);
+      expect(r.candidates.map((c) => (c.word, c.translation)),
+          [('hello', 'merhaba'), ('cat', 'кіт'), ('dog', '犬'), ('tide', 'приплив'), ('moon', '月')]);
+      expect(r.skippedOtherLanguage, 0);
     });
     test('the first row of an export without a header is data', () {
       expect(
@@ -196,6 +226,23 @@ void main() {
       expect(r.candidates[1].word, 'Fish');
       expect(r.skipped, 3);
       expect(r.skippedOtherLanguage, 0);
+    });
+    test('owner 2026-11-23: mixed directions in one column give the English word', () {
+      final data = t([
+        ['kettle', 'чайник'],
+        ['скорее всего', 'likely'],
+        ['утюг', 'iron'],
+        ['fridge', 'холодильник'],
+        ['кот', 'кіт'], // both Cyrillic: read as chosen
+      ]);
+      final r = tableCandidates(data, const TableColumns(word: 0, translation: 1), false, const []);
+      expect(r.candidates.map((c) => (c.word, c.translation)), [
+        ('kettle', 'чайник'),
+        ('likely', 'скорее всего'),
+        ('iron', 'утюг'),
+        ('fridge', 'холодильник'),
+        ('кот', 'кіт'),
+      ]);
     });
     test('unchosen columns are empty and long cells are cut', () {
       final data = t([['cat', 'x' * 600]]);

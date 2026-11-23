@@ -77,6 +77,14 @@ double _cyrillicShare(String s) {
 
 bool _hasLatin(String s) => _latin.hasMatch(s);
 
+/// True when a row's [word] cell is Cyrillic and its [translation] cell is
+/// Latin: the row runs the other way round.
+bool _reversed(String word, String translation) =>
+    word.isNotEmpty &&
+    _cyrillicShare(word) >= 0.5 &&
+    _hasLatin(translation) &&
+    _cyrillicShare(translation) < 0.5;
+
 String _norm(String s) => s.trim().toLowerCase();
 
 List<List<String>> _body(TableData d, bool header) =>
@@ -231,9 +239,12 @@ TableColumns guessColumns(TableData data, bool header) {
 /// The words to import: rows without a word, repeats (trimmed, any case) and
 /// words already in the collection are counted in `skipped`; in a Google
 /// Translate export each row's language columns decide: the cell whose
-/// language says English is the word and the one saying Ukrainian the
-/// translation; a row whose pair is not English + Ukrainian is counted in
-/// `skippedOtherLanguage` (AC-05). At most 1 000 data rows.
+/// language says English is the word and the other cell, in any language,
+/// the translation; a row with no English side is counted in
+/// `skippedOtherLanguage` (AC-05, owner 2026-11-23). In any other table a row
+/// whose word cell is Cyrillic and whose translation cell is Latin is read
+/// the other way round, so mixed directions in one column still give the
+/// English word (owner 2026-11-23). At most 1 000 data rows.
 TableCandidates tableCandidates(
   TableData data,
   TableColumns columns,
@@ -266,16 +277,18 @@ TableCandidates tableCandidates(
       // The n-th language column names the language of the n-th text
       // column; the row's own pair decides which side is the word.
       final a = _norm(cell(r, langs[0])), b = _norm(cell(r, langs[1]));
-      if (_englishNames.contains(a) && _ukrainianNames.contains(b)) {
+      if (_englishNames.contains(a)) {
         w = text[0];
         tr = text[1];
-      } else if (_ukrainianNames.contains(a) && _englishNames.contains(b)) {
+      } else if (_englishNames.contains(b)) {
         w = text[1];
         tr = text[0];
       } else {
         other++;
         continue;
       }
+    } else if (tr != null && _reversed(cell(r, w), cell(r, tr))) {
+      (w, tr) = (tr, w);
     }
     final word = cell(r, w);
     final key = _norm(word);

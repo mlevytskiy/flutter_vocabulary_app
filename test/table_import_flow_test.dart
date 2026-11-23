@@ -159,19 +159,21 @@ void main() {
     expect(reader.reads, 0);
   });
 
-  testWidgets('AC-05: a Google Translate export, both directions, another language skipped', (tester) async {
+  testWidgets('AC-05: a Google Translate export, both directions, no English side skipped', (tester) async {
     await pumpHost(tester);
     held = [];
     fetcher.answer = table('English,Ukrainian,harbour,гавань\n'
         'Ukrainian,English,приплив,tide\n'
-        'German,English,Hafen,port\n');
+        'German,English,Hafen,port\n'
+        'German,French,Haus,maison\n');
     await openLink(tester);
-    await tester.tap(find.text('Import 3 words'));
+    await tester.tap(find.text('Import 4 words'));
     await tester.pumpAndSettle();
     expect(find.textContaining('1 row skipped'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(added.single.words.map((w) => (w.word, w.translation)), [('harbour', 'гавань'), ('tide', 'приплив')]);
+    expect(added.single.words.map((w) => (w.word, w.translation)),
+        [('harbour', 'гавань'), ('tide', 'приплив'), ('port', 'Hafen')]);
   });
 
   testWidgets('AC-04: held, repeated and wordless rows are skipped and counted', (tester) async {

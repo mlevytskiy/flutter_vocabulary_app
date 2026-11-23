@@ -70,9 +70,10 @@ Committed approach (owner, 2026-11-21): "From web link" recognises a table — a
 **Then** those rows are left out, the results dialog says "N rows skipped: already in the collection, repeated, without a word or in another language", and if nothing is left it says "No new words in this table."; a line break inside a cell becomes "; " and a cell longer than 500 characters is cut to 500 ending in "…"
 
 ### AC-05 (US-03) — happy
-**Given** a Google Translate "Saved" export (two language columns and two text columns, English and Ukrainian in either direction, with or without a header)
+**Given** a Google Translate "Saved" export (two language columns and two text columns, English and any other language in either direction, with or without a header)
 **When** the dialog opens
-**Then** the language columns are not offered as a guess, Word is pre-set to the English text and Translation to the Ukrainian text, row by row whichever side is English; rows in neither English nor Ukrainian are left out and counted
+**Then** the language columns are not offered as a guess, Word is pre-set to the English text and Translation to the other text, row by row whichever side is English; rows with no English side are left out and counted
+*(owner, 2026-11-23: was English + Ukrainian only; an English ↔ Russian export lost every row. In any other table a row whose Word cell is Cyrillic and whose Translation cell is Latin is read the other way round, so mixed directions in one column still give the English word.)*
 
 ### AC-06 (US-04) — error
 **Given** a Google Sheet not shared with "Anyone with the link"
