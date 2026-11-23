@@ -28,6 +28,15 @@ const devVars = readDevVars(process.env.VOCAB_API_DEV_VARS);
 let clientCount = 0;
 
 /**
+ * Each test file runs in its own process, so a counter starting at 0 gave every
+ * file the same addresses (10.0.0.1, 10.0.0.2, …): files run within one minute
+ * then shared the per-IP limit of 20 a minute and got 429s, a different set on
+ * each run. The process id's low byte gives each file its own 10.N.x.x block
+ * (files started one after another have different ids).
+ */
+const fileBlock = process.pid & 255;
+
+/**
  * Headers the app sends on secret-gated routes. Each call comes from its own
  * client address (miniflare keeps a `cf-connecting-ip` the request brings), so
  * the per-IP limit of 20 a minute never trips over a whole suite's requests; a
@@ -35,7 +44,7 @@ let clientCount = 0;
  */
 export function appHeaders(extra = {}) {
   clientCount += 1;
-  const ip = `10.${(clientCount >> 16) & 255}.${(clientCount >> 8) & 255}.${clientCount & 255}`;
+  const ip = `10.${fileBlock}.${(clientCount >> 8) & 255}.${clientCount & 255}`;
   return { "x-app-secret": devVars.APP_SHARED_SECRET, "cf-connecting-ip": ip, ...extra };
 }
 
