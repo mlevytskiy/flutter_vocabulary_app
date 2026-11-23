@@ -6,6 +6,7 @@ import '../../../core/models/translation_result.dart';
 import '../../../core/models/word_origin.dart';
 import 'translation_options_content.dart';
 import 'open_dots_menu.dart';
+import 'popup_anchor.dart';
 
 /// Translation dots button: unlike the Translation icon, this sits
 /// *outside* the Translation field (a plain sibling in the outer Row, not
@@ -86,45 +87,46 @@ class TranslationDotsButton extends StatelessWidget {
     // appearances, so the solid/outlined flip never shifts the row's layout.
     return SizedBox(
       width: 22,
-      child: CustomPopupMenu(
-        // The package binds its controller once, in initState. Keying on the
-        // controller rebuilds it when the screen hands this row a new one, so
-        // the menu openDotsMenu shows is the one this widget listens to.
-        key: ObjectKey(controller),
-        controller: controller,
-        pressType: PressType.singleClick,
-        // Fires on every visibility change; unfocus only when opening, so the
-        // keyboard is already gone before the overlay measures its height.
-        menuOnChange: (isShowing) {
-          if (isShowing) onOpen();
-        },
-        showArrow: true,
-        arrowColor: decor.popup,
-        arrowSize: 10,
-        barrierColor: Colors.transparent,
-        verticalMargin: 6,
-        menuBuilder: () => dotsMenuPanel(
-          context,
-          TranslationOptionsContent(
-            options: options,
-            contextText: rowContext,
-            contextKind: rowContextKind,
-            canLoad: canLoadOptions,
-            onLoadTranslations: onLoadTranslations,
-            onSelectTranslation: (text) {
-              onClose();
-              onSelectTranslation(text);
-            },
-            onClose: onClose,
+      // Opens the menu at the dots on a scaled-down phone too.
+      child: PopupAnchor(
+        child: CustomPopupMenu(
+          // The package binds its controller once, in initState. Keying on the
+          // controller rebuilds it when the screen hands this row a new one, so
+          // the menu openDotsMenu shows is the one this widget listens to.
+          key: ObjectKey(controller),
+          controller: controller,
+          pressType: PressType.singleClick,
+          // Fires on every visibility change; unfocus only when opening, so the
+          // keyboard is already gone before the overlay measures its height.
+          menuOnChange: dotsMenuOnChange(controller, onOpen),
+          showArrow: true,
+          arrowColor: decor.popup,
+          arrowSize: 10,
+          barrierColor: Colors.transparent,
+          verticalMargin: 6,
+          menuBuilder: () => dotsMenuPanel(
+            context,
+            TranslationOptionsContent(
+              options: options,
+              contextText: rowContext,
+              contextKind: rowContextKind,
+              canLoad: canLoadOptions,
+              onLoadTranslations: onLoadTranslations,
+              onSelectTranslation: (text) {
+                onClose();
+                onSelectTranslation(text);
+              },
+              onClose: onClose,
+            ),
           ),
-        ),
-        // The tap is handled here rather than by the package's own InkWell, so
-        // the menu can wait for the keyboard to finish closing -- see
-        // openDotsMenu.
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => openDotsMenu(context, controller, onOpen),
-          child: Center(child: dotsIcon),
+          // The tap is handled here rather than by the package's own InkWell, so
+          // the menu can wait for the keyboard to finish closing -- see
+          // openDotsMenu.
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => openDotsMenu(context, controller, onOpen),
+            child: Center(child: dotsIcon),
+          ),
         ),
       ),
     );

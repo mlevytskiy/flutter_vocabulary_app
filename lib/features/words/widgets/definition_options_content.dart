@@ -146,7 +146,8 @@ class _DefinitionOptionsContentState extends State<DefinitionOptionsContent> {
               borderRadius: BorderRadius.circular(10),
               onTap: () => widget.onSelectSense(_senses[i]),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
                   color: _on(context).withAlpha(0x1F),
                   borderRadius: BorderRadius.circular(10),

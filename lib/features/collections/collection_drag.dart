@@ -239,11 +239,13 @@ class BinZone extends ChangeNotifier {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  /// [item] is dragged and its icon now covers [rect] (global).
+  /// [item] is dragged and its icon now covers [rect] (global). The current
+  /// collection never turns the zone hot: the bin refuses it anyway, and a
+  /// drop on a folder near the bin must still move it there.
   void update(CollectionItemView item, Rect rect) {
     _dragged = item;
     final bin = _binRect;
-    _set(bin != null && bin.overlaps(rect));
+    _set(!item.isCurrent && bin != null && bin.overlaps(rect));
   }
 
   /// The drag ended.

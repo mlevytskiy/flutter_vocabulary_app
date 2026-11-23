@@ -120,7 +120,10 @@ class _LinkTextViewState extends State<_LinkTextView> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Back', onPressed: _back),
+          leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: 'Back',
+              onPressed: _back),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -139,7 +142,9 @@ class _LinkTextViewState extends State<_LinkTextView> {
               child: _LinkParagraph(
                 number: n,
                 text: widget.paragraphs[n - 1],
-                style: widget.headings.contains(n) ? theme.textTheme.titleMedium : theme.textTheme.bodyMedium,
+                style: widget.headings.contains(n)
+                    ? theme.textTheme.titleMedium
+                    : theme.textTheme.bodyMedium,
                 highlights: _highlights,
                 onHighlightsChanged: (h) => setState(() => _highlights = h),
                 onTooManyWords: _showSixWordNote,
@@ -189,7 +194,8 @@ class _LinkParagraphState extends State<_LinkParagraph> {
   int? _dragStart;
   int? _dragEnd;
 
-  RenderParagraph? get _render => _textKey.currentContext?.findRenderObject() as RenderParagraph?;
+  RenderParagraph? get _render =>
+      _textKey.currentContext?.findRenderObject() as RenderParagraph?;
 
   /// The character under [local] (the paragraph's own coordinates), or null
   /// off the text.
@@ -199,7 +205,8 @@ class _LinkParagraphState extends State<_LinkParagraph> {
     final at = p.getPositionForOffset(local).offset;
     for (final i in [at, at - 1]) {
       if (i < 0 || i >= widget.text.length) continue;
-      final boxes = p.getBoxesForSelection(TextSelection(baseOffset: i, extentOffset: i + 1));
+      final boxes = p.getBoxesForSelection(
+          TextSelection(baseOffset: i, extentOffset: i + 1));
       if (boxes.any((b) => b.toRect().contains(local))) return i;
     }
     return null;
@@ -211,7 +218,8 @@ class _LinkParagraphState extends State<_LinkParagraph> {
     final word = wordAt(widget.text, i);
     if (word == null) return;
     final (s, e) = word;
-    final tapped = widget.highlights.tapOnPage(widget.number, s, e, widget.text);
+    final tapped =
+        widget.highlights.tapOnPage(widget.number, s, e, widget.text);
     if (tapped.tooManyWords) widget.onTooManyWords();
     widget.onHighlightsChanged(tapped.highlights);
   }
@@ -224,7 +232,8 @@ class _LinkParagraphState extends State<_LinkParagraph> {
 
   void _moveDrag(LongPressMoveUpdateDetails d) {
     if (_dragStart == null) return;
-    final i = _charAt(d.localPosition); // off this paragraph: stays where it was
+    final i =
+        _charAt(d.localPosition); // off this paragraph: stays where it was
     if (i != null && i != _dragEnd) setState(() => _dragEnd = i);
   }
 
@@ -241,8 +250,12 @@ class _LinkParagraphState extends State<_LinkParagraph> {
     if (span == null) return;
     if (span.trimmed) widget.onTooManyWords();
     final text = widget.text;
-    widget.onHighlightsChanged(widget.highlights.drag(widget.number, span.start, span.end,
-        cleanText(text.substring(span.start, span.end)), sentenceAround(text, span.start, span.end)));
+    widget.onHighlightsChanged(widget.highlights.drag(
+        widget.number,
+        span.start,
+        span.end,
+        cleanText(text.substring(span.start, span.end)),
+        sentenceAround(text, span.start, span.end)));
   }
 
   @override
@@ -277,7 +290,8 @@ class _LinkParagraphState extends State<_LinkParagraph> {
 
 /// Paints the highlights under the paragraph's text, one rounded box per line.
 class _HighlightPainter extends CustomPainter {
-  _HighlightPainter({required this.paragraph, required this.ranges, required this.colour});
+  _HighlightPainter(
+      {required this.paragraph, required this.ranges, required this.colour});
 
   static const _radius = Radius.circular(3);
 
@@ -291,7 +305,8 @@ class _HighlightPainter extends CustomPainter {
     if (p == null || ranges.isEmpty) return;
     final paint = Paint()..color = colour;
     for (final (s, e) in ranges) {
-      for (final b in p.getBoxesForSelection(TextSelection(baseOffset: s, extentOffset: e))) {
+      for (final b in p.getBoxesForSelection(
+          TextSelection(baseOffset: s, extentOffset: e))) {
         canvas.drawRRect(RRect.fromRectAndRadius(b.toRect(), _radius), paint);
       }
     }
@@ -299,7 +314,9 @@ class _HighlightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HighlightPainter old) =>
-      old.colour != colour || old.ranges.length != ranges.length || !_same(old.ranges, ranges);
+      old.colour != colour ||
+      old.ranges.length != ranges.length ||
+      !_same(old.ranges, ranges);
 
   static bool _same(List<(int, int)> a, List<(int, int)> b) {
     for (var i = 0; i < a.length; i++) {

@@ -43,8 +43,8 @@ class _QuizletQPainter extends CustomPainter {
     final center = Offset(s * 0.46, s * 0.46);
     canvas.drawCircle(center, s * 0.30, paint);
     // The tail starts inside the ring and runs out past it.
-    canvas.drawLine(Offset(s * 0.56, s * 0.58), Offset(s * 0.84, s * 0.88),
-        paint);
+    canvas.drawLine(
+        Offset(s * 0.56, s * 0.58), Offset(s * 0.84, s * 0.88), paint);
   }
 
   @override

@@ -100,9 +100,8 @@ class _QuizletLinkHowToState extends State<QuizletLinkHowTo>
   static const _sheetDown = (0.66, 0.72);
   static const _toField = (0.76, 0.92);
 
-  static double _span(double t, (double, double) range) =>
-      Curves.easeInOut.transform(
-          ((t - range.$1) / (range.$2 - range.$1)).clamp(0.0, 1.0));
+  static double _span(double t, (double, double) range) => Curves.easeInOut
+      .transform(((t - range.$1) / (range.$2 - range.$1)).clamp(0.0, 1.0));
 
   static int _step(double t) {
     if (t < _toShare.$1) return 0;
@@ -120,9 +119,8 @@ class _QuizletLinkHowToState extends State<QuizletLinkHowTo>
   Widget _frame(BuildContext context, double t) {
     final scheme = Theme.of(context).colorScheme;
     final step = _step(t);
-    final sheet = t < _sheetDown.$1
-        ? _span(t, _sheetUp)
-        : 1 - _span(t, _sheetDown);
+    final sheet =
+        t < _sheetDown.$1 ? _span(t, _sheetUp) : 1 - _span(t, _sheetDown);
     final copied = t >= _copyTap;
 
     return Column(
@@ -155,7 +153,8 @@ class _QuizletLinkHowToState extends State<QuizletLinkHowTo>
             return Stack(
               clipBehavior: Clip.hardEdge,
               children: [
-                Positioned.fill(child: _page(scheme, highlightShare: step == 1)),
+                Positioned.fill(
+                    child: _page(scheme, highlightShare: step == 1)),
                 // The share sheet slides up from the bottom of the page.
                 Positioned(
                   left: 0,
@@ -181,7 +180,8 @@ class _QuizletLinkHowToState extends State<QuizletLinkHowTo>
                         height: 12 + 28 * ring,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: scheme.primary.withValues(alpha: 0.35 * (1 - ring)),
+                          color: scheme.primary
+                              .withValues(alpha: 0.35 * (1 - ring)),
                         ),
                       ),
                     ),
@@ -200,7 +200,8 @@ class _QuizletLinkHowToState extends State<QuizletLinkHowTo>
                   left: finger.dx - 14,
                   top: finger.dy - 4,
                   child: Icon(Icons.touch_app,
-                      size: 30, color: scheme.onSurface.withValues(alpha: 0.85)),
+                      size: 30,
+                      color: scheme.onSurface.withValues(alpha: 0.85)),
                 ),
               ],
             );

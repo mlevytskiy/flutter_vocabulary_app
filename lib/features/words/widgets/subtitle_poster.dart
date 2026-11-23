@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 /// import's dialogs. Nothing while it loads or when there is none, so a
 /// missing poster never leaves a broken image.
 class SubtitlePoster extends StatelessWidget {
-  const SubtitlePoster(this.url, {super.key, this.width = 60, this.height = 90});
+  const SubtitlePoster(this.url,
+      {super.key, this.width = 60, this.height = 90});
 
   final String? url;
   final double width;
@@ -24,7 +25,9 @@ class SubtitlePoster extends StatelessWidget {
         fit: BoxFit.cover,
         errorBuilder: (context, error, stack) => const SizedBox.shrink(),
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
-            frame == null && !wasSynchronouslyLoaded ? SizedBox(width: width, height: height) : child,
+            frame == null && !wasSynchronouslyLoaded
+                ? SizedBox(width: width, height: height)
+                : child,
       ),
     );
   }

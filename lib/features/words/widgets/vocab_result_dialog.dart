@@ -28,7 +28,8 @@ Future<List<VocabWord>?> showVocabResultDialog(
   final timingLines = <String>[
     'Compressing photo: ${_formatDuration(compressDuration)}',
     'Sending & receiving response: ${_formatDuration(requestDuration)}',
-    if (aiDuration != null) '  └ AI processing on server: ${_formatDuration(aiDuration)}',
+    if (aiDuration != null)
+      '  └ AI processing on server: ${_formatDuration(aiDuration)}',
   ];
   return _showResultDialog(
     context,
@@ -45,13 +46,16 @@ String subtitleInfoLine({
   required int inputTokens,
   required int outputTokens,
 }) {
-  final cost = model.costUsd(inputTokens: inputTokens, outputTokens: outputTokens);
-  final costText = cost < 0.001 ? '< \$0.001' : '≈ \$${cost.toStringAsFixed(3)}';
+  final cost =
+      model.costUsd(inputTokens: inputTokens, outputTokens: outputTokens);
+  final costText =
+      cost < 0.001 ? '< \$0.001' : '≈ \$${cost.toStringAsFixed(3)}';
   return '${model.label} · ${_formatDuration(elapsed)} · $costText';
 }
 
 /// The translator · time line of a subtitle import translated on the phone.
-String subtitleGoogleInfoLine(Duration elapsed) => 'Google Translate · ${_formatDuration(elapsed)}';
+String subtitleGoogleInfoLine(Duration elapsed) =>
+    'Google Translate · ${_formatDuration(elapsed)}';
 
 /// The same dialog after a subtitle import (words-from-subtitles): the
 /// [infoLine] from [subtitleInfoLine] in place of the photo timing lines, and
@@ -171,7 +175,11 @@ String pdfInfoLine({
   required int inputTokens,
   required int outputTokens,
 }) =>
-    subtitleInfoLine(model: model, elapsed: elapsed, inputTokens: inputTokens, outputTokens: outputTokens);
+    subtitleInfoLine(
+        model: model,
+        elapsed: elapsed,
+        inputTokens: inputTokens,
+        outputTokens: outputTokens);
 
 /// The same dialog after a PDF import: the [pdfName] on top, no poster, the
 /// [infoLine] from [pdfInfoLine] under it. The [words] show in the order
@@ -241,9 +249,15 @@ Future<List<VocabWord>?> _showResultDialog(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (setName != null) Text(setName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                if (setName != null)
+                                  Text(setName,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold)),
                                 if (headerText.isNotEmpty)
-                                  Text(headerText, style: TextStyle(fontSize: 12, color: AppDecor.of(context).subtle)),
+                                  Text(headerText,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppDecor.of(context).subtle)),
                               ],
                             ),
                           ),
@@ -252,7 +266,8 @@ Future<List<VocabWord>?> _showResultDialog(
                     )
                   else ...[
                     if (setName != null) ...[
-                      Text(setName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text(setName,
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
                       SizedBox(height: headerText.isEmpty ? 12 : 4),
                     ],
                     if (headerText.isNotEmpty) ...[
@@ -272,10 +287,15 @@ Future<List<VocabWord>?> _showResultDialog(
                         : ListView.separated(
                             shrinkWrap: true,
                             itemCount: remainingWords.length +
-                                (inCollection.isNotEmpty && remainingWords.every(inCollection.contains) ? 1 : 0),
+                                (inCollection.isNotEmpty &&
+                                        remainingWords
+                                            .every(inCollection.contains)
+                                    ? 1
+                                    : 0),
                             separatorBuilder: (_, __) => const Divider(),
                             itemBuilder: (context, index) {
-                              if (index == remainingWords.length) return Text(emptyMessage);
+                              if (index == remainingWords.length)
+                                return Text(emptyMessage);
                               final w = remainingWords[index];
                               return Row(
                                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -284,33 +304,44 @@ Future<List<VocabWord>?> _showResultDialog(
                                     child: Padding(
                                       padding: const EdgeInsets.only(top: 12),
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           if (inCollection.contains(w))
                                             Text.rich(TextSpan(children: [
                                               TextSpan(
                                                 text: w.word,
-                                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                                style: const TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.bold),
                                               ),
                                               TextSpan(
                                                 text: '  in collection',
                                                 style: TextStyle(
                                                   fontSize: 12,
-                                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
                                                 ),
                                               ),
                                             ]))
                                           else
                                             Text(
                                               w.word,
-                                              style: const TextStyle(fontWeight: FontWeight.bold),
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.bold),
                                             ),
-                                          if (w.translation != null) Text('Translation: ${w.translation}'),
-                                          if (w.description != null) Text('Definition: ${w.description}'),
+                                          if (w.translation != null)
+                                            Text(
+                                                'Translation: ${w.translation}'),
+                                          if (w.description != null)
+                                            Text(
+                                                'Definition: ${w.description}'),
                                           if (w.context != null)
                                             Text(
                                               'Context: ${w.context}',
-                                              style: const TextStyle(fontStyle: FontStyle.italic),
+                                              style: const TextStyle(
+                                                  fontStyle: FontStyle.italic),
                                             ),
                                         ],
                                       ),
@@ -318,7 +349,9 @@ Future<List<VocabWord>?> _showResultDialog(
                                   ),
                                   if (!inCollection.contains(w))
                                     IconButton(
-                                      icon: Icon(Icons.close, color: AppDecor.of(context).strongIcon),
+                                      icon: Icon(Icons.close,
+                                          color:
+                                              AppDecor.of(context).strongIcon),
                                       tooltip: 'Skip this word',
                                       visualDensity: VisualDensity.compact,
                                       onPressed: () {

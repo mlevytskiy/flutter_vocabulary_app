@@ -17,7 +17,11 @@ import 'pdf_highlight_view.dart';
 /// Highlights are painted under the text in [AppDecor.pdfHighlight]; the PDF
 /// itself is never changed.
 class PdfPagesView extends StatefulWidget {
-  const PdfPagesView({super.key, required this.document, required this.hooks, this.controller});
+  const PdfPagesView(
+      {super.key,
+      required this.document,
+      required this.hooks,
+      this.controller});
 
   /// Owned by the caller: the viewer does not dispose it.
   final PdfDocument document;
@@ -35,7 +39,8 @@ class _PdfPagesViewState extends State<PdfPagesView> {
   static const _radius = Radius.circular(3);
 
   late final _controller = widget.controller ?? PdfViewerController();
-  late final _documentRef = PdfDocumentRefDirect(widget.document, autoDispose: false);
+  late final _documentRef =
+      PdfDocumentRefDirect(widget.document, autoDispose: false);
   final _texts = <int, PdfPageText>{};
   final _loading = <int, Future<PdfPageText?>>{};
   bool _ready = false;
@@ -46,7 +51,8 @@ class _PdfPagesViewState extends State<PdfPagesView> {
   int? _dragEnd;
   bool _dragUp = false;
 
-  Future<PdfPageText?> _text(PdfPage page) => _loading[page.pageNumber] ??= () async {
+  Future<PdfPageText?> _text(PdfPage page) =>
+      _loading[page.pageNumber] ??= () async {
         try {
           final t = await page.loadStructuredText(ensureLoaded: true);
           _texts[page.pageNumber] = t;
@@ -58,9 +64,11 @@ class _PdfPagesViewState extends State<PdfPagesView> {
       }();
 
   PdfPageHitTestResult? _hitDocument(Offset documentPosition) =>
-      _controller.getPdfPageHitTestResult(documentPosition, useDocumentLayoutCoordinates: true);
+      _controller.getPdfPageHitTestResult(documentPosition,
+          useDocumentLayoutCoordinates: true);
 
-  bool _onGeneralTap(BuildContext context, PdfViewerController controller, PdfViewerGeneralTapHandlerDetails d) {
+  bool _onGeneralTap(BuildContext context, PdfViewerController controller,
+      PdfViewerGeneralTapHandlerDetails d) {
     switch (d.type) {
       case PdfViewerGeneralTapType.tap:
         final hit = _hitDocument(d.documentPosition);
@@ -87,7 +95,9 @@ class _PdfPagesViewState extends State<PdfPagesView> {
     final (s, e) = word;
     final hooks = widget.hooks;
     // A word next to a highlight on the same line joins it (owner, 2026-11-20).
-    final tapped = hooks.highlights.tapOnPage(hit.page.pageNumber, s, e, text.fullText, ligatures: hooks.ligatures);
+    final tapped = hooks.highlights.tapOnPage(
+        hit.page.pageNumber, s, e, text.fullText,
+        ligatures: hooks.ligatures);
     if (tapped.tooManyWords) hooks.onTooManyWords();
     hooks.onHighlightsChanged(tapped.highlights);
   }
@@ -113,7 +123,8 @@ class _PdfPagesViewState extends State<PdfPagesView> {
     if (doc == null) return;
     final hit = _hitDocument(doc);
     final text = _texts[page];
-    if (hit == null || hit.page.pageNumber != page || text == null) return; // stays on its page
+    if (hit == null || hit.page.pageNumber != page || text == null)
+      return; // stays on its page
     final i = charIndexAt(text.charRects, hit.offset);
     if (i != null && i != _dragEnd) setState(() => _dragEnd = i);
   }
@@ -133,14 +144,20 @@ class _PdfPagesViewState extends State<PdfPagesView> {
     if (span == null) return;
     final hooks = widget.hooks;
     if (span.trimmed) hooks.onTooManyWords();
-    hooks.onHighlightsChanged(hooks.highlights.drag(page, span.start, span.end,
-        cleanText(text.fullText.substring(span.start, span.end), ligatures: hooks.ligatures),
-        sentenceAround(text.fullText, span.start, span.end, ligatures: hooks.ligatures)));
+    hooks.onHighlightsChanged(hooks.highlights.drag(
+        page,
+        span.start,
+        span.end,
+        cleanText(text.fullText.substring(span.start, span.end),
+            ligatures: hooks.ligatures),
+        sentenceAround(text.fullText, span.start, span.end,
+            ligatures: hooks.ligatures)));
   }
 
   /// Paints the highlights and the drag in progress on [page], multiplied
   /// with the page so the text stays dark over them ("under the text").
-  void _paintHighlights(ui.Canvas canvas, Rect pageRect, PdfPage page, Color colour) {
+  void _paintHighlights(
+      ui.Canvas canvas, Rect pageRect, PdfPage page, Color colour) {
     final n = page.pageNumber;
     final ranges = <(int, int)>[
       for (final e in widget.hooks.highlights.entries)
@@ -167,7 +184,9 @@ class _PdfPagesViewState extends State<PdfPagesView> {
     for (final (s, e) in ranges) {
       for (final r in lineRects(text.fullText, text.charRects, s, e)) {
         canvas.drawRRect(
-            RRect.fromRectAndRadius(r.toRectInDocument(page: page, pageRect: pageRect), _radius), paint);
+            RRect.fromRectAndRadius(
+                r.toRectInDocument(page: page, pageRect: pageRect), _radius),
+            paint);
       }
     }
   }
@@ -193,7 +212,10 @@ class _PdfPagesViewState extends State<PdfPagesView> {
               onViewerReady: (_, __) {
                 if (mounted) setState(() => _ready = true);
               },
-              pagePaintCallbacks: [(canvas, rect, page) => _paintHighlights(canvas, rect, page, colour)],
+              pagePaintCallbacks: [
+                (canvas, rect, page) =>
+                    _paintHighlights(canvas, rect, page, colour)
+              ],
             ),
           ),
           if (!_ready) const Center(child: CircularProgressIndicator()),

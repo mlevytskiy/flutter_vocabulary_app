@@ -19,6 +19,7 @@ void openDotsMenu(
   VoidCallback onOpen,
 ) {
   if (controller.menuIsShowing) return;
+  if (_dotsClosedJustNow(controller)) return;
   final keyboardUp = View.of(context).viewInsets.bottom > 0;
   onOpen();
   if (!keyboardUp) {
@@ -48,6 +49,33 @@ void openDotsMenu(
   WidgetsBinding.instance
     ..addPostFrameCallback(check)
     ..scheduleFrame();
+}
+
+/// When each dots menu last closed. With the menu open, a tap anywhere but
+/// the menu closes it on the finger going down -- a tap on the same dots too
+/// -- and the dots' own tap then arrives on the finger going up and would
+/// open it again. A tap on the dots of an open menu just closes it (owner,
+/// 2026-11-23). The window is the package's own 300 ms for its tap.
+final _dotsClosedAt = Expando<DateTime>('dotsClosedAt');
+const _dotsReopenGuard = Duration(milliseconds: 300);
+
+/// The dots buttons' `menuOnChange`: [onOpen] when the menu opens, and the
+/// time it closes, so [openDotsMenu] does not reopen it in the same tap.
+void Function(bool) dotsMenuOnChange(
+  CustomPopupMenuController controller,
+  VoidCallback onOpen,
+) =>
+    (isShowing) {
+      if (isShowing) {
+        onOpen();
+      } else {
+        _dotsClosedAt[controller] = DateTime.now();
+      }
+    };
+
+bool _dotsClosedJustNow(CustomPopupMenuController controller) {
+  final closed = _dotsClosedAt[controller];
+  return closed != null && DateTime.now().difference(closed) < _dotsReopenGuard;
 }
 
 /// The dots popup's panel: the menu colour, rounded corners, at most 70 % of

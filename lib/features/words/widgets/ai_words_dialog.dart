@@ -19,7 +19,8 @@ const aiWordsDefaultCount = 10;
 /// ([initialLevel] first), the privacy note, Close and Generate. Generate is
 /// enabled only with a topic and a count in range. Resolves with the request,
 /// or null on Close.
-Future<AiWordsRequest?> showAiWordsDialog(BuildContext context, {required EnglishLevel initialLevel}) =>
+Future<AiWordsRequest?> showAiWordsDialog(BuildContext context,
+        {required EnglishLevel initialLevel}) =>
     showDialog<AiWordsRequest>(
       context: context,
       builder: (_) => _AiWordsDialog(initialLevel: initialLevel),
@@ -52,7 +53,8 @@ class _AiWordsDialogState extends State<_AiWordsDialog> {
 
   String get _topic => _topicController.text.trim();
 
-  void _generate() => Navigator.pop<AiWordsRequest>(context, (topic: _topic, count: _count!, level: _level));
+  void _generate() => Navigator.pop<AiWordsRequest>(
+      context, (topic: _topic, count: _count!, level: _level));
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +76,8 @@ class _AiWordsDialogState extends State<_AiWordsDialog> {
                 autofocus: true,
                 maxLength: aiWordsMaxTopicChars,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Topic', hintText: 'e.g. At the airport'),
+                decoration: const InputDecoration(
+                    labelText: 'Topic', hintText: 'e.g. At the airport'),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) {
                   if (canGenerate) _generate();
@@ -92,7 +95,9 @@ class _AiWordsDialogState extends State<_AiWordsDialog> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     textAlign: TextAlign.end,
                     decoration: InputDecoration(
-                      errorText: countValid ? null : 'From $aiWordsMinCount to $aiWordsMaxCount',
+                      errorText: countValid
+                          ? null
+                          : 'From $aiWordsMinCount to $aiWordsMaxCount',
                       errorMaxLines: 2,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -113,7 +118,8 @@ class _AiWordsDialogState extends State<_AiWordsDialog> {
                   ],
                 ),
               ),
-              Text('The topic is sent to the AI to generate words.', style: theme.textTheme.bodySmall),
+              Text('The topic is sent to the AI to generate words.',
+                  style: theme.textTheme.bodySmall),
             ],
           ),
         ),

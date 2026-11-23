@@ -62,16 +62,21 @@ class _TableColumnsDialogState extends State<_TableColumnsDialog> {
     };
   }();
 
-  int get _width => widget.data.rows.isEmpty ? 0 : widget.data.rows.first.length;
+  int get _width =>
+      widget.data.rows.isEmpty ? 0 : widget.data.rows.first.length;
 
-  List<List<String>> get _body =>
-      _header && widget.data.rows.isNotEmpty ? widget.data.rows.sublist(1) : widget.data.rows;
+  List<List<String>> get _body => _header && widget.data.rows.isNotEmpty
+      ? widget.data.rows.sublist(1)
+      : widget.data.rows;
 
   /// The rows with a word in the Word column, at most 1 000.
   int get _count {
     final w = _chosen[_Choice.word];
     if (w == null) return 0;
-    return _body.take(maxTableRows - 1).where((r) => w < r.length && cellText(r[w]).isNotEmpty).length;
+    return _body
+        .take(maxTableRows - 1)
+        .where((r) => w < r.length && cellText(r[w]).isNotEmpty)
+        .length;
   }
 
   String _label(int c) {
@@ -111,7 +116,8 @@ class _TableColumnsDialogState extends State<_TableColumnsDialog> {
               enabled: !usedElsewhere.contains(c),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 140),
-                child: Text(_label(c), maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(_label(c),
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
         ],
@@ -124,24 +130,35 @@ class _TableColumnsDialogState extends State<_TableColumnsDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 160),
-            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+            child: Text(text,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
           ),
         );
-    final bold = theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold);
-    final heads = _header && widget.data.rows.isNotEmpty ? widget.data.rows.first : null;
+    final bold =
+        theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold);
+    final heads =
+        _header && widget.data.rows.isNotEmpty ? widget.data.rows.first : null;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Table(
         key: const Key('table-preview'),
         defaultColumnWidth: const IntrinsicColumnWidth(),
-        border: TableBorder(horizontalInside: BorderSide(color: theme.dividerColor)),
+        border: TableBorder(
+            horizontalInside: BorderSide(color: theme.dividerColor)),
         children: [
-          TableRow(children: [for (var c = 0; c < _width; c++) cell(tableColumnLetter(c), style: bold)]),
+          TableRow(children: [
+            for (var c = 0; c < _width; c++)
+              cell(tableColumnLetter(c), style: bold)
+          ]),
           if (heads != null)
-            TableRow(children: [for (var c = 0; c < _width; c++) cell(cellText(heads[c]), style: bold)]),
+            TableRow(children: [
+              for (var c = 0; c < _width; c++)
+                cell(cellText(heads[c]), style: bold)
+            ]),
           for (final r in _body.take(tablePreviewRows))
             TableRow(children: [
-              for (var c = 0; c < _width; c++) cell(cellText(r[c]), style: theme.textTheme.bodySmall),
+              for (var c = 0; c < _width; c++)
+                cell(cellText(r[c]), style: theme.textTheme.bodySmall),
             ]),
         ],
       ),
@@ -158,7 +175,10 @@ class _TableColumnsDialogState extends State<_TableColumnsDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Words from table'),
-          Text(widget.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+          Text(widget.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall),
         ],
       ),
       content: SizedBox(

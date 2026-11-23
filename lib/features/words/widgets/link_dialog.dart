@@ -47,7 +47,8 @@ class _LinkDialogState extends State<_LinkDialog> {
   void initState() {
     super.initState();
     final clip = widget.clipboardText?.trim() ?? '';
-    _controller = TextEditingController(text: _startsWithHttp(clip) ? clip : '');
+    _controller =
+        TextEditingController(text: _startsWithHttp(clip) ? clip : '');
   }
 
   @override
@@ -77,11 +78,14 @@ class _LinkDialogState extends State<_LinkDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
+    final style =
+        Theme.of(context).textTheme.bodyLarge ?? const TextStyle(fontSize: 16);
     final text = _controller.text.trim();
     final String? error = _refused
         ? LinkDialogMessages.cannotOpen
-        : (text.isNotEmpty && !_startsWithHttp(text) ? LinkDialogMessages.pasteWebLink : null);
+        : (text.isNotEmpty && !_startsWithHttp(text)
+            ? LinkDialogMessages.pasteWebLink
+            : null);
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -105,8 +109,10 @@ class _LinkDialogState extends State<_LinkDialog> {
               labelText: 'Web link',
               labelStyle: emptyFieldLabelStyle(context),
               floatingLabelStyle: const TextStyle(),
-              border: const OutlineInputBorder(borderSide: BorderSide(width: 1)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+              border:
+                  const OutlineInputBorder(borderSide: BorderSide(width: 1)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
               isDense: false,
               errorText: error,
               errorMaxLines: 2,
@@ -117,8 +123,11 @@ class _LinkDialogState extends State<_LinkDialog> {
       ),
       actions: [
         TextButton(onPressed: _paste, child: const Text('Paste')),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        TextButton(onPressed: text.isEmpty ? null : _next, child: const Text('Next')),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close')),
+        TextButton(
+            onPressed: text.isEmpty ? null : _next, child: const Text('Next')),
       ],
     );
   }

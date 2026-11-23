@@ -49,7 +49,8 @@ class PdfPageViewHooks {
 }
 
 /// Builds the body: the PDF's pages (a fake one in tests).
-typedef PdfPageViewBuilder = Widget Function(BuildContext context, PdfPageViewHooks hooks);
+typedef PdfPageViewBuilder = Widget Function(
+    BuildContext context, PdfPageViewHooks hooks);
 
 /// The highlight view (words-from-pdf SCR-07): the PDF full screen with the
 /// highlights, a counter and Get words. [collectionWords] are the words of
@@ -81,7 +82,8 @@ Future<PdfHighlightViewResult> showPdfHighlightView(
         initial: initial,
         collectionWords: collectionWords.toList(),
         chosenTextLength: chosenTextLength,
-        pageView: pageView ?? (context, hooks) => PdfPagesView(document: document!, hooks: hooks),
+        pageView: pageView ??
+            (context, hooks) => PdfPagesView(document: document!, hooks: hooks),
       ),
     ),
   );
@@ -153,12 +155,17 @@ class _PdfHighlightViewState extends State<_PdfHighlightView> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Back', onPressed: _back),
+          leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: 'Back',
+              onPressed: _back),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.fileName, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text('${widget.pageCount} pages · page $_page', style: theme.textTheme.bodySmall),
+              Text(widget.fileName,
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text('${widget.pageCount} pages · page $_page',
+                  style: theme.textTheme.bodySmall),
             ],
           ),
         ),
@@ -200,8 +207,10 @@ String? pdfHighlightMessage({
   if (!isTextWithinLimit(chosenTextLength)) {
     return 'These pages hold too much text — choose fewer pages';
   }
-  if (highlights.tooManyEntries) return 'At most $pdfMaxHighlightEntries highlights per import';
-  if (highlights.hasTooLongEntry) return 'A highlight holds up to $pdfMaxHighlightChars characters';
+  if (highlights.tooManyEntries)
+    return 'At most $pdfMaxHighlightEntries highlights per import';
+  if (highlights.hasTooLongEntry)
+    return 'A highlight holds up to $pdfMaxHighlightChars characters';
   if (highlights.overMaximum(maximum, collectionWords)) {
     return 'Raise the maximum or remove highlights';
   }
@@ -239,7 +248,9 @@ class PdfHighlightBottomBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('$counted highlighted · up to $maximum words'),
-                  if (message != null) Text(message, style: TextStyle(color: theme.colorScheme.error)),
+                  if (message != null)
+                    Text(message,
+                        style: TextStyle(color: theme.colorScheme.error)),
                 ],
               ),
             ),

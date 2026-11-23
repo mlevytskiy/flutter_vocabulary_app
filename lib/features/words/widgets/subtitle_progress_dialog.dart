@@ -6,7 +6,10 @@ import '../../../core/models/vocab_word.dart';
 import 'subtitle_poster.dart';
 
 /// The words the phone picked, each with its context, for the progress cards.
-typedef SubtitlePickedWords = ({List<String> words, Map<String, String> contexts});
+typedef SubtitlePickedWords = ({
+  List<String> words,
+  Map<String, String> contexts
+});
 
 /// How a subtitle progress dialog ended.
 sealed class SubtitleProgressOutcome {
@@ -86,16 +89,19 @@ class _SubtitleProgressDialog extends StatefulWidget {
   final Future<List<VocabWord>> translated;
 
   @override
-  State<_SubtitleProgressDialog> createState() => _SubtitleProgressDialogState();
+  State<_SubtitleProgressDialog> createState() =>
+      _SubtitleProgressDialogState();
 }
 
-class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with SingleTickerProviderStateMixin {
+class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog>
+    with SingleTickerProviderStateMixin {
   static const double _pagerHeight = 220;
 
   final _pages = PageController(viewportFraction: 0.82);
 
   // The skeletons' soft pulse.
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+  late final AnimationController _pulse = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900))
     ..repeat(reverse: true);
 
   /// The picked words, once the file is read.
@@ -113,8 +119,11 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
     super.initState();
     widget.picked.then((picked) {
       if (mounted && !_closed) setState(() => _picked = picked);
-    }, onError: (Object _) {}); // the translation fails with it and closes the dialog
-    widget.translated.then(_arrived, onError: (Object error) => _close(SubtitleProgressFailed(error)));
+    },
+        onError: (Object
+            _) {}); // the translation fails with it and closes the dialog
+    widget.translated.then(_arrived,
+        onError: (Object error) => _close(SubtitleProgressFailed(error)));
   }
 
   Future<void> _arrived(List<VocabWord> words) async {
@@ -123,7 +132,8 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
       _close(const SubtitleProgressDone([]));
       return;
     }
-    final at = _pages.hasClients && _pages.page != null ? _pages.page!.round() : 0;
+    final at =
+        _pages.hasClients && _pages.page != null ? _pages.page!.round() : 0;
     setState(() => _translated = words);
     _pulse.stop();
     await WidgetsBinding.instance.endOfFrame;
@@ -131,7 +141,8 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
     final last = words.length - 1;
     if (_pages.hasClients && at > last) _pages.jumpToPage(last);
     if (_pages.hasClients && last > 0 && at < last) {
-      await _pages.animateToPage(last, duration: subtitleCardsScrollFor, curve: Curves.easeInOut);
+      await _pages.animateToPage(last,
+          duration: subtitleCardsScrollFor, curve: Curves.easeInOut);
     } else {
       await Future<void>.delayed(subtitleCardsScrollFor);
     }
@@ -241,7 +252,9 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
               child: picked == null
                   ? _skeletonCard(context)
                   : translated == null
-                      ? _card(context, word: picked.words[i], line: picked.contexts[picked.words[i]])
+                      ? _card(context,
+                          word: picked.words[i],
+                          line: picked.contexts[picked.words[i]])
                       : _card(
                           context,
                           word: translated[i].word,
@@ -258,7 +271,9 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
               : AnimatedBuilder(
                   animation: _pages,
                   builder: (context, _) {
-                    final page = _pages.hasClients && _pages.page != null ? _pages.page!.round() : 0;
+                    final page = _pages.hasClients && _pages.page != null
+                        ? _pages.page!.round()
+                        : 0;
                     return Text(
                       '${(page + 1).clamp(1, count)} / $count',
                       key: const Key('subtitle-cards-position'),
@@ -273,11 +288,14 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
 
   /// One word's card; a skeleton bar stands for the translation until it is
   /// known ([translation] null). [line] is the word's context line.
-  Widget _card(BuildContext context, {required String word, String? translation, String? line}) {
+  Widget _card(BuildContext context,
+      {required String word, String? translation, String? line}) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Container(
-      key: translation == null ? const Key('subtitle-card-skeleton') : const Key('subtitle-card'),
+      key: translation == null
+          ? const Key('subtitle-card-skeleton')
+          : const Key('subtitle-card'),
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -288,7 +306,11 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(word, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleLarge),
+          Text(word,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleLarge),
           const SizedBox(height: 10),
           SizedBox(
             height: 22,
@@ -311,7 +333,8 @@ class _SubtitleProgressDialogState extends State<_SubtitleProgressDialog> with S
               textAlign: TextAlign.center,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
-              style: text.bodySmall?.copyWith(fontStyle: FontStyle.italic, color: scheme.onSurfaceVariant),
+              style: text.bodySmall?.copyWith(
+                  fontStyle: FontStyle.italic, color: scheme.onSurfaceVariant),
             ),
           ],
         ],

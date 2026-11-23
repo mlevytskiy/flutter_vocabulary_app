@@ -8,12 +8,16 @@ import 'subtitle_poster.dart';
 
 /// What the learner reads when finding a subtitle file fails.
 abstract final class SubtitleSearchMessages {
-  static const unavailable = "Subtitles couldn't be found right now. Try again, or choose a file.";
-  static const downloadLimit = "Today's subtitle downloads are used up. Try again tomorrow, or choose a file.";
-  static const tooLarge = 'This file is too large. The largest file accepted is 1 MB.';
+  static const unavailable =
+      "Subtitles couldn't be found right now. Try again, or choose a file.";
+  static const downloadLimit =
+      "Today's subtitle downloads are used up. Try again tomorrow, or choose a file.";
+  static const tooLarge =
+      'This file is too large. The largest file accepted is 1 MB.';
   static const notFound = 'This subtitle file is gone. Pick another one.';
   static const nothingFound = 'Nothing found. Try another name.';
-  static const hint = 'Type a film or series name, then search. Pick a suggestion to choose a season and episode.';
+  static const hint =
+      'Type a film or series name, then search. Pick a suggestion to choose a season and episode.';
 
   static String of(SubtitleSearchError error) => switch (error) {
         SubtitleSearchError.unavailable => unavailable,
@@ -31,7 +35,8 @@ abstract final class SubtitleSearchMessages {
 /// closes the dialog at once with its title and poster while it downloads, so
 /// the import can start without waiting. Resolves with the file, or null when
 /// closed.
-Future<SubtitleSource?> showSubtitleSearchDialog(BuildContext context, {required SubtitleSearchService service}) =>
+Future<SubtitleSource?> showSubtitleSearchDialog(BuildContext context,
+        {required SubtitleSearchService service}) =>
     showDialog<SubtitleSource>(
       context: context,
       builder: (context) => _SubtitleSearchDialog(service: service),
@@ -104,7 +109,8 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
       if (!mounted || _query.text != text || _picked != null) return;
       setState(() => _suggestions = titles);
     } on SubtitleSearchException catch (e) {
-      debugPrint('SUBTITLES: suggestions: $e'); // suggestions only help; the search still works
+      debugPrint(
+          'SUBTITLES: suggestions: $e'); // suggestions only help; the search still works
     }
   }
 
@@ -133,7 +139,8 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
     final count = ++_searchCount;
     bool latest() => mounted && count == _searchCount;
     try {
-      final results = await widget.service.search(_query.text, title: _picked, season: _season, episode: _episode);
+      final results = await widget.service.search(_query.text,
+          title: _picked, season: _season, episode: _episode);
       if (latest()) setState(() => _results = results);
     } on SubtitleSearchException catch (e) {
       debugPrint('SUBTITLES: $e');
@@ -150,8 +157,12 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
     Navigator.pop(
       context,
       SubtitleSource(
-        fileName: RegExp(r'\.(srt|vtt)$', caseSensitive: false).hasMatch(release) ? release : '$release.srt',
-        bytes: widget.service.download(result.fileId).then((file) => file.bytes),
+        fileName:
+            RegExp(r'\.(srt|vtt)$', caseSensitive: false).hasMatch(release)
+                ? release
+                : '$release.srt',
+        bytes:
+            widget.service.download(result.fileId).then((file) => file.bytes),
         title: result.label,
         imageUrl: result.imageUrl ?? _picked?.imageUrl,
         found: result,
@@ -191,7 +202,8 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                child: Text(_error!,
+                    style: TextStyle(color: theme.colorScheme.error)),
               ),
             Flexible(child: _body(context)),
           ],
@@ -209,7 +221,8 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
   /// The optional season and episode of a picked series.
   Widget _seasonAndEpisode(BuildContext context) {
     final seasons = _picked!.seasons;
-    final episodes = seasons.where((s) => s.season == _season).firstOrNull?.episodes ?? 0;
+    final episodes =
+        seasons.where((s) => s.season == _season).firstOrNull?.episodes ?? 0;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(
@@ -228,7 +241,8 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
             },
             items: [
               const DropdownMenuItem(value: null, child: Text('Any')),
-              for (final s in seasons) DropdownMenuItem(value: s.season, child: Text('${s.season}')),
+              for (final s in seasons)
+                DropdownMenuItem(value: s.season, child: Text('${s.season}')),
             ],
           ),
           const SizedBox(width: 16),
@@ -245,7 +259,8 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
                   },
             items: [
               const DropdownMenuItem(value: null, child: Text('Any')),
-              for (var e = 1; e <= episodes; e++) DropdownMenuItem(value: e, child: Text('$e')),
+              for (var e = 1; e <= episodes; e++)
+                DropdownMenuItem(value: e, child: Text('$e')),
             ],
           ),
         ],
@@ -297,10 +312,15 @@ class _SubtitleSearchDialogState extends State<_SubtitleSearchDialog> {
         final r = results[i];
         return ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: SubtitlePoster(r.imageUrl ?? _picked?.imageUrl, width: 48, height: 72),
+          leading: SubtitlePoster(r.imageUrl ?? _picked?.imageUrl,
+              width: 48, height: 72),
           title: Text(r.label, maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text(
-            [r.release, '${r.downloads} downloads', if (r.hearingImpaired) 'for the hard of hearing'].join(' · '),
+            [
+              r.release,
+              '${r.downloads} downloads',
+              if (r.hearingImpaired) 'for the hard of hearing'
+            ].join(' · '),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: small,

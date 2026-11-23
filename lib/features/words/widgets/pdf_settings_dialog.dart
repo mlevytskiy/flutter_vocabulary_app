@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/link/link_rules.dart' show isValidParagraphRange, linkTextLimit, paragraphRange;
+import '../../../core/link/link_rules.dart'
+    show isValidParagraphRange, linkTextLimit, paragraphRange;
 import '../../../core/models/subtitle_import_options.dart';
 import '../../../core/pdf/pdf_default_rules.dart';
 import '../../../core/pdf/pdf_text_rules.dart';
@@ -123,10 +124,12 @@ class _PdfSettingsDialog extends StatefulWidget {
 
 class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
   late EnglishLevel _level = widget.initial.level;
-  late final _maximumController = TextEditingController(text: '${widget.initial.maximum}');
-  late final _pagesController =
-      TextEditingController(text: _pagesText(widget.initial.pageFrom, widget.initial.pageTo));
-  late final _rulesController = TextEditingController(text: widget.initial.rules);
+  late final _maximumController =
+      TextEditingController(text: '${widget.initial.maximum}');
+  late final _pagesController = TextEditingController(
+      text: _pagesText(widget.initial.pageFrom, widget.initial.pageTo));
+  late final _rulesController =
+      TextEditingController(text: widget.initial.rules);
 
   @override
   void dispose() {
@@ -136,8 +139,9 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
     super.dispose();
   }
 
-  String _pagesText(int from, int to) =>
-      from == 1 && to == widget.pageCount ? 'all (1–${widget.pageCount})' : '$from–$to';
+  String _pagesText(int from, int to) => from == 1 && to == widget.pageCount
+      ? 'all (1–${widget.pageCount})'
+      : '$from–$to';
 
   int? get _maximum {
     final m = int.tryParse(_maximumController.text);
@@ -147,7 +151,8 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
   /// "all", "all (1–N)", "a–b", "a-b" or "a"; null when not a valid range.
   (int, int)? get _pages {
     final text = _pagesController.text.trim();
-    if (text == _pagesText(1, widget.pageCount) || text.toLowerCase() == 'all') {
+    if (text == _pagesText(1, widget.pageCount) ||
+        text.toLowerCase() == 'all') {
       return _validRange(1, widget.pageCount) ? (1, widget.pageCount) : null;
     }
     final m = RegExp(r'^(\d+)\s*(?:[–—-]\s*(\d+))?$').firstMatch(text);
@@ -194,7 +199,10 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(_web ? 'Words from web page' : 'Words from PDF'),
-          Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall),
+          Text(name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall),
         ],
       ),
       content: SizedBox(
@@ -230,7 +238,9 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     textAlign: TextAlign.end,
                     decoration: InputDecoration(
-                      errorText: maximumValid ? null : 'The maximum must be from 1 to 100',
+                      errorText: maximumValid
+                          ? null
+                          : 'The maximum must be from 1 to 100',
                       errorMaxLines: 2,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -258,11 +268,15 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
                   ),
                 ),
               ),
-              if (_web && !isValidParagraphRange(1, widget.pageCount, widget.paragraphs))
-                Text('At most ${_thousands(linkTextLimit)} characters are read at a time',
+              if (_web &&
+                  !isValidParagraphRange(
+                      1, widget.pageCount, widget.paragraphs))
+                Text(
+                    'At most ${_thousands(linkTextLimit)} characters are read at a time',
                     style: theme.textTheme.bodySmall),
               if (!_web && widget.pageCount > pdfMaxPages)
-                Text('At most $pdfMaxPages pages are read at a time', style: theme.textTheme.bodySmall),
+                Text('At most $pdfMaxPages pages are read at a time',
+                    style: theme.textTheme.bodySmall),
               const SizedBox(height: 12),
               TextField(
                 key: const Key('pdf-rules'),
@@ -272,7 +286,8 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
                 keyboardType: TextInputType.multiline,
                 decoration: InputDecoration(
                   labelText: 'Rules',
-                  counterText: '${_rulesController.text.length} / $pdfMaxRulesChars',
+                  counterText:
+                      '${_rulesController.text.length} / $pdfMaxRulesChars',
                   errorText: rulesValid
                       ? null
                       : 'Rules must not be empty and hold up to $pdfMaxRulesChars characters — or Reset to default',
@@ -283,11 +298,14 @@ class _PdfSettingsDialogState extends State<_PdfSettingsDialog> {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
-                  onPressed: () => setState(() => _rulesController.text = pdfDefaultRules),
+                  onPressed: () =>
+                      setState(() => _rulesController.text = pdfDefaultRules),
                   child: const Text('Reset to default'),
                 ),
               ),
-              Text('The text of the chosen pages is sent to the AI to pick words.', style: theme.textTheme.bodySmall),
+              Text(
+                  'The text of the chosen pages is sent to the AI to pick words.',
+                  style: theme.textTheme.bodySmall),
             ],
           ),
         ),

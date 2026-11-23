@@ -39,13 +39,15 @@ Future<LinkOpening<T>> showLinkOpeningDialog<T>(
     context: context,
     barrierDismissible: false,
     useRootNavigator: true,
-    builder: (context) => _LinkOpeningDialog<T>(work: work, onCancel: onCancel, hidden: hidden),
+    builder: (context) =>
+        _LinkOpeningDialog<T>(work: work, onCancel: onCancel, hidden: hidden),
   );
   return outcome ?? LinkOpenCancelled<T>();
 }
 
 class _LinkOpeningDialog<T> extends StatefulWidget {
-  const _LinkOpeningDialog({required this.work, required this.onCancel, this.hidden});
+  const _LinkOpeningDialog(
+      {required this.work, required this.onCancel, this.hidden});
   final Future<T> work;
   final VoidCallback onCancel;
   final Widget? hidden;

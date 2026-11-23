@@ -8,6 +8,7 @@ import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
 import 'package:flutter_vocabulary_app/core/services/collection_level.dart';
 import 'package:flutter_vocabulary_app/core/services/collection_store.dart';
+import 'package:flutter_vocabulary_app/features/collections/bin_dialogs.dart';
 import 'package:flutter_vocabulary_app/features/collections/recycle_bin_screen.dart';
 import 'package:flutter_vocabulary_app/features/collections/collection_drag.dart';
 import 'package:flutter_vocabulary_app/features/collections/collections_screen.dart';
@@ -65,9 +66,11 @@ void main() {
   final lesson = _coll('Lesson 3', 2);
   late _FakeStore store;
 
-  Future<void> pump(WidgetTester t) async {
+  Future<void> pump(WidgetTester t,
+      {Size size = const Size(800, 600),
+      List<WordCollection> before = const []}) async {
     store = _FakeStore();
-    await t.binding.setSurfaceSize(const Size(800, 600));
+    await t.binding.setSurfaceSize(size);
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(ProviderScope(
       overrides: [
@@ -77,6 +80,7 @@ void main() {
         collectionFoldersProvider
             .overrideWith((ref) => Stream.value([english, unit3])),
         collectionLevelProvider(null).overrideWith((ref) => Stream.value([
+              for (final c in before) LevelItem.collection(c),
               LevelItem.folder(english),
               LevelItem.collection(phrasal),
               LevelItem.collection(films),
@@ -226,5 +230,23 @@ void main() {
             .every((c) => c.startsWith('move') || c.startsWith('reorder')),
         isTrue);
     expect(find.text('current'), findsOneWidget);
+  });
+
+  testWidgets(
+      'the current collection dropped on a folder near the bin moves into it',
+      (t) async {
+    // Ten fillers put the folder in the second row, right above the bin
+    // button: the dragged icon's rectangle reaches the bin.
+    await pump(t,
+        size: const Size(800, 400),
+        before: [for (var i = 0; i < 10; i++) _coll('Filler $i', 1)]);
+    final target = t.getCenter(find.text('English course'));
+    final bin = t.getRect(find.byTooltip('Recycle bin'));
+    expect(bin.overlaps(t.getRect(find.text('English course')).inflate(40)),
+        isTrue,
+        reason: 'the folder sits right above the bin');
+    await drag(t, find.text('Phrasal verbs'), target);
+    expect(store.calls, ['move ${phrasal.collectionId} -> f1 at null']);
+    expect(find.text(refusedCurrentText), findsNothing);
   });
 }

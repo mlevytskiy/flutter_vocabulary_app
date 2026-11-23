@@ -3,21 +3,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/models/subtitle_import_options.dart';
-import '../../../core/services/subtitle_search_service.dart' show SubtitleSearchResult;
+import '../../../core/services/subtitle_search_service.dart'
+    show SubtitleSearchResult;
 import 'subtitle_poster.dart';
 
 /// A subtitle file for the import: chosen on the phone, or found by name —
 /// then [bytes] may still be downloading, so Start never waits for it, and
 /// [title] and [imageUrl] name the film and show its poster.
 class SubtitleSource {
-  SubtitleSource({required this.fileName, required this.bytes, this.title, this.imageUrl, this.found}) {
+  SubtitleSource(
+      {required this.fileName,
+      required this.bytes,
+      this.title,
+      this.imageUrl,
+      this.found}) {
     // Marks a failure as seen, so a source dropped before Start never reports
     // an unhandled error; the import still sees it when it awaits [bytes].
     bytes.ignore();
   }
 
   /// A file chosen on the phone.
-  factory SubtitleSource.file(XFile file) => SubtitleSource(fileName: file.name, bytes: file.readAsBytes());
+  factory SubtitleSource.file(XFile file) =>
+      SubtitleSource(fileName: file.name, bytes: file.readAsBytes());
 
   final String fileName;
   final Future<Uint8List> bytes;
@@ -84,13 +91,16 @@ Future<SubtitleImportRequest?> showSubtitleImportDialog(
 }) {
   return showDialog<SubtitleImportRequest>(
     context: context,
-    builder: (context) =>
-        _SubtitleImportDialog(initial: initial, pickFile: pickFile ?? openFile, findByName: findByName),
+    builder: (context) => _SubtitleImportDialog(
+        initial: initial,
+        pickFile: pickFile ?? openFile,
+        findByName: findByName),
   );
 }
 
 class _SubtitleImportDialog extends StatefulWidget {
-  const _SubtitleImportDialog({required this.initial, required this.pickFile, this.findByName});
+  const _SubtitleImportDialog(
+      {required this.initial, required this.pickFile, this.findByName});
 
   final SubtitleImportPrefs initial;
   final Future<XFile?> Function() pickFile;
@@ -103,7 +113,8 @@ class _SubtitleImportDialog extends StatefulWidget {
 class _SubtitleImportDialogState extends State<_SubtitleImportDialog> {
   late EnglishLevel _level = widget.initial.level;
   late int? _maximum = widget.initial.maximum;
-  late final _maximumController = TextEditingController(text: '${widget.initial.maximum}');
+  late final _maximumController =
+      TextEditingController(text: '${widget.initial.maximum}');
 
   SubtitleSource? _source;
   String? _fileError;
@@ -116,12 +127,15 @@ class _SubtitleImportDialogState extends State<_SubtitleImportDialog> {
 
   Future<void> _chooseFile() async {
     final file = await widget.pickFile();
-    if (file == null || !mounted) return; // cancelled: the dialog stays as it was
+    if (file == null || !mounted)
+      return; // cancelled: the dialog stays as it was
     final tooLarge = await file.length() > maxSubtitleFileBytes;
     if (!mounted) return;
     setState(() {
       _source = tooLarge ? null : SubtitleSource.file(file);
-      _fileError = tooLarge ? 'This file is too large. The largest file accepted is 1 MB.' : null;
+      _fileError = tooLarge
+          ? 'This file is too large. The largest file accepted is 1 MB.'
+          : null;
     });
   }
 
@@ -153,7 +167,8 @@ class _SubtitleImportDialogState extends State<_SubtitleImportDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final maximumValid = _maximum != null && SubtitleImportPrefs.isValidMaximum(_maximum!);
+    final maximumValid =
+        _maximum != null && SubtitleImportPrefs.isValidMaximum(_maximum!);
     final canStart = _source != null && maximumValid;
     return AlertDialog(
       title: const Text('Words from subtitles'),
@@ -186,7 +201,9 @@ class _SubtitleImportDialogState extends State<_SubtitleImportDialog> {
               if (_fileError != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(_fileError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  child: Text(_fileError!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
                 ),
               const SizedBox(height: 12),
               ListTile(
@@ -215,10 +232,13 @@ class _SubtitleImportDialogState extends State<_SubtitleImportDialog> {
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     textAlign: TextAlign.end,
                     decoration: InputDecoration(
-                      errorText: maximumValid ? null : 'The maximum must be from 1 to 100',
+                      errorText: maximumValid
+                          ? null
+                          : 'The maximum must be from 1 to 100',
                       errorMaxLines: 2,
                     ),
-                    onChanged: (text) => setState(() => _maximum = int.tryParse(text)),
+                    onChanged: (text) =>
+                        setState(() => _maximum = int.tryParse(text)),
                   ),
                 ),
               ),
@@ -244,7 +264,8 @@ class _SubtitleImportDialogState extends State<_SubtitleImportDialog> {
   Widget _chosen(BuildContext context) {
     final source = _source;
     if (source == null) return const Text('No file chosen');
-    final name = Text(source.fileName, maxLines: 2, overflow: TextOverflow.ellipsis);
+    final name =
+        Text(source.fileName, maxLines: 2, overflow: TextOverflow.ellipsis);
     if (source.title == null && source.imageUrl == null) return name;
     return Row(
       children: [
@@ -255,8 +276,12 @@ class _SubtitleImportDialogState extends State<_SubtitleImportDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (source.title != null)
-                Text(source.title!, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-              DefaultTextStyle.merge(style: Theme.of(context).textTheme.bodySmall, child: name),
+                Text(source.title!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall),
+              DefaultTextStyle.merge(
+                  style: Theme.of(context).textTheme.bodySmall, child: name),
             ],
           ),
         ),
