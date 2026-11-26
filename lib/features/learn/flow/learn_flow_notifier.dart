@@ -21,6 +21,7 @@ import '../session/self_check.dart';
 import 'flow_stories.dart';
 import 'flow_words.dart';
 import 'grammar_rules.dart';
+import 'session_size.dart';
 import 'story_slots.dart';
 import 'warm_up_plan.dart';
 
@@ -52,6 +53,11 @@ enum FlowPhase {
 
   /// The two warm-up questions (AC-02).
   warmUp,
+
+  /// The exercises' size card: how many words this session takes
+  /// ([LearnFlowState.share] of [LearnFlowState.poolSize]); never for a small
+  /// collection (learn-session, owner 2026-11-26).
+  sessionSize,
 
   /// Cards, story pages and wait pages ([LearnFlowState.slot]).
   cards,
@@ -221,9 +227,20 @@ class LearnFlowState {
     this.grammarRules = const [],
     this.grammarRule,
     this.mood,
+    this.poolSize = 0,
+    this.share = 100,
   });
 
   final FlowPhase phase;
+
+  /// The words to learn of the collection, for the size card.
+  final int poolSize;
+
+  /// The size card's share of [poolSize], in percent.
+  final int share;
+
+  /// The words this session takes at [share].
+  int get sessionWords => sessionWordCount(poolSize, share);
 
   /// The card words (AC-05), in card order.
   final List<WordPair> words;
@@ -333,6 +350,8 @@ class LearnFlowState {
     List<String>? grammarRules,
     String? grammarRule,
     String? mood,
+    int? poolSize,
+    int? share,
   }) =>
       LearnFlowState(
         phase: phase ?? this.phase,
@@ -360,6 +379,8 @@ class LearnFlowState {
         grammarRules: grammarRules ?? this.grammarRules,
         grammarRule: grammarRule ?? this.grammarRule,
         mood: mood ?? this.mood,
+        poolSize: poolSize ?? this.poolSize,
+        share: share ?? this.share,
       );
 }
 
@@ -434,8 +455,18 @@ class LearnFlow extends _$LearnFlow {
         boxes: boxes,
         topic: const FlowTopic(text: ''),
         mode: FlowMode.hard,
+        poolSize: words.length,
       ));
-      return _openDialog(const []);
+      // A small collection is learned in full; a bigger one asks how much
+      // first (learn-session, owner 2026-11-26).
+      final size = collectionSize(words.length);
+      if (size == CollectionSize.small) return _startExercises(collection);
+      final stored = await ref.read(learnShareStoreProvider).read(collectionId);
+      if (_gone) return;
+      return _set(state.copyWith(
+        phase: FlowPhase.sessionSize,
+        share: _snapShare(stored ?? size.defaultShare),
+      ));
     }
     final store = ref.read(learnerProfileStoreProvider);
     _store = store;
@@ -654,6 +685,59 @@ class LearnFlow extends _$LearnFlow {
     unawaited(_drawPicture(state.topic!));
   }
 
+  // --- exercises (learn-session, owner 2026-11-26) -------------------------
+
+  static int _snapShare(int share) =>
+      ((share / shareStep).round() * shareStep).clamp(minShare, maxShare);
+
+  /// The size card's slider moved to [share] percent.
+  void setShare(int share) {
+    if (state.phase != FlowPhase.sessionSize) return;
+    _set(state.copyWith(share: _snapShare(share)));
+  }
+
+  /// Start on the size card: the share is kept for this collection, and the
+  /// session takes its words.
+  Future<void> startSession() async {
+    if (state.phase != FlowPhase.sessionSize) return;
+    final collection = await _collection();
+    if (_gone || collection == null || state.phase != FlowPhase.sessionSize) return;
+    unawaited(ref.read(learnShareStoreProvider).write(collectionId, state.share));
+    _startExercises(collection);
+  }
+
+  /// The session's words ([pickSessionWords], shuffled) become the card
+  /// words and the exercises' words.
+  void _startExercises(WordCollection collection) {
+    final pool = wordsToLearn(collection);
+    final words = pickSessionWords(
+      pool,
+      collection.boxes,
+      sessionWordCount(pool.length, state.share),
+      ref.read(learnFlowClockProvider)(),
+      ref.read(learnFlowRandomProvider),
+    );
+    _set(state.copyWith(words: words, groups: splitGroups(words)));
+    _openDialog(const [], words: words);
+  }
+
+  /// A recall card of the exercises rated (learn-session): like [rate], the
+  /// box move and [side] are written at once; the exercises call it only for
+  /// a word's first rating.
+  Future<void> rateWord(WordPair row, SelfRating rating, String side) {
+    if (state.phase != FlowPhase.dialog || _gone || state.ratings.containsKey(row.rowId)) return _writes;
+    final now = ref.read(learnFlowClockProvider)();
+    final before = state.boxes[row.rowId];
+    final after = rateBox(row, before, rating, now, side: side);
+    _beforeBox.putIfAbsent(row.rowId, () => before?.box ?? 0);
+    _set(state.copyWith(
+      boxes: {...state.boxes, row.rowId: after},
+      ratings: {...state.ratings, row.rowId: rating},
+    ));
+    _writes = _writes.then((_) => _write(row, rating, now, side));
+    return _writes;
+  }
+
   // --- cards ---------------------------------------------------------------
 
   /// Rates the current card (AC-08): the box move and the side shown are
@@ -830,10 +914,11 @@ class LearnFlow extends _$LearnFlow {
     if (setup != null) _set(state.copyWith(dialogSetup: setup.withPicture(bytes, false)));
   }
 
-  void _openDialog(List<int> saved) {
+  /// [words]: the exercises' own words, in place of [dialogWords].
+  void _openDialog(List<int> saved, {List<WordPair>? words}) {
     final mode = state.mode!;
     final ratings = state.ratings;
-    final words = dialogWords(
+    words ??= dialogWords(
       state.words,
       dontRemember: {
         for (final e in ratings.entries)

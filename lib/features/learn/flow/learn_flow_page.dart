@@ -9,6 +9,7 @@ import '../session/session_results_screen.dart';
 import 'flow_result.dart';
 import 'learn_flow_notifier.dart';
 import 'learn_flow_screen.dart';
+import 'session_size_view.dart';
 import 'warm_up_view.dart';
 
 /// Whether Learn may open the flow for [collection] (AC-01): at least
@@ -49,6 +50,8 @@ class LearnFlowPage extends ConsumerWidget {
         if (talk) FlowPhase.loading: warmUp,
         FlowPhase.warmUp: warmUp,
         FlowPhase.refused: (context, s, f) => const _Refused(),
+        // How many words this session takes (learn-session, owner 2026-11-26).
+        FlowPhase.sessionSize: (context, s, f) => SessionSizeView(state: s, flow: f),
         FlowPhase.dialog: (context, s, f) => _DialogLauncher(collectionId: collectionId),
         FlowPhase.results: (context, s, f) => SessionResultsScreen(flow: FlowResult.of(collectionId, s)),
       },

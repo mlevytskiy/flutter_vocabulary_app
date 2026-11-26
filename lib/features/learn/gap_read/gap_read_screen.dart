@@ -5,6 +5,7 @@ import '../session/learning_session_screen.dart' show confirmLeaveSession;
 import 'gap_card.dart';
 import 'gap_read_notifier.dart';
 import 'read_card.dart';
+import 'recall_view.dart';
 import 'word_bank.dart';
 
 /// The gap-read exercises of the Learn flow (gap-read, owner 2026-11-25),
@@ -24,6 +25,7 @@ class GapReadScreen extends ConsumerStatefulWidget {
   static const buttonKey = Key('gap-read-button');
   static const forgotLabel = "I don't remember";
   static const forgotKey = Key('gap-read-forgot');
+  static const recallTitle = 'Recall';
 
   @override
   ConsumerState<GapReadScreen> createState() => _GapReadScreenState();
@@ -47,9 +49,10 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
     ref.listen(provider.select((s) => s.phase), (_, phase) {
       if (phase == GapReadPhase.done && mounted) Navigator.of(context).pop();
     });
-    final inProgress = s.phase == GapReadPhase.gaps || s.phase == GapReadPhase.reading;
+    final recall = s.phase == GapReadPhase.recall;
+    final inProgress = s.phase == GapReadPhase.gaps || s.phase == GapReadPhase.reading || recall;
     final reads = s.plan?.reads.length ?? 0;
-    final step = s.phase == GapReadPhase.reading ? s.readIndex + 2 : 1;
+    final counter = recall ? '${s.recallDone + 1} of ${s.recallTotal}' : '${s.page} of ${s.pages}';
     final theme = Theme.of(context);
 
     final Widget body = switch (s.phase) {
@@ -123,11 +126,12 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
               ),
             ),
             _BottomButton(
-              label: s.readIndex + 1 < reads ? 'Next' : 'Finish',
+              label: s.readIndex + 1 < reads || s.round + 1 < s.rounds.length ? 'Next' : 'Finish',
               onPressed: notifier.next,
             ),
           ],
         ),
+      GapReadPhase.recall => RecallView(collectionId: widget.collectionId, state: s, onRated: notifier.rate),
     };
 
     return PopScope(
@@ -137,12 +141,22 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(s.phase == GapReadPhase.reading ? ReadCardView.message : GapReadScreen.gapsTitle),
+          title: Text(switch (s.phase) {
+            GapReadPhase.reading => ReadCardView.message,
+            GapReadPhase.recall => GapReadScreen.recallTitle,
+            _ => GapReadScreen.gapsTitle,
+          }),
           actions: [
             if (inProgress)
               Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(child: Text('$step of ${reads + 1}', style: theme.textTheme.labelLarge)),
+                padding: EdgeInsets.only(right: recall ? 12 : 16),
+                child: Center(child: Text(counter, style: theme.textTheme.labelLarge)),
+              ),
+            // The direction of every later recall card (learn-session).
+            if (recall)
+              const Padding(
+                padding: EdgeInsets.only(right: 12),
+                child: Center(child: DirectionPill()),
               ),
           ],
         ),

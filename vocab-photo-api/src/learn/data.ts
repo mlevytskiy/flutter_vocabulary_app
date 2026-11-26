@@ -25,12 +25,12 @@ export interface LearnDataWord {
 }
 
 /** The largest word group (S-14). */
-export const MAX_DATA_WORDS = 19;
+export const MAX_DATA_WORDS = 30;
 const MAX_ID_LENGTH = 100;
 const MAX_WORD_LENGTH = 100;
 const MAX_TRANSLATION_LENGTH = 200;
 /** One AI call: output limit and time limit (S-17); the app gives up at 30 s. */
-const DATA_MAX_OUTPUT_TOKENS = 3000;
+const DATA_MAX_OUTPUT_TOKENS = 4500;
 const DATA_TIMEOUT_MS = 25_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

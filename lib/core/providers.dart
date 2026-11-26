@@ -789,6 +789,80 @@ class LearnPracticeNotifier extends _$LearnPracticeNotifier {
   }
 }
 
+/// The side the exercises' recall cards show first (learn-session, owner
+/// 2026-11-26): `'uk'` (see the Ukrainian, recall the English; the default)
+/// or `'en'`. The direction button sets it for every later card, and it is
+/// kept for the next session.
+@Riverpod(keepAlive: true)
+class RecallSideNotifier extends _$RecallSideNotifier {
+  static const key = 'learn.recallSide';
+
+  late final Future<void> loaded = _load();
+  bool _setByLearner = false;
+
+  @override
+  String build() {
+    loaded;
+    return 'uk';
+  }
+
+  /// Never throws: unreadable preferences keep the default.
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_setByLearner) return;
+      if (prefs.getString(key) == 'en') state = 'en';
+    } catch (e) {
+      debugPrint('recall side: preferences unreadable ($e)');
+    }
+  }
+
+  /// The other side, saved.
+  Future<void> swap() async {
+    _setByLearner = true;
+    state = state == 'uk' ? 'en' : 'uk';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(key, state);
+    } catch (e) {
+      debugPrint('recall side: not saved ($e)');
+    }
+  }
+}
+
+/// The share of each collection an exercises session takes, as the learner
+/// last set it on the size card (learn-session, owner 2026-11-26), kept in
+/// shared_preferences under `learn.share.<collectionId>`.
+class LearnShareStore {
+  const LearnShareStore();
+
+  static String keyOf(String collectionId) => 'learn.share.$collectionId';
+
+  /// The stored share in percent; null when none. Never throws.
+  Future<int?> read(String collectionId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getInt(keyOf(collectionId));
+    } catch (e) {
+      debugPrint('learn share: preferences unreadable ($e)');
+      return null;
+    }
+  }
+
+  /// Never throws.
+  Future<void> write(String collectionId, int share) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(keyOf(collectionId), share);
+    } catch (e) {
+      debugPrint('learn share: not saved ($e)');
+    }
+  }
+}
+
+@Riverpod(keepAlive: true)
+LearnShareStore learnShareStore(Ref ref) => const LearnShareStore();
+
 /// The OpenAI voice Talk with AI speaks with, one of [openAiVoices]; coral
 /// by default (AC-31).
 @Riverpod(keepAlive: true)

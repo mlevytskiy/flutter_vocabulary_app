@@ -33,8 +33,13 @@ class SelfCheckCard extends StatefulWidget {
     this.wordContext = '',
     this.contextByAi = false,
     this.onSpeak,
+    this.showBoxes = true,
     required this.onRated,
   });
+
+  /// The "Box N" captions under the ratings; off on an exercises recall card
+  /// shown again, whose rating moves no box (learn-session, owner 2026-11-26).
+  final bool showBoxes;
 
   /// The word being checked and its Leitner box (null: a new word).
   final WordPair row;
@@ -215,8 +220,10 @@ class _SelfCheckCardState extends State<SelfCheckCard> {
             child: _RatingButton(
               key: ValueKey('rate-${rating.name}'),
               label: label,
-              caption: boxLabel(widget.box, rating, widget.now,
-                  afterMistake: widget.afterMistake),
+              caption: widget.showBoxes
+                  ? boxLabel(widget.box, rating, widget.now,
+                      afterMistake: widget.afterMistake)
+                  : null,
               color: color,
               outline: decor.picOutline,
               onPressed: widget.onRated == null ? null : () => _rate(rating),
@@ -240,7 +247,7 @@ class _RatingButton extends StatelessWidget {
   });
 
   final String label;
-  final String caption;
+  final String? caption;
   final Color color;
   final bool outline;
   final VoidCallback? onPressed;
@@ -289,13 +296,15 @@ class _RatingButton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         button,
-        const SizedBox(height: 4),
-        Text(caption,
-            textAlign: TextAlign.center,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: AppDecor.of(context).muted)),
+        if (caption case final caption?) ...[
+          const SizedBox(height: 4),
+          Text(caption,
+              textAlign: TextAlign.center,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppDecor.of(context).muted)),
+        ],
       ],
     );
   }

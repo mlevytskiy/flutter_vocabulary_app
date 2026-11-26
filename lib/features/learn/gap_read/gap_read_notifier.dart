@@ -11,7 +11,9 @@ import '../../../core/models/word_pair.dart';
 import '../../../core/providers.dart';
 import '../../../core/services/learn_api_service.dart';
 import '../flow/learn_flow_notifier.dart';
+import '../session/self_check.dart';
 import 'gap_read_plan.dart';
+import 'recall_queue.dart';
 
 part 'gap_read_notifier.g.dart';
 
@@ -31,6 +33,11 @@ enum GapReadPhase {
   /// The read cards, one at a time ([GapReadState.readIndex]).
   reading,
 
+  /// Part 2 (learn-session, owner 2026-11-26): one recall card per word of
+  /// part 1 ([GapReadState.recallWord]), rated I don't remember / Hard /
+  /// Medium / Easy.
+  recall,
+
   /// Finished: the result is handed to the Learn flow.
   done,
 }
@@ -46,10 +53,46 @@ class GapReadState {
     this.translations = const {},
     this.readIndex = 0,
     this.forgotten = const {},
+    this.rounds = const [],
+    this.round = 0,
+    this.recallWord,
+    this.recallFirst = true,
+    this.recallDone = 0,
+    this.recallTotal = 0,
   });
 
   final GapReadPhase phase;
+
+  /// The current round's plan: `rounds[round]`.
   final GapReadPlan? plan;
+
+  /// Part 1 (learn-session, owner 2026-11-26): one plan per three words, in
+  /// the session's shuffled order; each is a gap card, then its read cards.
+  final List<GapReadPlan> rounds;
+  final int round;
+
+  /// The word on the current recall card; null outside [GapReadPhase.recall].
+  final WordPair? recallWord;
+
+  /// Whether the current recall card's rating is its word's first: only that
+  /// one moves the box, and a repeat card shows no box captions.
+  final bool recallFirst;
+
+  /// Recall cards rated so far, and rated plus waiting ("N of M").
+  final int recallDone;
+  final int recallTotal;
+
+  /// The part-1 page shown now (1-based) and all part-1 pages: each round's
+  /// gap card and read cards.
+  int get page {
+    var before = 0;
+    for (final r in rounds.take(round)) {
+      before += 1 + r.reads.length;
+    }
+    return before + (phase == GapReadPhase.reading ? readIndex + 2 : 1);
+  }
+
+  int get pages => rounds.fold(0, (n, r) => n + 1 + r.reads.length);
 
   /// Gap id → the bank chip (its index) put in it.
   final Map<int, int> placed;
@@ -102,6 +145,12 @@ class GapReadState {
     Map<int, String>? translations,
     int? readIndex,
     Set<int>? forgotten,
+    List<GapReadPlan>? rounds,
+    int? round,
+    WordPair? Function()? recallWord,
+    bool? recallFirst,
+    int? recallDone,
+    int? recallTotal,
   }) =>
       GapReadState(
         phase: phase ?? this.phase,
@@ -112,17 +161,30 @@ class GapReadState {
         translations: translations ?? this.translations,
         readIndex: readIndex ?? this.readIndex,
         forgotten: forgotten ?? this.forgotten,
+        rounds: rounds ?? this.rounds,
+        round: round ?? this.round,
+        recallWord: recallWord != null ? recallWord() : this.recallWord,
+        recallFirst: recallFirst ?? this.recallFirst,
+        recallDone: recallDone ?? this.recallDone,
+        recallTotal: recallTotal ?? this.recallTotal,
       );
 }
 
-/// The gap-read exercise of the Learn flow of [collectionId] (gap-read, owner
-/// 2026-11-25), run in place of Talk with AI. Its words are the first
-/// [gapReadWords] practice words of the flow's main dialog setup; each is
-/// learned in its stored context, and a word without one gets an AI sentence,
-/// which is stored as its context.
+/// The exercises of the Learn flow of [collectionId] (gap-read, owner
+/// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
+/// AI. Its words are the session words of the flow's main dialog setup, in
+/// their shuffled order. Part 1, never scored for a box: rounds of
+/// [gapReadWords] words, each a gap card and its read cards; each word is
+/// learned in its stored context, and the words without one get AI sentences
+/// in one request, stored as their contexts. Part 2: a recall card for each
+/// word of part 1 ([RecallQueue]); the first rating of a word moves its box
+/// through the flow.
 @riverpod
 class GapRead extends _$GapRead {
   bool _gone = false;
+  RecallQueue? _queue;
+  Map<String, WordPair> _byId = const {};
+  final Map<String, DialogWordResult> _gapResults = {};
 
   @override
   GapReadState build(String collectionId) {
@@ -132,6 +194,7 @@ class GapRead extends _$GapRead {
   }
 
   Future<void> retry() async {
+    _gapResults.clear();
     state = const GapReadState();
     await _load();
   }
@@ -142,7 +205,8 @@ class GapRead extends _$GapRead {
     final collection = await store.byId(collectionId);
     if (_gone) return;
     final words = setup?.words ?? const <WordPair>[];
-    final picked = words.where((w) => w.word.trim().isNotEmpty).take(gapReadWords).toList();
+    final picked = words.where((w) => w.word.trim().isNotEmpty).toList();
+    _byId = {for (final w in picked) w.rowId: w};
     final sentences = <String, String>{
       for (final w in picked)
         if (sentenceWith(w.context, w.word) case final s?) w.rowId: s,
@@ -158,17 +222,23 @@ class GapRead extends _$GapRead {
       for (final w in picked)
         if (sentences[w.rowId] case final s?) (rowId: w.rowId, word: w.word.trim(), sentence: s),
     ];
-    final pickedIds = {for (final w in picked) w.rowId};
-    final others = [
-      for (final w in collection?.words ?? const <WordPair>[])
-        if (!pickedIds.contains(w.rowId)) w.word,
-    ];
-    final plan = buildGapReadPlan(targets, others, ref.read(gapReadRandomProvider));
-    if (plan.sentences.isEmpty) {
+    final random = ref.read(gapReadRandomProvider);
+    final rounds = <GapReadPlan>[];
+    for (var at = 0; at < targets.length; at += gapReadWords) {
+      final chunk = targets.sublist(at, (at + gapReadWords).clamp(0, targets.length));
+      final inRound = {for (final t in chunk) t.rowId};
+      final others = [
+        for (final w in collection?.words ?? const <WordPair>[])
+          if (!inRound.contains(w.rowId)) w.word,
+      ];
+      final plan = buildGapReadPlan(chunk, others, random);
+      if (plan.sentences.isNotEmpty) rounds.add(plan);
+    }
+    if (rounds.isEmpty) {
       state = const GapReadState(phase: GapReadPhase.failed);
       return;
     }
-    state = GapReadState(phase: GapReadPhase.gaps, plan: plan, selected: plan.gaps.first.id);
+    state = GapReadState(phase: GapReadPhase.gaps, plan: rounds.first, rounds: rounds, selected: rounds.first.gaps.first.id);
   }
 
   /// The AI's sentence for each of [words] that it answered; none on failure.
@@ -252,18 +322,67 @@ class GapRead extends _$GapRead {
   }
 
   /// Next: from the checked gap card to the first read card, then card by
-  /// card; after the last one the result goes to the Learn flow.
+  /// card; after a round's last read card the next round's gap card, and
+  /// after the last round the recall cards.
   void next() {
     switch (state.phase) {
       case GapReadPhase.gaps when state.checked:
+        _gapResults.addAll(_roundResults());
         state = state.copyWith(phase: GapReadPhase.reading, readIndex: 0);
       case GapReadPhase.reading when state.readIndex + 1 < state.plan!.reads.length:
         state = state.copyWith(readIndex: state.readIndex + 1);
+      case GapReadPhase.reading when state.round + 1 < state.rounds.length:
+        final plan = state.rounds[state.round + 1];
+        state = GapReadState(
+          phase: GapReadPhase.gaps,
+          plan: plan,
+          rounds: state.rounds,
+          round: state.round + 1,
+          selected: plan.gaps.first.id,
+        );
       case GapReadPhase.reading:
-        _finish();
+        _startRecall();
       default:
         break;
     }
+  }
+
+  /// Part 2: a recall card for each word of part 1, in a new order.
+  void _startRecall() {
+    final ids = [
+      for (final plan in state.rounds)
+        for (final g in plan.gaps) g.rowId,
+    ];
+    final queue = _queue = RecallQueue(ids, ref.read(gapReadRandomProvider));
+    _showRecall(queue);
+  }
+
+  void _showRecall(RecallQueue queue) {
+    final id = queue.current;
+    if (id == null) return _finish();
+    state = state.copyWith(
+      phase: GapReadPhase.recall,
+      recallWord: () => _byId[id],
+      recallFirst: queue.isFirst,
+      recallDone: queue.done,
+      recallTotal: queue.total,
+    );
+  }
+
+  /// The current recall card rated: its word's first rating moves the box
+  /// through the flow, with the side the card showed first; then the next
+  /// card ([RecallQueue] brings forgotten and hard words back).
+  void rate(SelfRating rating) {
+    final queue = _queue;
+    final row = state.recallWord;
+    if (state.phase != GapReadPhase.recall || queue == null || row == null) return;
+    if (queue.isFirst) {
+      unawaited(ref
+          .read(learnFlowProvider(collectionId).notifier)
+          .rateWord(row, rating, ref.read(recallSideProvider)));
+    }
+    queue.rate(rating);
+    _showRecall(queue);
   }
 
   /// "I don't remember" on the current read card: the squirrel hides with
@@ -280,8 +399,11 @@ class GapRead extends _$GapRead {
     state = state.copyWith(phase: GapReadPhase.done);
   }
 
-  /// Each word whose gaps were all right counts as used, else missed.
-  Map<String, DialogWordResult> results() {
+  /// Every round's gap results so far: each word whose gaps were all right
+  /// counts as used, else missed. Never moves a box (learn-session).
+  Map<String, DialogWordResult> results() => {..._gapResults, if (state.checked) ..._roundResults()};
+
+  Map<String, DialogWordResult> _roundResults() {
     final out = <String, DialogWordResult>{};
     for (final g in state.gaps) {
       final right = state.isRight(g);

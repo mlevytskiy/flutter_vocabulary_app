@@ -153,7 +153,7 @@ class LearnApiService {
     throw LearnApiException(error, 'status ${response.statusCode}');
   }
 
-  /// POST /learn/data: [kind]'s data for each of [words] (1-19), by rowId. A
+  /// POST /learn/data: [kind]'s data for each of [words] (1-30), by rowId. A
   /// null value is "no answer" for that word: the exercise leaves it out.
   Future<Map<String, T?>> fetchData<T>(LearnDataKind<T> kind, List<LearnWord> words) async {
     final json = await _post(

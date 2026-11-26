@@ -33,7 +33,7 @@ test("AC-23: a bad request is refused with a plain reason", () => {
     [],
     { kind: "synonym" },
     { kind: "synonym", words: [] },
-    { kind: "synonym", words: Array.from({ length: 20 }, (_, i) => ({ ...ok, rowId: `r${i}` })) },
+    { kind: "synonym", words: Array.from({ length: 31 }, (_, i) => ({ ...ok, rowId: `r${i}` })) },
     { kind: "antonym", words: [ok] },
     { kind: "synonym", words: [ok, { ...ok }] },
     { kind: "synonym", words: [{ ...ok, word: "  " }] },
@@ -48,7 +48,7 @@ test("AC-23: a bad request is refused with a plain reason", () => {
     const parsed = parseDataRequest(body);
     assert.equal(typeof parsed.error, "string", JSON.stringify(body)?.slice(0, 80));
   }
-  assert.equal(parseDataRequest({ kind: "synonym", words: Array.from({ length: 19 }, (_, i) => ({ ...ok, rowId: `r${i}` })) }).error, undefined);
+  assert.equal(parseDataRequest({ kind: "synonym", words: Array.from({ length: 30 }, (_, i) => ({ ...ok, rowId: `r${i}` })) }).error, undefined);
   assert.equal(parseDataRequest({ kind: "synonym", words: [{ ...ok, word: "x".repeat(100), translation: "y".repeat(200) }] }).error, undefined);
 });
 
@@ -141,7 +141,7 @@ test("AC-20: one AI request answers every word of the group, in the sense of its
   const calls = await stubCalls();
   assert.equal(calls.count, before + 1, "one AI request");
   assert.equal(calls.last.model, "claude-haiku-4-5-20251001");
-  assert.equal(calls.last.max_tokens, 3000);
+  assert.equal(calls.last.max_tokens, 4500);
   const sent = JSON.parse(calls.last.messages[0].content);
   assert.equal(sent.kind, "synonym");
   assert.deepEqual(sent.words, words, "word and translation go to the AI as JSON data");
@@ -211,7 +211,7 @@ test("AC-25: a word whose answer breaks its rule comes back null and is asked ag
 
 test("AC-23: a bad request reaches nothing and takes nothing", async () => {
   const before = (await stubCalls()).count;
-  for (const body of ["not json", { kind: "antonym", words: fresh(2) }, { kind: "synonym", words: fresh(20) }, { kind: "synonym", words: [] }]) {
+  for (const body of ["not json", { kind: "antonym", words: fresh(2) }, { kind: "synonym", words: fresh(31) }, { kind: "synonym", words: [] }]) {
     const res = await post(body);
     assert.equal(res.status, 400);
     const reply = await res.json();

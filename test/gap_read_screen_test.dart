@@ -22,6 +22,8 @@ import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_plan.dar
 import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_screen.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/paper_cover.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/read_card.dart';
+import 'package:flutter_vocabulary_app/features/learn/gap_read/recall_view.dart';
+import 'package:flutter_vocabulary_app/features/learn/session/self_check.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/word_bank.dart';
 
 /// A flow parked at its main dialog: hands [setup] over, keeps the result.
@@ -31,6 +33,10 @@ class _FakeFlow extends LearnFlow {
   final LearnDialogSetup setup;
   Map<String, DialogWordResult>? recorded;
   bool? byExercises;
+  final rated = <(String, SelfRating, String)>[];
+
+  @override
+  Future<void> rateWord(WordPair row, SelfRating rating, String side) async => rated.add((row.rowId, rating, side));
 
   @override
   LearnFlowState build(String collectionId) => LearnFlowState(phase: FlowPhase.dialog, dialogSetup: setup);
@@ -168,12 +174,88 @@ void main() {
     // reduce sits in undermine's sentence: two sentences, three gaps.
     expect(s.plan!.sentences.length, 2);
     expect(s.gaps.map((g) => g.answer), ['undermine', 'reduce', 'accomplishment']);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    final stored = (await store.byId(id))!.words;
+    // The contexts are written in the background.
+    var stored = (await store.byId(id))!.words;
+    for (var i = 0; i < 50 && stored.firstWhere((w) => w.rowId == 'r3').context.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      stored = (await store.byId(id))!.words;
+    }
     final r3 = stored.firstWhere((w) => w.rowId == 'r3');
     expect(r3.context, 'She felt a deep sense of accomplishment after the race.');
     expect(r3.contextKind, ContextKind.ai);
     expect(stored.firstWhere((w) => w.rowId == 'r1').context, shared);
+  });
+
+  test('all words: one AI request for every missing sentence, rounds of three', () async {
+    final c0 = await store.create(keep: true, name: 'Many');
+    final words = [
+      for (var i = 0; i < 8; i++) WordPair(word: 'word$i', translation: 't$i', rowId: 'm$i'),
+    ];
+    c0.words = words;
+    await store.put(c0);
+    final id = c0.collectionId;
+    final api = _Api();
+    final flow = _FakeFlow(setupOf(id, words));
+    final c = containerFor(id, flow, api);
+    c.listen(gapReadProvider(id), (_, __) {}, fireImmediately: true);
+    await settle(c, id);
+    var s = c.read(gapReadProvider(id));
+    expect(api.asked, [[for (final w in words) w.rowId]], reason: 'one request');
+    expect(s.rounds.map((r) => r.gaps.length), [3, 3, 2]);
+    expect(s.rounds.first.gaps.map((g) => g.rowId), ['m0', 'm1', 'm2'], reason: 'in the session order');
+    // A round's bank holds no word of the round twice, and its other words
+    // are from outside the round.
+    for (final r in s.rounds) {
+      final own = {for (final g in r.gaps) g.answer};
+      expect(r.bank.where(own.contains).length, own.length);
+    }
+    expect(s.pages, 3 + 8);
+    final n = c.read(gapReadProvider(id).notifier);
+    for (var round = 0; round < 3; round++) {
+      s = c.read(gapReadProvider(id));
+      expect(s.round, round);
+      expect(s.placed, isEmpty, reason: 'every round starts empty');
+      for (final g in s.gaps) {
+        n.tapGap(g.id);
+        n.tapChip(s.plan!.bank.indexOf(g.answer));
+      }
+      n.check();
+      n.next();
+      for (var i = 0; i < s.plan!.reads.length; i++) {
+        n.next();
+      }
+    }
+    s = c.read(gapReadProvider(id));
+    expect(s.phase, GapReadPhase.recall);
+    expect(s.recallTotal, 8);
+    for (var i = 0; i < 8; i++) {
+      n.rate(SelfRating.medium);
+    }
+    expect(flow.rated.length, 8);
+    expect(flow.recorded!.values.toSet(), {DialogWordResult.used});
+    expect(flow.recorded!.length, 8);
+    var stored = (await store.byId(id))!.words;
+    for (var i = 0; i < 50 && stored.any((w) => w.context.isEmpty); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      stored = (await store.byId(id))!.words;
+    }
+    expect(stored.every((w) => w.context.isNotEmpty), isTrue, reason: 'AI sentences kept as contexts');
+  });
+
+  test('the recall direction is kept for the next session', () async {
+    SharedPreferences.setMockInitialValues({});
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    final n = c.read(recallSideProvider.notifier);
+    await n.loaded;
+    expect(c.read(recallSideProvider), 'uk');
+    await n.swap();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(RecallSideNotifier.key), 'en');
+    final next = ProviderContainer();
+    addTearDown(next.dispose);
+    await next.read(recallSideProvider.notifier).loaded;
+    expect(next.read(recallSideProvider), 'en');
   });
 
   test('no sentence at all: failed; Skip hands an empty result to the flow', () async {
@@ -327,6 +409,34 @@ void main() {
       await tester.tap(find.byKey(GapReadScreen.buttonKey));
       await tester.pumpAndSettle();
     }
+
+    // Part 2 (learn-session): a recall card per word, the pill swaps the
+    // direction for every later card; only first ratings reach the flow.
+    expect(c.read(gapReadProvider(id)).phase, GapReadPhase.recall);
+    expect(find.text(GapReadScreen.recallTitle), findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
+    expect(find.text('UA'), findsOneWidget);
+    final first = c.read(gapReadProvider(id)).recallWord!;
+    expect(find.text(first.translation), findsOneWidget, reason: 'Ukrainian side first');
+    await tester.tap(find.byKey(const ValueKey('rate-dontRemember')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(DirectionPill.pillKey));
+    await tester.pumpAndSettle();
+    expect(c.read(recallSideProvider), 'en');
+    final second = c.read(gapReadProvider(id)).recallWord!;
+    expect(find.text(second.word), findsOneWidget, reason: 'English side after the swap');
+    // The widget tree, not the provider: reading the provider after the
+    // screen popped would build a new exercise.
+    for (var i = 0; i < 10 && find.byType(RecallView).evaluate().isNotEmpty; i++) {
+      final repeat = !c.read(gapReadProvider(id)).recallFirst;
+      if (repeat) expect(find.text('Box 1'), findsNothing, reason: 'a repeat card moves no box');
+      await tester.tap(find.byKey(const ValueKey('rate-easy')));
+      await tester.pumpAndSettle();
+    }
+    expect(flow.rated.map((r) => r.$1).toSet(), {'r1', 'r2', 'r3'});
+    expect(flow.rated.length, 3, reason: 'the forgotten card came back, unrated');
+    expect(flow.rated.first, (first.rowId, SelfRating.dontRemember, 'uk'));
+    expect(flow.rated[1].$3, 'en');
 
     expect(flow.byExercises, isTrue);
     expect(flow.recorded, {

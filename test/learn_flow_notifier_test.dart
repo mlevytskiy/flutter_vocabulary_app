@@ -169,6 +169,18 @@ StoryRun _run(String runId, String groupId, {String outcome = 'done', bool pictu
         ..picturePath = picture ? '/old-install/Documents/mnemonic_pictures/$runId-1.jpg' : null,
   ];
 
+/// The size card's shares, in memory.
+class _Shares implements LearnShareStore {
+  _Shares([Map<String, int>? saved]) : saved = saved ?? {};
+  final Map<String, int> saved;
+
+  @override
+  Future<int?> read(String collectionId) async => saved[collectionId];
+
+  @override
+  Future<void> write(String collectionId, int share) async => saved[collectionId] = share;
+}
+
 class _Flow {
   _Flow(this.container, this.store, this.runs, this.tracker, this.topics, this.picture, this.pictures);
   final ProviderContainer container;
@@ -207,7 +219,12 @@ class _Flow {
 }
 
 Future<_Flow> _flow(WordCollection collection,
-    {_Runs? runs, _Tracker? tracker, _Pictures? pictures, FakeEvents? events, bool exercises = false}) async {
+    {_Runs? runs,
+    _Tracker? tracker,
+    _Pictures? pictures,
+    FakeEvents? events,
+    bool exercises = false,
+    _Shares? shares}) async {
   final kept = pictures ?? _Pictures();
   final store = _Store(collection);
   final r = runs ?? _Runs();
@@ -228,6 +245,7 @@ Future<_Flow> _flow(WordCollection collection,
         .overrideWithValue(FakeProfileStore(const LearnerProfile(level: 'Elementary', round: ['goal']), [])),
     warmUpReactionServiceProvider.overrideWithValue(FakeReactions([])),
     learnEventsServiceProvider.overrideWithValue(events ?? FakeEvents()),
+    learnShareStoreProvider.overrideWithValue(shares ?? _Shares()),
   ]);
   addTearDown(c.dispose);
   c.listen(learnFlowProvider('c1'), (_, __) {});
@@ -244,19 +262,59 @@ void main() {
     expect(flowTooFewWordsMessage, 'Add at least 4 words to learn');
   });
 
-  test('exercises: no warm-up, cards or stories; the exercises open at once with the card words (owner 2026-11-25)',
+  test('exercises: no warm-up, cards or stories; a small collection opens at once with all its words, shuffled',
       () async {
     final events = FakeEvents();
-    final f = await _flow(_collection(16), exercises: true, events: events);
+    final f = await _flow(_collection(10), exercises: true, events: events);
     expect(f.state.phase, FlowPhase.dialog);
     expect(f.state.plan, isNull);
-    expect(f.state.words.map((w) => w.rowId), [for (var i = 0; i < 16; i++) 'r$i']);
-    expect(f.state.dialogSetup!.words.map((w) => w.rowId), [for (var i = 0; i < 12; i++) 'r$i']);
+    final ids = f.state.dialogSetup!.words.map((w) => w.rowId).toList();
+    expect(ids.toSet(), {for (var i = 0; i < 10; i++) 'r$i'});
+    expect(f.state.words.map((w) => w.rowId), ids);
     expect(f.state.dialogSetup!.pictureLoading, isFalse);
     expect(f.topics.asked, isEmpty);
     expect(f.picture.prompts, isEmpty);
     expect(f.tracker.started, isEmpty, reason: 'no stories without the cards');
     expect(events.all, isEmpty);
+  });
+
+  test('learn-session: a bigger collection asks how many words first; the share is kept', () async {
+    final shares = _Shares();
+    final f = await _flow(_collection(16), exercises: true, shares: shares);
+    expect(f.state.phase, FlowPhase.sessionSize);
+    expect(f.state.poolSize, 16);
+    expect(f.state.share, 60);
+    expect(f.state.sessionWords, 9);
+    f.notifier.setShare(97);
+    expect(f.state.share, 95, reason: 'steps of 5');
+    f.notifier.setShare(100);
+    expect(f.state.sessionWords, 15);
+    await f.notifier.startSession();
+    await f.settle();
+    expect(shares.saved, {'c1': 100});
+    expect(f.state.phase, FlowPhase.dialog);
+    expect(f.state.dialogSetup!.words.length, 15);
+    expect(f.state.dialogSetup!.words.map((w) => w.rowId).toSet().length, 15);
+  });
+
+  test('learn-session: the stored share opens the size card', () async {
+    final f = await _flow(_collection(40), exercises: true, shares: _Shares({'c1': 25}));
+    expect(f.state.phase, FlowPhase.sessionSize);
+    expect(f.state.share, 25);
+    expect(f.state.sessionWords, 9);
+  });
+
+  test('learn-session: a recall rating moves the box once and counts in the results', () async {
+    final f = await _flow(_collection(8), exercises: true);
+    final row = f.state.dialogSetup!.words.first;
+    await f.notifier.rateWord(row, SelfRating.easy, 'en');
+    await f.notifier.rateWord(row, SelfRating.dontRemember, 'en');
+    expect(f.state.ratings, {row.rowId: SelfRating.easy});
+    expect(f.state.boxes[row.rowId]!.box, 1);
+    expect(f.state.boxes[row.rowId]!.lastCheckSide, 'en');
+    f.notifier.recordDialog(const {}, byExercises: true);
+    expect(f.state.results!.ratingCounts[SelfRating.easy], 1);
+    expect(f.state.results!.movedUp, [row.rowId]);
   });
 
   test('build: warm-up with the card words and their groups; the topics after the main answer', () async {

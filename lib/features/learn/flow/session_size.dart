@@ -1,0 +1,116 @@
+import 'dart:math';
+
+import '../../../core/models/word_box.dart';
+import '../../../core/models/word_pair.dart';
+import '../session/leitner.dart';
+
+/// The pure size rules of an exercises session (learn-session, owner
+/// 2026-11-26): how big the collection is, how many of its words one session
+/// takes, and which ones. Nothing here touches the store.
+
+/// A collection's size by its words and phrases to learn.
+enum CollectionSize {
+  /// 12 or fewer: always learned in full, no size card.
+  small,
+
+  /// 13 to 25.
+  middle,
+
+  /// 26 to 59.
+  big,
+
+  /// 60 or more.
+  extraBig;
+
+  /// "Big collection" on the size card.
+  String get label => switch (this) {
+        small => 'Small collection',
+        middle => 'Middle collection',
+        big => 'Big collection',
+        extraBig => 'Extra big collection',
+      };
+
+  /// The share of the collection a session takes unless the learner changed
+  /// it, in percent.
+  int get defaultShare => switch (this) {
+        small => 100,
+        middle => 60,
+        big => 40,
+        extraBig => 25,
+      };
+}
+
+/// The size of a collection of [words] words to learn.
+CollectionSize collectionSize(int words) {
+  if (words <= 12) return CollectionSize.small;
+  if (words <= 25) return CollectionSize.middle;
+  if (words < 60) return CollectionSize.big;
+  return CollectionSize.extraBig;
+}
+
+/// The size card's slider: 10% to 100% in steps of 5.
+const int minShare = 10;
+const int maxShare = 100;
+const int shareStep = 5;
+
+/// A session's fewest and most words (a small collection is always all).
+const int minSessionWords = 6;
+const int maxSessionWords = 30;
+
+/// Words per sentence card.
+const int wordsPerCard = 3;
+
+/// How many of [total] words a session at [share] percent takes: a small
+/// collection all of them; otherwise [share] of [total] rounded to a multiple
+/// of [wordsPerCard], at least [minSessionWords], at most [maxSessionWords]
+/// and never more than [total] rounded down to a multiple of [wordsPerCard].
+int sessionWordCount(int total, int share) {
+  if (collectionSize(total) == CollectionSize.small) return total;
+  final most = min(maxSessionWords, total - total % wordsPerCard);
+  final rounded = (total * share / 100 / wordsPerCard).round() * wordsPerCard;
+  return rounded.clamp(minSessionWords, most);
+}
+
+/// How many sentence cards [words] session words make.
+int sentenceCards(int words) => (words + wordsPerCard - 1) ~/ wordsPerCard;
+
+/// The [count] words a session takes from [words], shuffled with [random]
+/// (owner 2026-11-26): first the words due by [now], the most forgotten first
+/// (lowest box, then the longest overdue); then new words (no box); then the
+/// rest, the soonest due first. [boxes] are the collection's Leitner boxes.
+List<WordPair> pickSessionWords(
+  List<WordPair> words,
+  List<WordBox> boxes,
+  int count,
+  DateTime now,
+  Random random,
+) {
+  final due = <(WordPair, WordBox)>[];
+  final fresh = <WordPair>[];
+  final later = <(WordPair, WordBox)>[];
+  for (final w in words) {
+    final box = boxOf(boxes, w);
+    if (box == null) {
+      fresh.add(w);
+    } else if (isDue(box, now)) {
+      due.add((w, box));
+    } else {
+      later.add((w, box));
+    }
+  }
+  // Ties keep a random order, so equal words are not always taken alike.
+  final tie = {for (final w in words) w.rowId: random.nextDouble()};
+  due.sort((a, b) {
+    final byBox = a.$2.box.compareTo(b.$2.box);
+    if (byBox != 0) return byBox;
+    final byDue = a.$2.dueAt.compareTo(b.$2.dueAt);
+    return byDue != 0 ? byDue : tie[a.$1.rowId]!.compareTo(tie[b.$1.rowId]!);
+  });
+  fresh.shuffle(random);
+  later.sort((a, b) {
+    final byDue = a.$2.dueAt.compareTo(b.$2.dueAt);
+    return byDue != 0 ? byDue : tie[a.$1.rowId]!.compareTo(tie[b.$1.rowId]!);
+  });
+  final ordered = [for (final d in due) d.$1, ...fresh, for (final l in later) l.$1];
+  return ordered.take(count).toList()..shuffle(random);
+}

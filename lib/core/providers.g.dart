@@ -3013,6 +3013,111 @@ abstract class _$LearnPracticeNotifier extends $Notifier<LearnPractice> {
   }
 }
 
+/// The side the exercises' recall cards show first (learn-session, owner
+/// 2026-11-26): `'uk'` (see the Ukrainian, recall the English; the default)
+/// or `'en'`. The direction button sets it for every later card, and it is
+/// kept for the next session.
+
+@ProviderFor(RecallSideNotifier)
+final recallSideProvider = RecallSideNotifierProvider._();
+
+/// The side the exercises' recall cards show first (learn-session, owner
+/// 2026-11-26): `'uk'` (see the Ukrainian, recall the English; the default)
+/// or `'en'`. The direction button sets it for every later card, and it is
+/// kept for the next session.
+final class RecallSideNotifierProvider
+    extends $NotifierProvider<RecallSideNotifier, String> {
+  /// The side the exercises' recall cards show first (learn-session, owner
+  /// 2026-11-26): `'uk'` (see the Ukrainian, recall the English; the default)
+  /// or `'en'`. The direction button sets it for every later card, and it is
+  /// kept for the next session.
+  RecallSideNotifierProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'recallSideProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$recallSideNotifierHash();
+
+  @$internal
+  @override
+  RecallSideNotifier create() => RecallSideNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(String value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<String>(value),
+    );
+  }
+}
+
+String _$recallSideNotifierHash() =>
+    r'fbb6ecb58f24f018a82aa3886ac11c5f2a14e286';
+
+/// The side the exercises' recall cards show first (learn-session, owner
+/// 2026-11-26): `'uk'` (see the Ukrainian, recall the English; the default)
+/// or `'en'`. The direction button sets it for every later card, and it is
+/// kept for the next session.
+
+abstract class _$RecallSideNotifier extends $Notifier<String> {
+  String build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<String, String>;
+    final element = ref.element as $ClassProviderElement<
+        AnyNotifier<String, String>, String, Object?, Object?>;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(learnShareStore)
+final learnShareStoreProvider = LearnShareStoreProvider._();
+
+final class LearnShareStoreProvider extends $FunctionalProvider<LearnShareStore,
+    LearnShareStore, LearnShareStore> with $Provider<LearnShareStore> {
+  LearnShareStoreProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'learnShareStoreProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$learnShareStoreHash();
+
+  @$internal
+  @override
+  $ProviderElement<LearnShareStore> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  LearnShareStore create(Ref ref) {
+    return learnShareStore(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LearnShareStore value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LearnShareStore>(value),
+    );
+  }
+}
+
+String _$learnShareStoreHash() => r'd4f8f0137ba4a004f4a982138c483c922b69767b';
+
 /// The OpenAI voice Talk with AI speaks with, one of [openAiVoices]; coral
 /// by default (AC-31).
 

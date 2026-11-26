@@ -369,6 +369,12 @@ lib/
                                       recordDialog(byExercises)), gap_read_screen.dart (GapReadRoute), gap_card.dart,
                                       word_bank.dart, read_card.dart, paper_cover.dart (OverlayPortal sheet + helper);
                                       the choice: entry/learn_practice_section.dart, learnPracticeProvider
+                                      learn-session (owner 2026-11-26): rounds of 3 words, then recall cards;
+                                      recall_queue.dart (pure: forgotten back 3 cards later, Hard once at the end),
+                                      recall_view.dart (RecallView, DirectionPill; recallSideProvider);
+                                      flow/session_size.dart (pure: collection size, words per session, which words),
+                                      flow/session_size_view.dart (the size card, FlowPhase.sessionSize;
+                                      learnShareStoreProvider)
       talk/                           (learn-redesign) talk_rules.dart (used words by matchPlaces, hints, scoring),
                                       talk_notifier.dart, talk_screen.dart (TalkRoute; hold-to-talk via
                                       speechInputProvider, replies spoken by PronunciationService)

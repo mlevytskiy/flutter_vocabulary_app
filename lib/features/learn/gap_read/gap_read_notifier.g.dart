@@ -8,26 +8,38 @@ part of 'gap_read_notifier.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// The gap-read exercise of the Learn flow of [collectionId] (gap-read, owner
-/// 2026-11-25), run in place of Talk with AI. Its words are the first
-/// [gapReadWords] practice words of the flow's main dialog setup; each is
-/// learned in its stored context, and a word without one gets an AI sentence,
-/// which is stored as its context.
+/// The exercises of the Learn flow of [collectionId] (gap-read, owner
+/// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
+/// AI. Its words are the session words of the flow's main dialog setup, in
+/// their shuffled order. Part 1, never scored for a box: rounds of
+/// [gapReadWords] words, each a gap card and its read cards; each word is
+/// learned in its stored context, and the words without one get AI sentences
+/// in one request, stored as their contexts. Part 2: a recall card for each
+/// word of part 1 ([RecallQueue]); the first rating of a word moves its box
+/// through the flow.
 
 @ProviderFor(GapRead)
 final gapReadProvider = GapReadFamily._();
 
-/// The gap-read exercise of the Learn flow of [collectionId] (gap-read, owner
-/// 2026-11-25), run in place of Talk with AI. Its words are the first
-/// [gapReadWords] practice words of the flow's main dialog setup; each is
-/// learned in its stored context, and a word without one gets an AI sentence,
-/// which is stored as its context.
+/// The exercises of the Learn flow of [collectionId] (gap-read, owner
+/// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
+/// AI. Its words are the session words of the flow's main dialog setup, in
+/// their shuffled order. Part 1, never scored for a box: rounds of
+/// [gapReadWords] words, each a gap card and its read cards; each word is
+/// learned in its stored context, and the words without one get AI sentences
+/// in one request, stored as their contexts. Part 2: a recall card for each
+/// word of part 1 ([RecallQueue]); the first rating of a word moves its box
+/// through the flow.
 final class GapReadProvider extends $NotifierProvider<GapRead, GapReadState> {
-  /// The gap-read exercise of the Learn flow of [collectionId] (gap-read, owner
-  /// 2026-11-25), run in place of Talk with AI. Its words are the first
-  /// [gapReadWords] practice words of the flow's main dialog setup; each is
-  /// learned in its stored context, and a word without one gets an AI sentence,
-  /// which is stored as its context.
+  /// The exercises of the Learn flow of [collectionId] (gap-read, owner
+  /// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
+  /// AI. Its words are the session words of the flow's main dialog setup, in
+  /// their shuffled order. Part 1, never scored for a box: rounds of
+  /// [gapReadWords] words, each a gap card and its read cards; each word is
+  /// learned in its stored context, and the words without one get AI sentences
+  /// in one request, stored as their contexts. Part 2: a recall card for each
+  /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
+  /// through the flow.
   GapReadProvider._(
       {required GapReadFamily super.from, required String super.argument})
       : super(
@@ -71,13 +83,17 @@ final class GapReadProvider extends $NotifierProvider<GapRead, GapReadState> {
   }
 }
 
-String _$gapReadHash() => r'986a7c1eb494eba03be6d31a60ac0207120294df';
+String _$gapReadHash() => r'bb69ef41bae4a3897b1fa86f71b2022a1cd62afb';
 
-/// The gap-read exercise of the Learn flow of [collectionId] (gap-read, owner
-/// 2026-11-25), run in place of Talk with AI. Its words are the first
-/// [gapReadWords] practice words of the flow's main dialog setup; each is
-/// learned in its stored context, and a word without one gets an AI sentence,
-/// which is stored as its context.
+/// The exercises of the Learn flow of [collectionId] (gap-read, owner
+/// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
+/// AI. Its words are the session words of the flow's main dialog setup, in
+/// their shuffled order. Part 1, never scored for a box: rounds of
+/// [gapReadWords] words, each a gap card and its read cards; each word is
+/// learned in its stored context, and the words without one get AI sentences
+/// in one request, stored as their contexts. Part 2: a recall card for each
+/// word of part 1 ([RecallQueue]); the first rating of a word moves its box
+/// through the flow.
 
 final class GapReadFamily extends $Family
     with
@@ -92,11 +108,15 @@ final class GapReadFamily extends $Family
           isAutoDispose: true,
         );
 
-  /// The gap-read exercise of the Learn flow of [collectionId] (gap-read, owner
-  /// 2026-11-25), run in place of Talk with AI. Its words are the first
-  /// [gapReadWords] practice words of the flow's main dialog setup; each is
-  /// learned in its stored context, and a word without one gets an AI sentence,
-  /// which is stored as its context.
+  /// The exercises of the Learn flow of [collectionId] (gap-read, owner
+  /// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
+  /// AI. Its words are the session words of the flow's main dialog setup, in
+  /// their shuffled order. Part 1, never scored for a box: rounds of
+  /// [gapReadWords] words, each a gap card and its read cards; each word is
+  /// learned in its stored context, and the words without one get AI sentences
+  /// in one request, stored as their contexts. Part 2: a recall card for each
+  /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
+  /// through the flow.
 
   GapReadProvider call(
     String collectionId,
@@ -107,11 +127,15 @@ final class GapReadFamily extends $Family
   String toString() => r'gapReadProvider';
 }
 
-/// The gap-read exercise of the Learn flow of [collectionId] (gap-read, owner
-/// 2026-11-25), run in place of Talk with AI. Its words are the first
-/// [gapReadWords] practice words of the flow's main dialog setup; each is
-/// learned in its stored context, and a word without one gets an AI sentence,
-/// which is stored as its context.
+/// The exercises of the Learn flow of [collectionId] (gap-read, owner
+/// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
+/// AI. Its words are the session words of the flow's main dialog setup, in
+/// their shuffled order. Part 1, never scored for a box: rounds of
+/// [gapReadWords] words, each a gap card and its read cards; each word is
+/// learned in its stored context, and the words without one get AI sentences
+/// in one request, stored as their contexts. Part 2: a recall card for each
+/// word of part 1 ([RecallQueue]); the first rating of a word moves its box
+/// through the flow.
 
 abstract class _$GapRead extends $Notifier<GapReadState> {
   late final _$args = ref.$arg as String;
