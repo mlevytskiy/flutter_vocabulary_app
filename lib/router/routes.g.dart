@@ -89,6 +89,11 @@ RouteBase get $menuShellRoute => StatefulShellRouteData.$route(
                       factory: $TalkRoute._fromState,
                     ),
                     GoRouteData.$route(
+                      path: 'gap-read',
+                      hasOverriddenOnExit: false,
+                      factory: $GapReadRoute._fromState,
+                    ),
+                    GoRouteData.$route(
                       path: 'results',
                       hasOverriddenOnExit: false,
                       factory: $SessionResultsRoute._fromState,
@@ -535,6 +540,35 @@ mixin $TalkRoute on GoRouteData {
           if (_self.split != true) 'split': _self.split.toString(),
           if (_self.learnFlow != false)
             'learn-flow': _self.learnFlow.toString(),
+        },
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $GapReadRoute on GoRouteData {
+  static GapReadRoute _fromState(GoRouterState state) => GapReadRoute(
+        collectionId: state.uri.queryParameters['collection-id']!,
+      );
+
+  GapReadRoute get _self => this as GapReadRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+        '/words/table/gap-read',
+        queryParams: {
+          'collection-id': _self.collectionId,
         },
       );
 

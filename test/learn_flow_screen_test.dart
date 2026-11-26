@@ -14,6 +14,7 @@ import 'package:flutter_vocabulary_app/features/learn/flow/story_page.dart';
 import 'package:flutter_vocabulary_app/features/learn/flow/story_slots.dart';
 import 'package:flutter_vocabulary_app/features/learn/flow/story_zoom.dart';
 import 'package:flutter_vocabulary_app/features/learn/session/self_check.dart';
+import 'fake_learn_practice.dart';
 
 /// A flow whose state the test sets; it records the calls.
 class _FakeFlow extends LearnFlow {
@@ -421,7 +422,7 @@ void main() {
       ),
     ]);
     await tester.pumpWidget(ProviderScope(
-      overrides: [learnFlowProvider.overrideWith(() => fake)],
+      overrides: [talkPracticeOverride, learnFlowProvider.overrideWith(() => fake)],
       child: MaterialApp.router(theme: appThemes.first.build(), routerConfig: router),
     ));
     await tester.tap(find.text('go'));
@@ -456,7 +457,7 @@ void main() {
       ),
     ]);
     await tester.pumpWidget(ProviderScope(
-      overrides: [learnFlowProvider.overrideWith(() => fake)],
+      overrides: [talkPracticeOverride, learnFlowProvider.overrideWith(() => fake)],
       child: MaterialApp.router(theme: appThemes.first.build(), routerConfig: router),
     ));
     await tester.tap(find.text('go'));

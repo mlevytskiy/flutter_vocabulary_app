@@ -73,6 +73,11 @@ class AppDecor extends ThemeExtension<AppDecor> {
     this.onLearnRight = Colors.white,
     this.learnWrong = const Color(0xFFE5604D),
     this.onLearnWrong = Colors.white,
+    this.squirrelFur = const Color(0xFFC8742F),
+    this.squirrelTail = const Color(0xFFA85A22),
+    this.squirrelBelly = const Color(0xFFF6DFC0),
+    this.squirrelCheek = const Color(0xFFF29C8F),
+    this.squirrelInk = const Color(0xFF3B2416),
     this.rateForgot = const Color(0xFFD84B4B),
     this.rateHard = const Color(0xFFEF8A2E),
     this.rateMedium = const Color(0xFF3F7FD9),
@@ -219,6 +224,15 @@ class AppDecor extends ThemeExtension<AppDecor> {
   final Color onLearnRight;
   final Color learnWrong;
   final Color onLearnWrong;
+
+  /// The squirrel holding the sheet on the read cards (gap-read, owner
+  /// 2026-11-25): fur, the bushy tail, belly and muzzle, the blush, and the
+  /// eyes, nose and outline. Natural colours in every theme.
+  final Color squirrelFur;
+  final Color squirrelTail;
+  final Color squirrelBelly;
+  final Color squirrelCheek;
+  final Color squirrelInk;
 
   /// The self-check card's four rating buttons (learn-welcome AC-07,
   /// ADR-0006): I don't remember, Hard, Medium, Easy. Filled with these, the

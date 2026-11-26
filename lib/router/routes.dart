@@ -11,6 +11,7 @@ import '../features/learn/coming_soon_screen.dart';
 import '../features/learn/exercise_screens.dart';
 import '../features/learn/entry/learn_settings_screen.dart';
 import '../features/learn/flow/learn_flow_page.dart';
+import '../features/learn/gap_read/gap_read_screen.dart';
 import '../features/learn/learn_screen.dart';
 import '../features/learn/session/learning_session_screen.dart';
 import '../features/learn/talk/talk_screen.dart';
@@ -65,6 +66,7 @@ part 'routes.g.dart';
                 TypedGoRoute<LearnFlowRoute>(path: 'flow'),
                 TypedGoRoute<LearningSessionRoute>(path: 'session'),
                 TypedGoRoute<TalkRoute>(path: 'talk'),
+                TypedGoRoute<GapReadRoute>(path: 'gap-read'),
                 TypedGoRoute<SessionResultsRoute>(path: 'results'),
                 TypedGoRoute<LearnSettingsRoute>(path: 'learn-settings'),
                 TypedGoRoute<WordsSettingsRoute>(
@@ -232,6 +234,19 @@ class TalkRoute extends GoRouteData with $TalkRoute {
 /// The results of the session just finished (learn-redesign SCR-04; AC-12),
 /// read from `lastSessionResultProvider`. [collectionId] as on
 /// [LearningSessionRoute].
+}
+
+/// The gap-read exercises (gap-read, owner 2026-11-25): the Learn flow's
+/// practice after the cards in place of Talk with AI, pushed by the flow
+/// screen of [collectionId]; its words come from
+/// `learnFlowDialogSetupProvider`, and it pops back to the flow when done.
+class GapReadRoute extends GoRouteData with $GapReadRoute {
+  const GapReadRoute({required this.collectionId});
+
+  final String collectionId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => GapReadScreen(collectionId: collectionId);
 }
 
 class SessionResultsRoute extends GoRouteData with $SessionResultsRoute {

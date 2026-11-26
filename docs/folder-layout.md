@@ -363,6 +363,12 @@ lib/
                                       (LearningSessionRoute), session_result.dart (finishSession: one
                                       CollectionStore.update; lastSessionResultProvider), session_results_screen
                                       (SessionResultsRoute)
+      gap_read/                       (gap-read, owner 2026-11-25) the Learn flow's exercises in place of Talk:
+                                      gap_read_plan.dart (pure: sentences, shared gaps, bank, read-card covers),
+                                      gap_read_notifier.dart (GapRead; AI sentences stored as contexts;
+                                      recordDialog(byExercises)), gap_read_screen.dart (GapReadRoute), gap_card.dart,
+                                      word_bank.dart, read_card.dart, paper_cover.dart (OverlayPortal sheet + helper);
+                                      the choice: entry/learn_practice_section.dart, learnPracticeProvider
       talk/                           (learn-redesign) talk_rules.dart (used words by matchPlaces, hints, scoring),
                                       talk_notifier.dart, talk_screen.dart (TalkRoute; hold-to-talk via
                                       speechInputProvider, replies spoken by PronunciationService)

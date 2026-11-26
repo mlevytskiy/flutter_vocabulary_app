@@ -16,6 +16,7 @@ import 'package:flutter_vocabulary_app/features/words/words_notifier.dart';
 import 'package:flutter_vocabulary_app/features/words_table/words_table_screen.dart';
 
 import 'learn_session_talk_voice_test.dart' show FakeSpeech;
+import 'fake_learn_practice.dart';
 
 /// learn-welcome T17 (AC-01, AC-17): Learn on the Words screen opens the
 /// Learn flow; the Learn sheet, its split checkbox and group line are gone.
@@ -152,7 +153,7 @@ void main() {
     const id = 'c1';
     late _FakeFlow flow;
 
-    Future<void> pump(WidgetTester t, LearnFlowState initial) async {
+    Future<void> pump(WidgetTester t, LearnFlowState initial, {bool talk = true}) async {
       t.view.physicalSize = const Size(800, 1600);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
@@ -165,6 +166,10 @@ void main() {
           ),
           routes: [
             GoRoute(path: 'flow', builder: (_, __) => const LearnFlowPage(collectionId: id)),
+            GoRoute(
+              path: 'gap-read',
+              builder: (context, s) => Text('gap-read ${s.uri.queryParameters['collection-id']}'),
+            ),
             GoRoute(
               path: 'talk',
               builder: (context, s) => Scaffold(
@@ -180,6 +185,7 @@ void main() {
       addTearDown(router.dispose);
       await t.pumpWidget(ProviderScope(
         overrides: [
+          if (talk) talkPracticeOverride else learnPracticeProvider.overrideWith(ExercisesPractice.new),
           learnFlowProvider(id).overrideWith(() => flow),
           speechInputProvider.overrideWithValue(FakeSpeech()),
         ],
@@ -194,6 +200,12 @@ void main() {
       await pump(t, const LearnFlowState(phase: FlowPhase.warmUp, topics: []));
       expect(find.byType(WarmUpView), findsOneWidget);
       expect(find.byKey(warmUpSettingsKey), findsOneWidget);
+    });
+
+    testWidgets('gap-read: with the exercises picked, the dialog pushes them, not Talk', (t) async {
+      await pump(t, const LearnFlowState(phase: FlowPhase.dialog), talk: false);
+      expect(find.text('gap-read c1'), findsOneWidget);
+      expect(find.textContaining('talk '), findsNothing);
     });
 
     testWidgets('the dialog pushes Talk once; its end shows the results', (t) async {

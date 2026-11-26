@@ -42,7 +42,8 @@ class _FakeFlow extends LearnFlow {
   LearnFlowState build(String collectionId) => LearnFlowState(phase: FlowPhase.dialog, dialogSetup: setup);
 
   @override
-  void recordDialog(Map<String, DialogWordResult> results, {int grammarRight = 0, int grammarWrong = 0}) {
+  void recordDialog(Map<String, DialogWordResult> results,
+      {int grammarRight = 0, int grammarWrong = 0, bool byExercises = false}) {
     recorded = results;
     grammar = (right: grammarRight, wrong: grammarWrong);
   }

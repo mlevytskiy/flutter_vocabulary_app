@@ -750,6 +750,45 @@ class VoiceSourceNotifier extends _$VoiceSourceNotifier {
   }
 }
 
+/// What the Learn flow runs after the cards (gap-read, owner 2026-11-25):
+/// the gap and read exercises, or the older Talk with AI.
+enum LearnPractice { exercises, talk }
+
+/// The Learn flow's practice after the cards, picked in Learn settings
+/// (gap-read, owner 2026-11-25): the exercises by default.
+@Riverpod(keepAlive: true)
+class LearnPracticeNotifier extends _$LearnPracticeNotifier {
+  static const key = 'learn.practice';
+
+  late final Future<void> loaded = _load();
+  bool _setByLearner = false;
+
+  @override
+  LearnPractice build() {
+    loaded;
+    return LearnPractice.exercises;
+  }
+
+  /// Never throws: unreadable preferences keep the default.
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_setByLearner) return;
+      final stored = prefs.getString(key);
+      state = LearnPractice.values.firstWhere((p) => p.name == stored, orElse: () => LearnPractice.exercises);
+    } catch (e) {
+      debugPrint('learn practice: preferences unreadable ($e)');
+    }
+  }
+
+  Future<void> set(LearnPractice practice) async {
+    _setByLearner = true;
+    state = practice;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, practice.name);
+  }
+}
+
 /// The OpenAI voice Talk with AI speaks with, one of [openAiVoices]; coral
 /// by default (AC-31).
 @Riverpod(keepAlive: true)

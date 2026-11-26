@@ -198,7 +198,8 @@ class _FlowResultsState extends ConsumerState<_FlowResults> {
   @override
   void initState() {
     super.initState();
-    if (!flow.results.talkLimit) _countTalk();
+    // The exercises are no talk (gap-read, owner 2026-11-25).
+    if (!flow.results.talkLimit && !flow.results.byExercises) _countTalk();
   }
 
   /// A talk reached results: the store's counter goes up, and every 3rd
@@ -258,6 +259,11 @@ class _FlowResultsState extends ConsumerState<_FlowResults> {
       (DialogWordResult.missed, 'missed', decor.learnWrong, decor.onLearnWrong),
       (DialogWordResult.unused, 'unused', neutral, onNeutral),
     ];
+    // The gap-read exercises: right and missed words (gap-read, owner 2026-11-25).
+    final exercises = [
+      (DialogWordResult.used, 'right', decor.learnRight, decor.onLearnRight),
+      (DialogWordResult.missed, 'missed', decor.learnWrong, decor.onLearnWrong),
+    ];
     final saved = r.storiesSaved.length;
     final stories = r.storiesShown.isNotEmpty || saved > 0;
 
@@ -283,8 +289,16 @@ class _FlowResultsState extends ConsumerState<_FlowResults> {
                 ),
               if (saved > 0) line(saved == 1 ? 'Story saved to Story runs' : '$saved stories saved to Story runs'),
             ],
+            if (r.byExercises) ...[
+              heading('Exercises'),
+              chips([
+                for (final (result, label, bg, fg) in exercises) chip('${r.talk[result] ?? 0}\n$label', bg, fg),
+              ]),
+            ] else
             heading('Talk'),
-            if (r.talkLimit)
+            if (r.byExercises)
+              const SizedBox.shrink()
+            else if (r.talkLimit)
               line(SessionResultsScreen.talkLimitText)
             else
               chips([

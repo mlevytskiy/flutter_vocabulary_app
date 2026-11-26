@@ -25,6 +25,7 @@ import 'package:flutter_vocabulary_app/features/learn/session/self_check.dart';
 import 'package:flutter_vocabulary_app/features/words/words_notifier.dart';
 
 import 'fake_warm_up.dart';
+import 'fake_learn_practice.dart';
 
 /// learn-welcome T10 (ADR-0001, ADR-0004; AC-01, AC-08, AC-09, AC-13, AC-16):
 /// the LearnFlow notifier over fakes of the store, the story runs, the
@@ -205,7 +206,8 @@ class _Flow {
   }
 }
 
-Future<_Flow> _flow(WordCollection collection, {_Runs? runs, _Tracker? tracker, _Pictures? pictures}) async {
+Future<_Flow> _flow(WordCollection collection,
+    {_Runs? runs, _Tracker? tracker, _Pictures? pictures, FakeEvents? events, bool exercises = false}) async {
   final kept = pictures ?? _Pictures();
   final store = _Store(collection);
   final r = runs ?? _Runs();
@@ -213,6 +215,7 @@ Future<_Flow> _flow(WordCollection collection, {_Runs? runs, _Tracker? tracker, 
   final topics = _Topics();
   final picture = _Picture();
   final c = ProviderContainer(overrides: [
+    exercises ? learnPracticeProvider.overrideWith(ExercisesPractice.new) : talkPracticeOverride,
     wordsProvider.overrideWith(_OtherCurrent.new),
     collectionStoreProvider.overrideWith((ref) async => store),
     storyRunStoreProvider.overrideWith((ref) async => r),
@@ -224,7 +227,7 @@ Future<_Flow> _flow(WordCollection collection, {_Runs? runs, _Tracker? tracker, 
     learnerProfileStoreProvider
         .overrideWithValue(FakeProfileStore(const LearnerProfile(level: 'Elementary', round: ['goal']), [])),
     warmUpReactionServiceProvider.overrideWithValue(FakeReactions([])),
-    learnEventsServiceProvider.overrideWithValue(FakeEvents()),
+    learnEventsServiceProvider.overrideWithValue(events ?? FakeEvents()),
   ]);
   addTearDown(c.dispose);
   c.listen(learnFlowProvider('c1'), (_, __) {});
@@ -239,6 +242,21 @@ void main() {
     expect(f.state.phase, FlowPhase.refused);
     expect(f.topics.asked, isEmpty);
     expect(flowTooFewWordsMessage, 'Add at least 4 words to learn');
+  });
+
+  test('exercises: no warm-up, cards or stories; the exercises open at once with the card words (owner 2026-11-25)',
+      () async {
+    final events = FakeEvents();
+    final f = await _flow(_collection(16), exercises: true, events: events);
+    expect(f.state.phase, FlowPhase.dialog);
+    expect(f.state.plan, isNull);
+    expect(f.state.words.map((w) => w.rowId), [for (var i = 0; i < 16; i++) 'r$i']);
+    expect(f.state.dialogSetup!.words.map((w) => w.rowId), [for (var i = 0; i < 12; i++) 'r$i']);
+    expect(f.state.dialogSetup!.pictureLoading, isFalse);
+    expect(f.topics.asked, isEmpty);
+    expect(f.picture.prompts, isEmpty);
+    expect(f.tracker.started, isEmpty, reason: 'no stories without the cards');
+    expect(events.all, isEmpty);
   });
 
   test('build: warm-up with the card words and their groups; the topics after the main answer', () async {

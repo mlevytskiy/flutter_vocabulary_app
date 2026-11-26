@@ -6,6 +6,7 @@ import '../../../router/routes.dart';
 import '../exercises.dart';
 import 'learn_presets.dart';
 import 'learner_profile_section.dart';
+import 'learn_practice_section.dart';
 import 'speech_engine_section.dart';
 import 'talk_voice_section.dart';
 
@@ -51,6 +52,8 @@ class LearnSettingsScreen extends ConsumerWidget {
       body: ListView(
         children: [
           // First, so it is found at once (owner, 2026-10-24).
+          const LearnPracticeSection(),
+          const Divider(),
           const SpeechEngineSection(),
           const Divider(),
           const TalkVoiceSection(),

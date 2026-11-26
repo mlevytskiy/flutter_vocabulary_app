@@ -151,7 +151,13 @@ class LearnFlowResults {
     this.grammarRule,
     this.grammarRight = 0,
     this.grammarWrong = 0,
+    this.byExercises = false,
   });
+
+  /// The practice after the cards was the gap-read exercises, not Talk
+  /// (gap-read, owner 2026-11-25): [talk] holds their right (used) and
+  /// missed words.
+  final bool byExercises;
 
   /// Cards per rating (every rating present, 0 when unused).
   final Map<SelfRating, int> ratingCounts;
@@ -414,6 +420,23 @@ class LearnFlow extends _$LearnFlow {
     final now = ref.read(learnFlowClockProvider)();
     final words = cardWords(wordsToLearn(collection));
     final boxes = {for (final w in words) w.rowId: boxOf(collection.boxes, w)?.copy()};
+    // The exercises need no warm-up, cards or stories: they open at once
+    // (owner 2026-11-25). Talk with AI keeps all of them.
+    final practice = ref.read(learnPracticeProvider.notifier);
+    await practice.loaded;
+    if (_gone) return;
+    if (ref.read(learnPracticeProvider) == LearnPractice.exercises) {
+      _cardsOpened = true;
+      _pictureDone = true;
+      _set(state.copyWith(
+        words: words,
+        groups: splitGroups(words),
+        boxes: boxes,
+        topic: const FlowTopic(text: ''),
+        mode: FlowMode.hard,
+      ));
+      return _openDialog(const []);
+    }
     final store = ref.read(learnerProfileStoreProvider);
     _store = store;
     final profile = _profile = await store.read();
@@ -789,6 +812,13 @@ class LearnFlow extends _$LearnFlow {
   // --- dialog --------------------------------------------------------------
 
   Future<void> _drawPicture(FlowTopic topic) async {
+    // The exercises need no Talk picture (gap-read, owner 2026-11-25).
+    final practice = ref.read(learnPracticeProvider.notifier);
+    await practice.loaded;
+    if (_gone || ref.read(learnPracticeProvider) == LearnPractice.exercises) {
+      _pictureDone = true;
+      return;
+    }
     final prompt = topic.description.isEmpty
         ? 'A friendly everyday scene for a conversation about ${topic.text}.'
         : 'A friendly everyday scene for a conversation about ${topic.text}: ${topic.description}';
@@ -836,7 +866,9 @@ class LearnFlow extends _$LearnFlow {
   /// (AC-14).
   /// [grammarRight] / [grammarWrong]: the learner lines the talk judged
   /// against the grammar focus (learn-warm-up-v2 AC-10).
-  void recordDialog(Map<String, DialogWordResult> results, {int grammarRight = 0, int grammarWrong = 0}) {
+  /// [byExercises]: the gap-read exercises ran instead of Talk (gap-read).
+  void recordDialog(Map<String, DialogWordResult> results,
+      {int grammarRight = 0, int grammarWrong = 0, bool byExercises = false}) {
     if (state.phase != FlowPhase.dialog) return;
     final setup = state.dialogSetup!;
     _finish(
@@ -844,6 +876,7 @@ class LearnFlow extends _$LearnFlow {
       limit: false,
       grammarRight: grammarRight,
       grammarWrong: grammarWrong,
+      byExercises: byExercises,
     );
   }
 
@@ -856,7 +889,11 @@ class LearnFlow extends _$LearnFlow {
   }
 
   void _finish(
-      {required Map<String, DialogWordResult> dialog, required bool limit, int grammarRight = 0, int grammarWrong = 0}) {
+      {required Map<String, DialogWordResult> dialog,
+      required bool limit,
+      int grammarRight = 0,
+      int grammarWrong = 0,
+      bool byExercises = false}) {
     final now = ref.read(learnFlowClockProvider)();
     final local = now.toLocal();
     final tomorrow = DateTime(local.year, local.month, local.day + 1, 12);
@@ -882,6 +919,7 @@ class LearnFlow extends _$LearnFlow {
       grammarRule: state.dialogSetup?.grammarRule,
       grammarRight: grammarRight,
       grammarWrong: grammarWrong,
+      byExercises: byExercises,
     );
     _set(state.copyWith(
       phase: FlowPhase.results,

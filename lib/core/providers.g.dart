@@ -2953,6 +2953,66 @@ abstract class _$VoiceSourceNotifier extends $Notifier<VoiceSource> {
   }
 }
 
+/// The Learn flow's practice after the cards, picked in Learn settings
+/// (gap-read, owner 2026-11-25): the exercises by default.
+
+@ProviderFor(LearnPracticeNotifier)
+final learnPracticeProvider = LearnPracticeNotifierProvider._();
+
+/// The Learn flow's practice after the cards, picked in Learn settings
+/// (gap-read, owner 2026-11-25): the exercises by default.
+final class LearnPracticeNotifierProvider
+    extends $NotifierProvider<LearnPracticeNotifier, LearnPractice> {
+  /// The Learn flow's practice after the cards, picked in Learn settings
+  /// (gap-read, owner 2026-11-25): the exercises by default.
+  LearnPracticeNotifierProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'learnPracticeProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$learnPracticeNotifierHash();
+
+  @$internal
+  @override
+  LearnPracticeNotifier create() => LearnPracticeNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LearnPractice value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LearnPractice>(value),
+    );
+  }
+}
+
+String _$learnPracticeNotifierHash() =>
+    r'5f3623362e8af7539ec04220b0dcd611d930730a';
+
+/// The Learn flow's practice after the cards, picked in Learn settings
+/// (gap-read, owner 2026-11-25): the exercises by default.
+
+abstract class _$LearnPracticeNotifier extends $Notifier<LearnPractice> {
+  LearnPractice build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<LearnPractice, LearnPractice>;
+    final element = ref.element as $ClassProviderElement<
+        AnyNotifier<LearnPractice, LearnPractice>,
+        LearnPractice,
+        Object?,
+        Object?>;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// The OpenAI voice Talk with AI speaks with, one of [openAiVoices]; coral
 /// by default (AC-31).
 

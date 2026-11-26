@@ -24,6 +24,7 @@ import 'package:flutter_vocabulary_app/features/learn/flow/warm_up_plan.dart';
 import 'package:flutter_vocabulary_app/features/learn/session/self_check.dart';
 import 'package:flutter_vocabulary_app/features/words/words_notifier.dart';
 
+import 'fake_learn_practice.dart';
 import 'fake_warm_up.dart';
 
 /// learn-warm-up-v2 T10 (ADR-0002; AC-01–AC-08, AC-13, AC-17): the LearnFlow
@@ -124,6 +125,7 @@ Future<_Flow> _flow(LearnerProfile profile, {bool limitToday = false}) async {
   final events = FakeEvents();
   final topics = FakeTopics(log);
   final c = ProviderContainer(overrides: [
+    talkPracticeOverride,
     wordsProvider.overrideWith(_OtherCurrent.new),
     collectionStoreProvider.overrideWith((ref) async => _Store(WordCollection.create()
       ..collectionId = 'c1'
