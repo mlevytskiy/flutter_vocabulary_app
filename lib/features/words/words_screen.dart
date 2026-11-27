@@ -23,6 +23,7 @@ import '../../core/providers.dart';
 import '../../core/services/pronunciation_service.dart';
 import '../../core/services/vocab_photo_service.dart';
 import '../../router/routes.dart';
+import '../learn/progress/words_progress_line.dart';
 import '../app_menu/app_drawer.dart';
 import '../collections/collection_details_sheet.dart';
 import '../notes/notes_screen.dart';
@@ -754,6 +755,7 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
       mode: DetailsMode.edit,
       aiNameUntil: aiName ? title : null,
       aiDescription: aiDescription,
+      progressCollectionId: collection.collectionId,
       initial: (
         name: aiName ? '' : title,
         description: description,
@@ -1263,12 +1265,18 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
           ],
         ),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        bottom: CollectionTagLine(
-          originTags: originTags,
-          topicTags: topicTags,
-          height: CollectionTagLine.lineHeight * _tagLine.value,
-          onTap: (kind, text) =>
-              CollectionsRoute(tagKind: kind, tag: text).push(context),
+        // The learning progress line under the title while Collections
+        // settings show it (learning-progress, owner 2026-11-26).
+        bottom: WordsProgressBottom(
+          show: ref.watch(showLearningProgressProvider),
+          collectionId: ref.watch(wordsProvider).value?.collectionId,
+          below: CollectionTagLine(
+            originTags: originTags,
+            topicTags: topicTags,
+            height: CollectionTagLine.lineHeight * _tagLine.value,
+            onTap: (kind, text) =>
+                CollectionsRoute(tagKind: kind, tag: text).push(context),
+          ),
         ),
         actions: [
           Padding(

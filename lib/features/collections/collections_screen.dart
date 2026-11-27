@@ -11,6 +11,7 @@ import '../../core/services/collection_search_scope.dart';
 import '../../core/services/filing.dart';
 import '../../router/routes.dart';
 import '../app_menu/app_drawer.dart';
+import '../learn/progress/progress_providers.dart';
 import '../words/words_notifier.dart';
 import 'bin_dialogs.dart';
 import 'collection_drag.dart';
@@ -324,6 +325,8 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen>
     final folders = ref.watch(collectionFoldersProvider).value ?? const [];
     final parentOf = {for (final f in folders) f.folderId: f.parentId};
     final notifier = ref.read(collectionsProvider.notifier);
+    // The tiles' progress lines while the setting is on (learning-progress).
+    final tileProgress = ref.watch(tileProgressProvider);
 
     // Where the matches are, seen from the open folder (collections-search).
     SearchSplit? split;
@@ -586,6 +589,11 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen>
                         Expanded(
                           child: CollectionsGrid(
                             items: items,
+                            progressOf: tileProgress == null
+                                ? null
+                                : (item) => item.isFolder
+                                    ? tileProgress.folders[item.id] ?? 0
+                                    : tileProgress.collections[item.id] ?? 0,
                             nameEditorFor: renameFieldFor,
                             onPress: renamePress,
                             editorShowsError: renameShowsError,

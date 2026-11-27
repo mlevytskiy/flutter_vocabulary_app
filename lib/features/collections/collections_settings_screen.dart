@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/providers.dart';
 import '../../core/theme/app_decor.dart';
 import '../words/words_notifier.dart';
 
@@ -12,6 +13,7 @@ class CollectionsSettingsScreen extends ConsumerStatefulWidget {
   const CollectionsSettingsScreen({super.key});
 
   static const replaceDateNamesKey = Key('collections-settings-replace-dates');
+  static const showProgressKey = Key('collections-settings-show-progress');
 
   @override
   ConsumerState<CollectionsSettingsScreen> createState() =>
@@ -59,6 +61,22 @@ class _CollectionsSettingsScreenState
                   )
                 : null,
             onTap: _replacing ? null : _replaceDateNames,
+          ),
+          // A thin progress line under every tile's picture (learning-progress,
+          // owner 2026-11-26); off by default.
+          SwitchListTile(
+            key: CollectionsSettingsScreen.showProgressKey,
+            secondary: const Icon(Icons.insights_outlined),
+            title: const Text('Show learning progress'),
+            subtitle: Text(
+              'A thin line under each collection and folder shows how much '
+              'of it you know',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            value: ref.watch(showLearningProgressProvider),
+            onChanged: (on) =>
+                ref.read(showLearningProgressProvider.notifier).set(on),
           ),
         ],
       ),

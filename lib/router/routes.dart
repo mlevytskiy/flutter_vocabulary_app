@@ -13,6 +13,8 @@ import '../features/learn/entry/learn_settings_screen.dart';
 import '../features/learn/flow/learn_flow_page.dart';
 import '../features/learn/gap_read/gap_read_screen.dart';
 import '../features/learn/learn_screen.dart';
+import '../features/learn/progress/learning_now_screen.dart';
+import '../features/learn/progress/progress_screens.dart';
 import '../features/learn/session/learning_session_screen.dart';
 import '../features/learn/talk/talk_screen.dart';
 import '../features/learn/session/session_results_screen.dart';
@@ -87,6 +89,11 @@ part 'routes.g.dart';
         ),
       ],
     ),
+    TypedStatefulShellBranch<LearningNowBranch>(
+      routes: <TypedRoute<RouteData>>[
+        TypedGoRoute<LearningNowRoute>(path: '/learning-now'),
+      ],
+    ),
     TypedStatefulShellBranch<AppSettingsBranch>(
       routes: <TypedRoute<RouteData>>[
         TypedGoRoute<AppSettingsRoute>(path: '/app-settings'),
@@ -115,6 +122,41 @@ class WordsBranch extends StatefulShellBranchData {
 
 class AppSettingsBranch extends StatefulShellBranchData {
   const AppSettingsBranch();
+}
+
+class LearningNowBranch extends StatefulShellBranchData {
+  const LearningNowBranch();
+}
+
+/// "Learning now" (learning-progress, owner 2026-11-26), a side-menu screen.
+class LearningNowRoute extends GoRouteData with $LearningNowRoute {
+  const LearningNowRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const LearningNowScreen();
+}
+
+/// A collection's learning progress (learning-progress), pushed over the
+/// menu screens from the Words screen, a details sheet or "Learning now".
+@TypedGoRoute<CollectionProgressRoute>(path: '/progress/collection/:collectionId')
+class CollectionProgressRoute extends GoRouteData with $CollectionProgressRoute {
+  const CollectionProgressRoute({required this.collectionId});
+
+  final String collectionId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => CollectionProgressScreen(collectionId: collectionId);
+}
+
+/// A folder's learning progress (learning-progress).
+@TypedGoRoute<FolderProgressRoute>(path: '/progress/folder/:folderId')
+class FolderProgressRoute extends GoRouteData with $FolderProgressRoute {
+  const FolderProgressRoute({required this.folderId});
+
+  final String folderId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => FolderProgressScreen(folderId: folderId);
 }
 
 /// The Collections screen (collections-screen): folders and collections as icons.

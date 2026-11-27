@@ -1423,6 +1423,35 @@ class CollectionStore {
           {Duration debounce = const Duration(milliseconds: 300)}) =>
       _watchFiling(_readSummaries, debounce: debounce);
 
+  /// Every collection and folder outside the recycle bin, with their words
+  /// and boxes, for the learning-progress pages (owner 2026-11-26). Emits on
+  /// listen and once, [debounce] after the last write of a burst.
+  Stream<({List<WordCollection> collections, List<CollectionFolder> folders})> watchLearning(
+          {Duration debounce = const Duration(milliseconds: 300)}) =>
+      _watchFiling(_readLearning, debounce: debounce);
+
+  Future<({List<WordCollection> collections, List<CollectionFolder> folders})> _readLearning() async {
+    final folders = await _isar.collectionFolders.where().findAll();
+    final all = await _isar.wordCollections.where().findAll();
+    final parentOf = {for (final f in folders) f.folderId: f.parentId};
+    final binnedFolderIds = {
+      for (final f in folders)
+        if (f.binnedAt != null) f.folderId,
+    };
+    bool binned(bool self, String? folderId) => isInBin(
+        binned: self, folderId: folderId, parentOf: parentOf, binnedFolderIds: binnedFolderIds);
+    return (
+      collections: [
+        for (final c in all)
+          if (!binned(c.binnedAt != null, c.folderId)) c,
+      ],
+      folders: [
+        for (final f in folders)
+          if (!binned(f.binnedAt != null, f.parentId)) f,
+      ],
+    );
+  }
+
   Future<List<CollectionSummary>> _readSummaries() async {
     final folders = await _isar.collectionFolders.where().findAll();
     final all = await _isar.wordCollections.where().findAll();

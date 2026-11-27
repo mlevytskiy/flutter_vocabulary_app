@@ -124,7 +124,13 @@ class SessionMove {
     final flagState = before == null ? WordState.isNew : WordState.shaky;
     final rated = flagged ? ratings[row] : null;
     if (flagged && rated == null) {
-      // Flagged, never rated: box and next review kept (AC-09).
+      // Flagged, never rated: box and next review kept (AC-09); its last
+      // rating says how it went (learning-progress: a mistake counts as
+      // I don't remember, a hint as Hard).
+      final stored = boxOf(result, row);
+      if (stored != null) {
+        stored.lastRating = outcome == WordOutcome.missed ? 'dontRemember' : 'hard';
+      }
       moves.add(SessionMove(
         rowId: row.rowId,
         word: row.word,
@@ -155,7 +161,9 @@ class SessionMove {
         ..dueAt =
             DateTime(today.year, today.month, today.day + intervalDays(box))
         ..lastUpDay = lastUpDay
-        ..lastCheckSide = before?.lastCheckSide ?? '';
+        ..lastCheckSide = before?.lastCheckSide ?? ''
+        // A clean word counts as Medium (learning-progress).
+        ..lastRating = 'medium';
     }
 
     // One box per row: a box left by an edited English word is replaced.

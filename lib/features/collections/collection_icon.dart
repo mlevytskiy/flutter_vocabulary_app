@@ -25,7 +25,15 @@ class CollectionIcon extends StatelessWidget {
     this.nameEditor,
     this.onPress,
     this.showDetails = true,
+    this.progress,
   });
+
+  /// The learning progress, 0–1, drawn as a thin line under the picture with
+  /// the name below it (Collections settings' "Show learning progress",
+  /// learning-progress, owner 2026-11-26); null draws none.
+  final double? progress;
+
+  static const progressKey = Key('tile-progress');
 
   final CollectionIconKind kind;
   final String name;
@@ -92,6 +100,10 @@ class CollectionIcon extends StatelessWidget {
                 ],
               );
             }),
+            if (progress case final p?) ...[
+              const SizedBox(height: 6),
+              TileProgressLine(key: progressKey, value: p, width: 56),
+            ],
             const SizedBox(height: 4),
             nameEditor ??
                 Listener(
@@ -227,6 +239,34 @@ class _SmallBinButton extends StatelessWidget {
                   size: 14, color: AppDecor.of(context).onSmallBin),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A thin rounded progress line (learning-progress): [value] 0–1 of the
+/// primary colour on a pale track.
+class TileProgressLine extends StatelessWidget {
+  const TileProgressLine({super.key, required this.value, this.width, this.height = 4});
+
+  final double value;
+  final double? width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(height),
+        child: LinearProgressIndicator(
+          value: value.clamp(0, 1),
+          minHeight: height,
+          color: scheme.primary,
+          backgroundColor: scheme.surfaceContainerHighest,
         ),
       ),
     );

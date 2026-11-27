@@ -1934,6 +1934,79 @@ final class CollectionSummariesProvider extends $FunctionalProvider<
 String _$collectionSummariesHash() =>
     r'e728a8708419084d7a2350ad47bd8d86dc8fb691';
 
+/// Every collection and folder outside the bin with their words and boxes,
+/// for the learning-progress pages (owner 2026-11-26).
+
+@ProviderFor(learningData)
+final learningDataProvider = LearningDataProvider._();
+
+/// Every collection and folder outside the bin with their words and boxes,
+/// for the learning-progress pages (owner 2026-11-26).
+
+final class LearningDataProvider extends $FunctionalProvider<
+        AsyncValue<
+            ({
+              List<WordCollection> collections,
+              List<CollectionFolder> folders,
+            })>,
+        ({
+          List<WordCollection> collections,
+          List<CollectionFolder> folders,
+        }),
+        Stream<
+            ({
+              List<WordCollection> collections,
+              List<CollectionFolder> folders,
+            })>>
+    with
+        $FutureModifier<
+            ({
+              List<WordCollection> collections,
+              List<CollectionFolder> folders,
+            })>,
+        $StreamProvider<
+            ({
+              List<WordCollection> collections,
+              List<CollectionFolder> folders,
+            })> {
+  /// Every collection and folder outside the bin with their words and boxes,
+  /// for the learning-progress pages (owner 2026-11-26).
+  LearningDataProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'learningDataProvider',
+          isAutoDispose: true,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$learningDataHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<
+      ({
+        List<WordCollection> collections,
+        List<CollectionFolder> folders,
+      })> $createElement(
+          $ProviderPointer pointer) =>
+      $StreamProviderElement(pointer);
+
+  @override
+  Stream<
+      ({
+        List<WordCollection> collections,
+        List<CollectionFolder> folders,
+      })> create(Ref ref) {
+    return learningData(ref);
+  }
+}
+
+String _$learningDataHash() => r'ade3413ddaf7abe0330f9b728679fa324696bba2';
+
 /// The whole tag library, forgotten entries included (collection-tags
 /// ADR-0009).
 
@@ -3117,6 +3190,128 @@ final class LearnShareStoreProvider extends $FunctionalProvider<LearnShareStore,
 }
 
 String _$learnShareStoreHash() => r'd4f8f0137ba4a004f4a982138c483c922b69767b';
+
+/// "Learning now": the collections learned at least once and which are
+/// unchecked (learning-progress, owner 2026-11-26). A checked one may send its
+/// due words into other collections' sessions.
+
+@ProviderFor(LearningNowNotifier)
+final learningNowProvider = LearningNowNotifierProvider._();
+
+/// "Learning now": the collections learned at least once and which are
+/// unchecked (learning-progress, owner 2026-11-26). A checked one may send its
+/// due words into other collections' sessions.
+final class LearningNowNotifierProvider
+    extends $NotifierProvider<LearningNowNotifier, LearningNow> {
+  /// "Learning now": the collections learned at least once and which are
+  /// unchecked (learning-progress, owner 2026-11-26). A checked one may send its
+  /// due words into other collections' sessions.
+  LearningNowNotifierProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'learningNowProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$learningNowNotifierHash();
+
+  @$internal
+  @override
+  LearningNowNotifier create() => LearningNowNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LearningNow value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LearningNow>(value),
+    );
+  }
+}
+
+String _$learningNowNotifierHash() =>
+    r'02d1258de5119f1439d0ab69737f511047641fa6';
+
+/// "Learning now": the collections learned at least once and which are
+/// unchecked (learning-progress, owner 2026-11-26). A checked one may send its
+/// due words into other collections' sessions.
+
+abstract class _$LearningNowNotifier extends $Notifier<LearningNow> {
+  LearningNow build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<LearningNow, LearningNow>;
+    final element = ref.element as $ClassProviderElement<
+        AnyNotifier<LearningNow, LearningNow>, LearningNow, Object?, Object?>;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// Collections settings' "Show learning progress" (learning-progress, owner
+/// 2026-11-26): a thin progress line under every tile's picture and under the
+/// Words screen's title. Off by default.
+
+@ProviderFor(ShowLearningProgressNotifier)
+final showLearningProgressProvider = ShowLearningProgressNotifierProvider._();
+
+/// Collections settings' "Show learning progress" (learning-progress, owner
+/// 2026-11-26): a thin progress line under every tile's picture and under the
+/// Words screen's title. Off by default.
+final class ShowLearningProgressNotifierProvider
+    extends $NotifierProvider<ShowLearningProgressNotifier, bool> {
+  /// Collections settings' "Show learning progress" (learning-progress, owner
+  /// 2026-11-26): a thin progress line under every tile's picture and under the
+  /// Words screen's title. Off by default.
+  ShowLearningProgressNotifierProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'showLearningProgressProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$showLearningProgressNotifierHash();
+
+  @$internal
+  @override
+  ShowLearningProgressNotifier create() => ShowLearningProgressNotifier();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$showLearningProgressNotifierHash() =>
+    r'0529ef7749826f65e9e5eed490abc4aafa7a63f2';
+
+/// Collections settings' "Show learning progress" (learning-progress, owner
+/// 2026-11-26): a thin progress line under every tile's picture and under the
+/// Words screen's title. Off by default.
+
+abstract class _$ShowLearningProgressNotifier extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element = ref.element as $ClassProviderElement<
+        AnyNotifier<bool, bool>, bool, Object?, Object?>;
+    return element.handleCreate(ref, build);
+  }
+}
 
 /// The OpenAI voice Talk with AI speaks with, one of [openAiVoices]; coral
 /// by default (AC-31).

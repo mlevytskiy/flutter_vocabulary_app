@@ -229,6 +229,7 @@ class LearnFlowState {
     this.mood,
     this.poolSize = 0,
     this.share = 100,
+    this.reviewFrom = const {},
   });
 
   final FlowPhase phase;
@@ -238,6 +239,12 @@ class LearnFlowState {
 
   /// The size card's share of [poolSize], in percent.
   final int share;
+
+  /// The session's review words from other collections in learning
+  /// (learning-progress spec §4, owner 2026-11-26), by row id: the
+  /// collection each belongs to and its name. Their ratings write their own
+  /// collection's box.
+  final Map<String, ({String collectionId, String name})> reviewFrom;
 
   /// The words this session takes at [share].
   int get sessionWords => sessionWordCount(poolSize, share);
@@ -352,6 +359,7 @@ class LearnFlowState {
     String? mood,
     int? poolSize,
     int? share,
+    Map<String, ({String collectionId, String name})>? reviewFrom,
   }) =>
       LearnFlowState(
         phase: phase ?? this.phase,
@@ -381,6 +389,7 @@ class LearnFlowState {
         mood: mood ?? this.mood,
         poolSize: poolSize ?? this.poolSize,
         share: share ?? this.share,
+        reviewFrom: reviewFrom ?? this.reviewFrom,
       );
 }
 
@@ -438,6 +447,8 @@ class LearnFlow extends _$LearnFlow {
     if (collection == null || wordsToLearn(collection).length < minFlowWords) {
       return _set(state.copyWith(phase: FlowPhase.refused));
     }
+    // Pressing Learn puts the collection in "Learning now" (learning-progress).
+    unawaited(ref.read(learningNowProvider.notifier).markStarted(collectionId));
     final now = ref.read(learnFlowClockProvider)();
     final words = cardWords(wordsToLearn(collection));
     final boxes = {for (final w in words) w.rowId: boxOf(collection.boxes, w)?.copy()};
@@ -703,22 +714,76 @@ class LearnFlow extends _$LearnFlow {
     final collection = await _collection();
     if (_gone || collection == null || state.phase != FlowPhase.sessionSize) return;
     unawaited(ref.read(learnShareStoreProvider).write(collectionId, state.share));
-    _startExercises(collection);
+    await _startExercises(collection);
   }
 
-  /// The session's words ([pickSessionWords], shuffled) become the card
-  /// words and the exercises' words.
-  void _startExercises(WordCollection collection) {
+  /// The session's words ([pickSessionWords], shuffled) and the review
+  /// words from other collections in learning ([_reviewWords]), shuffled in
+  /// among them, become the card words and the exercises' words.
+  Future<void> _startExercises(WordCollection collection) async {
     final pool = wordsToLearn(collection);
-    final words = pickSessionWords(
-      pool,
-      collection.boxes,
-      sessionWordCount(pool.length, state.share),
-      ref.read(learnFlowClockProvider)(),
-      ref.read(learnFlowRandomProvider),
+    final now = ref.read(learnFlowClockProvider)();
+    final random = ref.read(learnFlowRandomProvider);
+    final own = pickSessionWords(pool, collection.boxes, sessionWordCount(pool.length, state.share), now, random);
+    final reviews = await _reviewWords(
+      reviewWordCount(collectionSize(pool.length), random),
+      {for (final w in pool) w.rowId},
+      now,
     );
-    _set(state.copyWith(words: words, groups: splitGroups(words)));
+    if (_gone) return;
+    final words = [...own, for (final r in reviews) r.row]..shuffle(random);
+    _set(state.copyWith(
+      words: words,
+      groups: splitGroups(words),
+      boxes: {...state.boxes, for (final r in reviews) r.row.rowId: r.box.copy()},
+      reviewFrom: {
+        for (final r in reviews) r.row.rowId: (collectionId: r.collection.collectionId, name: r.collection.name ?? ''),
+      },
+    ));
     _openDialog(const [], words: words);
+  }
+
+  /// Up to [count] words due by [now] from the other collections in
+  /// "Learning now" (checked, outside the bin), the most forgotten first:
+  /// lowest box, then the longest overdue. A row id in [taken] is skipped.
+  /// Never throws: a failed read gives none.
+  Future<List<({WordPair row, WordBox box, WordCollection collection})>> _reviewWords(
+      int count, Set<String> taken, DateTime now) async {
+    if (count <= 0) return const [];
+    try {
+      final learning = ref.read(learningNowProvider.notifier);
+      await learning.loaded;
+      final ids = [
+        for (final id in ref.read(learningNowProvider).started)
+          if (id != collectionId && learning.isIn(id)) id,
+      ];
+      if (ids.isEmpty) return const [];
+      final store = await ref.read(collectionStoreProvider.future);
+      final due = <({WordPair row, WordBox box, WordCollection collection})>[];
+      for (final id in ids) {
+        final c = await store.byId(id);
+        if (c == null || await store.isBinned(c)) continue;
+        for (final w in wordsToLearn(c)) {
+          final box = boxOf(c.boxes, w);
+          if (box == null || !isDue(box, now) || taken.contains(w.rowId)) continue;
+          due.add((row: w, box: box, collection: c));
+        }
+      }
+      due.sort((a, b) {
+        final byBox = a.box.box.compareTo(b.box.box);
+        return byBox != 0 ? byBox : a.box.dueAt.compareTo(b.box.dueAt);
+      });
+      final out = <({WordPair row, WordBox box, WordCollection collection})>[];
+      final seen = {...taken};
+      for (final d in due) {
+        if (out.length >= count) break;
+        if (seen.add(d.row.rowId)) out.add(d);
+      }
+      return out;
+    } catch (e) {
+      debugPrint('learn flow: no review words ($e)');
+      return const [];
+    }
   }
 
   /// A recall card of the exercises rated (learn-session): like [rate], the
@@ -734,7 +799,9 @@ class LearnFlow extends _$LearnFlow {
       boxes: {...state.boxes, row.rowId: after},
       ratings: {...state.ratings, row.rowId: rating},
     ));
-    _writes = _writes.then((_) => _write(row, rating, now, side));
+    // A review word's box lives in its own collection (learning-progress).
+    final home = state.reviewFrom[row.rowId]?.collectionId ?? collectionId;
+    _writes = _writes.then((_) => _write(row, rating, now, side, home: home));
     return _writes;
   }
 
@@ -771,9 +838,9 @@ class LearnFlow extends _$LearnFlow {
     return _writes;
   }
 
-  Future<void> _write(WordPair row, SelfRating rating, DateTime now, String side) async {
+  Future<void> _write(WordPair row, SelfRating rating, DateTime now, String side, {String? home}) async {
     final store = await ref.read(collectionStoreProvider.future);
-    await store.update(collectionId, (c) {
+    await store.update(home ?? collectionId, (c) {
       final stored = boxOf(c.boxes, row);
       final box = rateBox(row, stored, rating, now, side: side);
       c.boxes = [

@@ -59,7 +59,8 @@ WordBox rateBox(
         DateTime(local.year, local.month, local.day + intervalDays(target))
     ..lastUpDay =
         target > (box?.box ?? 0) ? _todayKey(now) : box?.lastUpDay ?? ''
-    ..lastCheckSide = side;
+    ..lastCheckSide = side
+    ..lastRating = rating.name;
 }
 
 /// The side the card shows first for [box] (AC-07): Ukrainian for a word never

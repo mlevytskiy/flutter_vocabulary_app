@@ -8,6 +8,7 @@ import '../../core/models/name_kind.dart'
 import '../../core/models/tag_kind.dart';
 import '../../core/providers.dart';
 import '../../core/theme/app_decor.dart';
+import '../../router/routes.dart';
 import '../../core/services/tag_rules.dart';
 import '../tags/tag_suggestions.dart';
 import '../tags/typed_tag_field.dart';
@@ -55,6 +56,7 @@ Future<CollectionDetails?> showCollectionDetailsSheet(
   CollectionDetails? initial,
   String? aiNameUntil,
   bool aiDescription = false,
+  String? progressCollectionId,
 }) {
   return showModalBottomSheet<CollectionDetails>(
     context: context,
@@ -69,9 +71,14 @@ Future<CollectionDetails?> showCollectionDetailsSheet(
           ? undefinedCollectionName
           : aiNameUntil,
       aiDescription: mode == DetailsMode.create || aiDescription,
+      progressCollectionId: progressCollectionId,
     ),
   );
 }
+
+/// The details sheet's "Learning progress" row (learning-progress, owner
+/// 2026-11-26).
+const detailsProgressKey = Key('details-progress');
 
 class _DetailsSheet extends ConsumerStatefulWidget {
   const _DetailsSheet({
@@ -79,7 +86,12 @@ class _DetailsSheet extends ConsumerStatefulWidget {
     this.initial,
     this.aiNameUntil,
     this.aiDescription = false,
+    this.progressCollectionId,
   });
+
+  /// Set in edit mode: a "Learning progress" row opens that collection's
+  /// progress page over the sheet.
+  final String? progressCollectionId;
 
   final DetailsMode mode;
   final CollectionDetails? initial;
@@ -322,6 +334,18 @@ class _DetailsSheetState extends ConsumerState<_DetailsSheet> {
                     const SizedBox(height: 12),
                     _tagField(TagKind.topic, _topic,
                         (tags) => setState(() => _topic = tags)),
+                    if (widget.progressCollectionId case final id?) ...[
+                      const SizedBox(height: 4),
+                      ListTile(
+                        key: detailsProgressKey,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.insights_outlined),
+                        title: const Text('Learning progress'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => CollectionProgressRoute(collectionId: id)
+                            .push<void>(context),
+                      ),
+                    ],
                   ],
                 ),
               ),

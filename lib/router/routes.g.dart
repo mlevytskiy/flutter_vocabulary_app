@@ -8,6 +8,8 @@ part of 'routes.dart';
 
 List<RouteBase> get $appRoutes => [
       $menuShellRoute,
+      $collectionProgressRoute,
+      $folderProgressRoute,
     ];
 
 RouteBase get $menuShellRoute => StatefulShellRouteData.$route(
@@ -140,6 +142,15 @@ RouteBase get $menuShellRoute => StatefulShellRouteData.$route(
                   factory: $SettingsRoute._fromState,
                 ),
               ],
+            ),
+          ],
+        ),
+        StatefulShellBranchData.$branch(
+          routes: [
+            GoRouteData.$route(
+              path: '/learning-now',
+              hasOverriddenOnExit: false,
+              factory: $LearningNowRoute._fromState,
             ),
           ],
         ),
@@ -802,6 +813,29 @@ mixin $SettingsRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
+mixin $LearningNowRoute on GoRouteData {
+  static LearningNowRoute _fromState(GoRouterState state) =>
+      const LearningNowRoute();
+
+  @override
+  String get location => GoRouteData.$location(
+        '/learning-now',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
 mixin $AppSettingsRoute on GoRouteData {
   static AppSettingsRoute _fromState(GoRouterState state) =>
       const AppSettingsRoute();
@@ -848,4 +882,70 @@ bool _$boolConverter(String value) {
     default:
       throw UnsupportedError('Cannot convert "$value" into a bool.');
   }
+}
+
+RouteBase get $collectionProgressRoute => GoRouteData.$route(
+      path: '/progress/collection/:collectionId',
+      hasOverriddenOnExit: false,
+      factory: $CollectionProgressRoute._fromState,
+    );
+
+mixin $CollectionProgressRoute on GoRouteData {
+  static CollectionProgressRoute _fromState(GoRouterState state) =>
+      CollectionProgressRoute(
+        collectionId: state.pathParameters['collectionId']!,
+      );
+
+  CollectionProgressRoute get _self => this as CollectionProgressRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+        '/progress/collection/${Uri.encodeComponent(_self.collectionId)}',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $folderProgressRoute => GoRouteData.$route(
+      path: '/progress/folder/:folderId',
+      hasOverriddenOnExit: false,
+      factory: $FolderProgressRoute._fromState,
+    );
+
+mixin $FolderProgressRoute on GoRouteData {
+  static FolderProgressRoute _fromState(GoRouterState state) =>
+      FolderProgressRoute(
+        folderId: state.pathParameters['folderId']!,
+      );
+
+  FolderProgressRoute get _self => this as FolderProgressRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+        '/progress/folder/${Uri.encodeComponent(_self.folderId)}',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
 }

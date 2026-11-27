@@ -23,6 +23,9 @@ class RecallView extends ConsumerWidget {
     final row = state.recallWord!;
     final side = ref.watch(recallSideProvider);
     final box = ref.watch(learnFlowProvider(collectionId).select((s) => s.boxes[row.rowId]));
+    // A review word from another collection says where it is from
+    // (learning-progress, owner 2026-11-26).
+    final from = ref.watch(learnFlowProvider(collectionId).select((s) => s.reviewFrom[row.rowId]?.name));
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: SelfCheckCard(
@@ -35,6 +38,7 @@ class RecallView extends ConsumerWidget {
         wordContext: row.context,
         contextByAi: row.contextKind == ContextKind.ai,
         showBoxes: state.recallFirst,
+        fromCollection: from,
         onRated: onRated,
       ),
     );

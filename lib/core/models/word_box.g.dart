@@ -28,18 +28,23 @@ const WordBoxSchema = Schema(
       name: r'lastCheckSide',
       type: IsarType.string,
     ),
-    r'lastUpDay': PropertySchema(
+    r'lastRating': PropertySchema(
       id: 3,
+      name: r'lastRating',
+      type: IsarType.string,
+    ),
+    r'lastUpDay': PropertySchema(
+      id: 4,
       name: r'lastUpDay',
       type: IsarType.string,
     ),
     r'rowId': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'rowId',
       type: IsarType.string,
     ),
     r'word': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'word',
       type: IsarType.string,
     )
@@ -57,6 +62,7 @@ int _wordBoxEstimateSize(
 ) {
   var bytesCount = offsets.last;
   bytesCount += 3 + object.lastCheckSide.length * 3;
+  bytesCount += 3 + object.lastRating.length * 3;
   bytesCount += 3 + object.lastUpDay.length * 3;
   bytesCount += 3 + object.rowId.length * 3;
   bytesCount += 3 + object.word.length * 3;
@@ -72,9 +78,10 @@ void _wordBoxSerialize(
   writer.writeLong(offsets[0], object.box);
   writer.writeDateTime(offsets[1], object.dueAt);
   writer.writeString(offsets[2], object.lastCheckSide);
-  writer.writeString(offsets[3], object.lastUpDay);
-  writer.writeString(offsets[4], object.rowId);
-  writer.writeString(offsets[5], object.word);
+  writer.writeString(offsets[3], object.lastRating);
+  writer.writeString(offsets[4], object.lastUpDay);
+  writer.writeString(offsets[5], object.rowId);
+  writer.writeString(offsets[6], object.word);
 }
 
 WordBox _wordBoxDeserialize(
@@ -87,9 +94,10 @@ WordBox _wordBoxDeserialize(
   object.box = reader.readLong(offsets[0]);
   object.dueAt = reader.readDateTime(offsets[1]);
   object.lastCheckSide = reader.readString(offsets[2]);
-  object.lastUpDay = reader.readString(offsets[3]);
-  object.rowId = reader.readString(offsets[4]);
-  object.word = reader.readString(offsets[5]);
+  object.lastRating = reader.readString(offsets[3]);
+  object.lastUpDay = reader.readString(offsets[4]);
+  object.rowId = reader.readString(offsets[5]);
+  object.word = reader.readString(offsets[6]);
   return object;
 }
 
@@ -111,6 +119,8 @@ P _wordBoxDeserializeProp<P>(
     case 4:
       return (reader.readString(offset)) as P;
     case 5:
+      return (reader.readString(offset)) as P;
+    case 6:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -351,6 +361,136 @@ extension WordBoxQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'lastCheckSide',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingEqualTo(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'lastRating',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingGreaterThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'lastRating',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingLessThan(
+    String value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'lastRating',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingBetween(
+    String lower,
+    String upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'lastRating',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'lastRating',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'lastRating',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingContains(
+      String value,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'lastRating',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingMatches(
+      String pattern,
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'lastRating',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'lastRating',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordBox, WordBox, QAfterFilterCondition> lastRatingIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'lastRating',
         value: '',
       ));
     });

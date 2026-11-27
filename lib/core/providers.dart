@@ -323,6 +323,14 @@ Stream<List<CollectionSummary>> collectionSummaries(Ref ref) async* {
   yield* store.watchSummaries();
 }
 
+/// Every collection and folder outside the bin with their words and boxes,
+/// for the learning-progress pages (owner 2026-11-26).
+@riverpod
+Stream<({List<WordCollection> collections, List<CollectionFolder> folders})> learningData(Ref ref) async* {
+  final store = await ref.watch(collectionStoreProvider.future);
+  yield* store.watchLearning();
+}
+
 /// The whole tag library, forgotten entries included (collection-tags
 /// ADR-0009).
 @riverpod
@@ -862,6 +870,128 @@ class LearnShareStore {
 
 @Riverpod(keepAlive: true)
 LearnShareStore learnShareStore(Ref ref) => const LearnShareStore();
+
+/// The collections in "Learning now" (learning-progress, owner 2026-11-26):
+/// [started] — Learn was pressed on them at least once — and [off], those the
+/// learner unchecked. Kept in shared_preferences.
+typedef LearningNow = ({Set<String> started, Set<String> off});
+
+/// "Learning now": the collections learned at least once and which are
+/// unchecked (learning-progress, owner 2026-11-26). A checked one may send its
+/// due words into other collections' sessions.
+@Riverpod(keepAlive: true)
+class LearningNowNotifier extends _$LearningNowNotifier {
+  static const startedKey = 'learn.learning.started';
+  static const offKey = 'learn.learning.off';
+
+  late final Future<void> loaded = _load();
+  bool _changed = false;
+
+  @override
+  LearningNow build() {
+    loaded;
+    return (started: const <String>{}, off: const <String>{});
+  }
+
+  /// Never throws: unreadable preferences keep the list empty.
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_changed) return;
+      state = (
+        started: {...prefs.getStringList(startedKey) ?? const <String>[]},
+        off: {...prefs.getStringList(offKey) ?? const <String>[]},
+      );
+    } catch (e) {
+      debugPrint('learning now: preferences unreadable ($e)');
+    }
+  }
+
+  /// Whether [collectionId] is in learning: started and not unchecked.
+  bool isIn(String collectionId) => state.started.contains(collectionId) && !state.off.contains(collectionId);
+
+  /// Learn was pressed on [collectionId]: it joins the list, checked the
+  /// first time (an unchecked one stays unchecked).
+  Future<void> markStarted(String collectionId) async {
+    await loaded;
+    if (state.started.contains(collectionId)) return;
+    _changed = true;
+    state = (started: {...state.started, collectionId}, off: state.off);
+    await _save();
+  }
+
+  /// The checkbox of [collectionId]. Checking a collection never learned
+  /// puts it in learning too (Learning now page, owner 2026-11-27).
+  Future<void> setIncluded(String collectionId, bool included) =>
+      setAllIncluded([collectionId], included);
+
+  /// A folder's checkbox: every collection in [collectionIds] at once, one
+  /// save.
+  Future<void> setAllIncluded(Iterable<String> collectionIds, bool included) async {
+    await loaded;
+    _changed = true;
+    final started = {...state.started};
+    final off = {...state.off};
+    for (final id in collectionIds) {
+      if (included) {
+        started.add(id);
+        off.remove(id);
+      } else {
+        off.add(id);
+      }
+    }
+    state = (started: started, off: off);
+    await _save();
+  }
+
+  Future<void> _save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(startedKey, state.started.toList());
+      await prefs.setStringList(offKey, state.off.toList());
+    } catch (e) {
+      debugPrint('learning now: not saved ($e)');
+    }
+  }
+}
+
+/// Collections settings' "Show learning progress" (learning-progress, owner
+/// 2026-11-26): a thin progress line under every tile's picture and under the
+/// Words screen's title. Off by default.
+@Riverpod(keepAlive: true)
+class ShowLearningProgressNotifier extends _$ShowLearningProgressNotifier {
+  static const key = 'collections.showLearningProgress';
+
+  late final Future<void> loaded = _load();
+  bool _setByLearner = false;
+
+  @override
+  bool build() {
+    loaded;
+    return false;
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_setByLearner) return;
+      state = prefs.getBool(key) ?? false;
+    } catch (e) {
+      debugPrint('show learning progress: preferences unreadable ($e)');
+    }
+  }
+
+  Future<void> set(bool on) async {
+    _setByLearner = true;
+    state = on;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, on);
+    } catch (e) {
+      debugPrint('show learning progress: not saved ($e)');
+    }
+  }
+}
 
 /// The OpenAI voice Talk with AI speaks with, one of [openAiVoices]; coral
 /// by default (AC-31).

@@ -142,9 +142,14 @@ class CollectionsGrid extends StatelessWidget {
     this.nameEditorFor,
     this.onPress,
     this.editorShowsError = false,
+    this.progressOf,
   });
 
   final List<CollectionItemView>? items;
+
+  /// The learning progress (0–1) of an item's tile line; null, or a null
+  /// answer, draws none (learning-progress).
+  final double? Function(CollectionItemView item)? progressOf;
   final ValueChanged<CollectionItemView> onTap;
 
   /// Wraps each item's icon, e.g. in a `LongPressDraggable` (T17).
@@ -215,6 +220,7 @@ class CollectionsGrid extends StatelessWidget {
             nameEditor: editor,
             showDetails: editor == null || !editorShowsError,
             onPress: onPress == null ? null : (onName) => onPress!(item, onName),
+            progress: progressOf?.call(item),
           ),
         );
         final shown = itemWrapper?.call(context, item, icon) ?? icon;

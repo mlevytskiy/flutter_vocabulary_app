@@ -83,7 +83,7 @@ final class GapReadProvider extends $NotifierProvider<GapRead, GapReadState> {
   }
 }
 
-String _$gapReadHash() => r'bb69ef41bae4a3897b1fa86f71b2022a1cd62afb';
+String _$gapReadHash() => r'b34a879c021d68fd518d5ce373d5bc879af637ae';
 
 /// The exercises of the Learn flow of [collectionId] (gap-read, owner
 /// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with

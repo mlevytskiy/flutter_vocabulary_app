@@ -29,6 +29,13 @@ class WordBox {
   /// word: '' (never checked), 'uk' or 'en' (learn-welcome AC-07, ADR-0006).
   String lastCheckSide = '';
 
+  /// The last self-check rating of the word (learning-progress, owner
+  /// 2026-11-26): '' (none yet: a box written before this field), or a
+  /// `SelfRating` name — `dontRemember`, `hard`, `medium`, `easy`. An older
+  /// exercise session writes `medium` for a clean word, `hard` for a hinted
+  /// one and `dontRemember` for a missed one.
+  String lastRating = '';
+
   WordBox();
 
   WordBox copy() => WordBox()
@@ -37,7 +44,8 @@ class WordBox {
     ..box = box
     ..dueAt = dueAt
     ..lastUpDay = lastUpDay
-    ..lastCheckSide = lastCheckSide;
+    ..lastCheckSide = lastCheckSide
+    ..lastRating = lastRating;
 
   factory WordBox.fromJson(Map<String, dynamic> json) => WordBox()
     ..rowId = json['rowId'] as String? ?? ''
@@ -45,7 +53,8 @@ class WordBox {
     ..box = json['box'] as int? ?? 1
     ..dueAt = DateTime.parse(json['dueAt'] as String? ?? '1970-01-01')
     ..lastUpDay = json['lastUpDay'] as String? ?? ''
-    ..lastCheckSide = json['lastCheckSide'] as String? ?? '';
+    ..lastCheckSide = json['lastCheckSide'] as String? ?? ''
+    ..lastRating = json['lastRating'] as String? ?? '';
 
   Map<String, dynamic> toJson() => {
         'rowId': rowId,
@@ -54,5 +63,6 @@ class WordBox {
         'dueAt': dueAt.toIso8601String(),
         'lastUpDay': lastUpDay,
         'lastCheckSide': lastCheckSide,
+        'lastRating': lastRating,
       };
 }

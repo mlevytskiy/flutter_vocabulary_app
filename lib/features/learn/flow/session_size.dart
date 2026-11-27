@@ -114,3 +114,13 @@ List<WordPair> pickSessionWords(
   final ordered = [for (final d in due) d.$1, ...fresh, for (final l in later) l.$1];
   return ordered.take(count).toList()..shuffle(random);
 }
+
+/// How many review words from other collections in learning join a session
+/// of a collection of [size] (learning-progress spec §4, owner 2026-11-26):
+/// small 2 or 3 at random, middle 4, big 5, extra big 6.
+int reviewWordCount(CollectionSize size, Random random) => switch (size) {
+      CollectionSize.small => 2 + random.nextInt(2),
+      CollectionSize.middle => 4,
+      CollectionSize.big => 5,
+      CollectionSize.extraBig => 6,
+    };

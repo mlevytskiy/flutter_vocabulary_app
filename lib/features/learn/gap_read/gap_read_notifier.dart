@@ -261,16 +261,21 @@ class GapRead extends _$GapRead {
   /// still has none.
   Future<void> _storeContexts(Map<String, String> made) async {
     final store = await ref.read(collectionStoreProvider.future);
-    await store.update(collectionId, (c) {
-      for (final w in c.words) {
-        final s = made[w.rowId];
-        if (s == null || w.context.trim().isNotEmpty) continue;
-        w
-          ..context = s
-          ..contextKind = ContextKind.ai
-          ..contextTried = true;
-      }
-    });
+    // A review word's context goes into its own collection (learning-progress).
+    final from = ref.read(learnFlowProvider(collectionId)).reviewFrom;
+    final homes = {for (final id in made.keys) from[id]?.collectionId ?? collectionId};
+    for (final home in homes) {
+      await store.update(home, (c) {
+        for (final w in c.words) {
+          final s = made[w.rowId];
+          if (s == null || w.context.trim().isNotEmpty) continue;
+          w
+            ..context = s
+            ..contextKind = ContextKind.ai
+            ..contextTried = true;
+        }
+      });
+    }
   }
 
   /// A tap on gap [id] before Check: a filled gap gives its word back and

@@ -39,17 +39,26 @@ class _OtherCurrent extends WordsNotifier {
 }
 
 class _Store implements CollectionStore {
-  _Store(this.collection);
+  _Store(this.collection, [this.others = const {}]);
   final WordCollection collection;
+
+  /// Other collections, by id (learning-progress: review words).
+  final Map<String, WordCollection> others;
   int updates = 0;
+  final updated = <String>[];
 
   @override
-  Future<WordCollection?> byId(String collectionId) async => collectionId == collection.collectionId ? collection : null;
+  Future<WordCollection?> byId(String collectionId) async =>
+      collectionId == collection.collectionId ? collection : others[collectionId];
+
+  @override
+  Future<bool> isBinned(WordCollection c) async => false;
 
   @override
   Future<bool> update(String collectionId, void Function(WordCollection) change) async {
     updates++;
-    change(collection);
+    updated.add(collectionId);
+    change(collectionId == collection.collectionId ? collection : others[collectionId]!);
     return true;
   }
 
@@ -169,6 +178,22 @@ StoryRun _run(String runId, String groupId, {String outcome = 'done', bool pictu
         ..picturePath = picture ? '/old-install/Documents/mnemonic_pictures/$runId-1.jpg' : null,
   ];
 
+/// "Learning now" in memory (learning-progress).
+class _Learning extends LearningNowNotifier {
+  _Learning(this.initial);
+  final LearningNow initial;
+  final marked = <String>[];
+
+  @override
+  Future<void> get loaded => Future.value();
+
+  @override
+  LearningNow build() => initial;
+
+  @override
+  Future<void> markStarted(String collectionId) async => marked.add(collectionId);
+}
+
 /// The size card's shares, in memory.
 class _Shares implements LearnShareStore {
   _Shares([Map<String, int>? saved]) : saved = saved ?? {};
@@ -224,9 +249,11 @@ Future<_Flow> _flow(WordCollection collection,
     _Pictures? pictures,
     FakeEvents? events,
     bool exercises = false,
-    _Shares? shares}) async {
+    _Shares? shares,
+    Map<String, WordCollection> others = const {},
+    LearningNow? learning}) async {
   final kept = pictures ?? _Pictures();
-  final store = _Store(collection);
+  final store = _Store(collection, others);
   final r = runs ?? _Runs();
   final t = tracker ?? _Tracker();
   final topics = _Topics();
@@ -246,6 +273,7 @@ Future<_Flow> _flow(WordCollection collection,
     warmUpReactionServiceProvider.overrideWithValue(FakeReactions([])),
     learnEventsServiceProvider.overrideWithValue(events ?? FakeEvents()),
     learnShareStoreProvider.overrideWithValue(shares ?? _Shares()),
+    learningNowProvider.overrideWith(() => _Learning(learning ?? (started: const <String>{}, off: const <String>{}))),
   ]);
   addTearDown(c.dispose);
   c.listen(learnFlowProvider('c1'), (_, __) {});
@@ -315,6 +343,59 @@ void main() {
     f.notifier.recordDialog(const {}, byExercises: true);
     expect(f.state.results!.ratingCounts[SelfRating.easy], 1);
     expect(f.state.results!.movedUp, [row.rowId]);
+  });
+
+  test('learning-progress: Learn puts the collection in "Learning now"', () async {
+    final f = await _flow(_collection(8), exercises: true);
+    expect((f.container.read(learningNowProvider.notifier) as _Learning).marked, ['c1']);
+  });
+
+  test('learning-progress: due words of other checked collections join the session, most forgotten first',
+      () async {
+    WordBox box(String id, int n, int daysAgo) => WordBox()
+      ..rowId = id
+      ..word = 'other$id'
+      ..box = n
+      ..dueAt = _now.subtract(Duration(days: daysAgo));
+    final other = WordCollection.create()
+      ..collectionId = 'c2'
+      ..name = 'Travel phrases'
+      ..words = [for (var i = 0; i < 7; i++) WordPair(word: 'otherx$i', translation: 'інше$i', rowId: 'x$i')]
+      ..boxes = [
+        box('x0', 3, 1),
+        box('x1', 1, 1),
+        box('x2', 2, 5),
+        box('x3', 2, 1),
+        box('x4', 4, 9),
+        box('x5', 1, -3), // not due yet
+        // x6: new, never rated: not a review word
+      ];
+    for (final b in other.boxes) {
+      b.word = other.words.firstWhere((w) => w.rowId == b.rowId).word.toLowerCase();
+    }
+    final paused = WordCollection.create()
+      ..collectionId = 'c3'
+      ..name = 'Paused'
+      ..words = [WordPair(word: 'paused', translation: 'п', rowId: 'p0')]
+      ..boxes = [box('p0', 1, 2)..word = 'paused'];
+    final f = await _flow(
+      _collection(16),
+      exercises: true,
+      others: {'c2': other, 'c3': paused},
+      learning: (started: {'c1', 'c2', 'c3'}, off: {'c3'}),
+    );
+    await f.notifier.startSession();
+    await f.settle();
+    final words = f.state.dialogSetup!.words;
+    expect(words.length, 9 + 4, reason: 'a middle collection gets 4 review words');
+    expect(f.state.reviewFrom.keys.toSet(), {'x1', 'x3', 'x2', 'x0'},
+        reason: 'lowest box first, then the longest overdue; paused and not-due words stay out');
+    expect(f.state.reviewFrom['x1'], (collectionId: 'c2', name: 'Travel phrases'));
+    final review = words.firstWhere((w) => w.rowId == 'x1');
+    await f.notifier.rateWord(review, SelfRating.easy, 'uk');
+    expect(f.store.updated.last, 'c2', reason: 'a review word moves the box in its own collection');
+    expect(other.boxes.firstWhere((b) => b.rowId == 'x1').lastRating, 'easy');
+    expect(f.store.collection.boxes, isEmpty);
   });
 
   test('build: warm-up with the card words and their groups; the topics after the main answer', () async {

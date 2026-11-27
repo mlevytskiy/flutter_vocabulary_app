@@ -33,6 +33,7 @@ class SelfCheckCard extends StatefulWidget {
     this.wordContext = '',
     this.contextByAi = false,
     this.onSpeak,
+    this.fromCollection,
     this.showBoxes = true,
     required this.onRated,
   });
@@ -61,6 +62,12 @@ class SelfCheckCard extends StatefulWidget {
 
   /// Plays the word; null speaks it through the app's pronunciation service.
   final ValueChanged<Accent>? onSpeak;
+
+  /// A review word's own collection, "from <name>" under "Tap to flip"
+  /// (learning-progress, owner 2026-11-26); null shows nothing.
+  final String? fromCollection;
+
+  static const fromKey = Key('self-check-from');
 
   final ValueChanged<SelfRating>? onRated;
 
@@ -146,6 +153,13 @@ class _SelfCheckCardState extends State<SelfCheckCard> {
           const SizedBox(height: 16),
           Text('Tap to flip',
               style: style.bodySmall?.copyWith(color: decor.muted)),
+          if (widget.fromCollection case final from?) ...[
+            const SizedBox(height: 4),
+            Text('from $from',
+                key: SelfCheckCard.fromKey,
+                textAlign: TextAlign.center,
+                style: style.bodySmall?.copyWith(color: decor.muted)),
+          ],
         ],
       ),
     );

@@ -375,6 +375,15 @@ lib/
                                       flow/session_size.dart (pure: collection size, words per session, which words),
                                       flow/session_size_view.dart (the size card, FlowPhase.sessionSize;
                                       learnShareStoreProvider)
+      progress/                       (learning-progress, owner 2026-11-26) learning_progress.dart (pure: known =
+                                      last rating Medium/Easy (legacy '' box ≥ 2), very well = Easy + box ≥ 2, due
+                                      today, folder sums), progress_providers.dart (collection/folder/tile progress
+                                      from learningDataProvider = CollectionStore.watchLearning), progress_screens.dart
+                                      (CollectionProgressRoute / FolderProgressRoute pages, ProgressRow),
+                                      learning_now_screen.dart (LearningNowRoute, side-menu branch; learningNowProvider:
+                                      learn.learning.started / .off), words_progress_line.dart (the Words screen's line;
+                                      showLearningProgressProvider, Collections settings). Review words from other
+                                      collections: LearnFlow._reviewWords + LearnFlowState.reviewFrom
       talk/                           (learn-redesign) talk_rules.dart (used words by matchPlaces, hints, scoring),
                                       talk_notifier.dart, talk_screen.dart (TalkRoute; hold-to-talk via
                                       speechInputProvider, replies spoken by PronunciationService)
