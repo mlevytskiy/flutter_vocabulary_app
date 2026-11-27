@@ -97,6 +97,8 @@ final aurora = AppThemeSpec(
         flowCardShadow: const Color(0x99000000),
         storyFrame: const Color(0xFF04070D),
         onStoryFrame: ice,
+        reviewCard: const Color(0xFF1F1B12),
+        reviewCardBorder: const Color(0x66C9A86A),
         backdrop: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,

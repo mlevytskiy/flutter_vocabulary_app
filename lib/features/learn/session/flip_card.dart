@@ -23,6 +23,8 @@ class FlipCard extends StatefulWidget {
     required this.front,
     required this.back,
     this.onTap,
+    this.color,
+    this.borderColor,
   });
 
   final bool flipped;
@@ -31,6 +33,12 @@ class FlipCard extends StatefulWidget {
 
   /// A tap anywhere on the card (usually: flip it).
   final VoidCallback? onTap;
+
+  /// The face's fill and border; null: the theme's `panel` / `panelBorder`.
+  /// A review word from another collection passes its "Ivory paper" slots
+  /// (review-new-words, owner 2026-11-27).
+  final Color? color;
+  final Color? borderColor;
 
   @override
   State<FlipCard> createState() => _FlipCardState();
@@ -88,9 +96,9 @@ class _FlipCardState extends State<FlipCard> with SingleTickerProviderStateMixin
                 ..scaleByDouble(1 + 0.05 * lift, 1 + 0.05 * lift, 1, 1),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: decor.panel,
+                  color: widget.color ?? decor.panel,
                   borderRadius: radius,
-                  border: Border.all(color: decor.panelBorder),
+                  border: Border.all(color: widget.borderColor ?? decor.panelBorder),
                   boxShadow: [
                     BoxShadow(
                       color: decor.flowCardShadow,

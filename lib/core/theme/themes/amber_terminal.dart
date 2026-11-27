@@ -97,6 +97,8 @@ final amberTerminal = AppThemeSpec(
         flowCardShadow: const Color(0x66FFB000),
         storyFrame: const Color(0xFF080502),
         onStoryFrame: amber,
+        reviewCard: const Color(0xFF2A1E0C),
+        reviewCardBorder: amber.withValues(alpha: 0.5),
       ),
       bodyFont: 'JetBrains Mono',
       radius: 2,

@@ -24,6 +24,7 @@ import '../srs/srs_status.dart' show learningDayStart;
 import 'flow_stories.dart';
 import 'flow_words.dart';
 import 'grammar_rules.dart';
+import 'review_words.dart';
 import 'session_size.dart';
 import 'story_slots.dart';
 import 'warm_up_plan.dart';
@@ -737,19 +738,24 @@ class LearnFlow extends _$LearnFlow {
     final store = await ref.read(collectionStoreProvider.future);
     final newToday = await store.newWordsSince(learningDayStart(now));
     if (_gone) return;
+    final newLeft = const SrsConfig().newWordsPerDay - newToday;
     final own = pickSessionWords(pool, collection.boxes, sessionWordCount(pool.length, state.share), now, random,
-        newLeft: const SrsConfig().newWordsPerDay - newToday);
+        newLeft: newLeft);
+    // The own new words take the day's new-word limit first; new words from
+    // other collections only what is left (review-new-words, owner 2026-11-27).
+    final ownNew = own.where((w) => boxOf(collection.boxes, w) == null).length;
     final reviews = await _reviewWords(
       reviewWordCount(collectionSize(pool.length), random),
       {for (final w in pool) w.rowId},
       now,
+      newLeft: newLeft - ownNew,
     );
     if (_gone) return;
     final words = [...own, for (final r in reviews) r.row]..shuffle(random);
     _set(state.copyWith(
       words: words,
       groups: splitGroups(words),
-      boxes: {...state.boxes, for (final r in reviews) r.row.rowId: r.box.copy()},
+      boxes: {...state.boxes, for (final r in reviews) r.row.rowId: r.box?.copy()},
       reviewFrom: {
         for (final r in reviews) r.row.rowId: (collectionId: r.collection.collectionId, name: r.collection.name ?? ''),
       },
@@ -757,12 +763,11 @@ class LearnFlow extends _$LearnFlow {
     _openDialog(const [], words: words);
   }
 
-  /// Up to [count] words due by [now] from the other collections in
-  /// "Learning now" (checked, outside the bin), the most forgotten first:
-  /// lowest box, then the longest overdue. A row id in [taken] is skipped.
-  /// Never throws: a failed read gives none.
-  Future<List<({WordPair row, WordBox box, WordCollection collection})>> _reviewWords(
-      int count, Set<String> taken, DateTime now) async {
+  /// Up to [count] words from the other collections in "Learning now"
+  /// (checked, outside the bin), picked by [pickReviewWords]: the due ones,
+  /// longest overdue first, then new ones up to [newLeft]. A row id in
+  /// [taken] is skipped. Never throws: a failed read gives none.
+  Future<List<ReviewWord>> _reviewWords(int count, Set<String> taken, DateTime now, {int newLeft = 0}) async {
     if (count <= 0) return const [];
     try {
       final learning = ref.read(learningNowProvider.notifier);
@@ -773,24 +778,13 @@ class LearnFlow extends _$LearnFlow {
       ];
       if (ids.isEmpty) return const [];
       final store = await ref.read(collectionStoreProvider.future);
-      final due = <({WordPair row, WordBox box, WordCollection collection})>[];
+      final collections = <WordCollection>[];
       for (final id in ids) {
         final c = await store.byId(id);
         if (c == null || await store.isBinned(c)) continue;
-        for (final w in wordsToLearn(c)) {
-          final box = boxOf(c.boxes, w);
-          if (box == null || !isDue(box, now) || taken.contains(w.rowId)) continue;
-          due.add((row: w, box: box, collection: c));
-        }
+        collections.add(c);
       }
-      due.sort((a, b) => a.box.dueAt.compareTo(b.box.dueAt));
-      final out = <({WordPair row, WordBox box, WordCollection collection})>[];
-      final seen = {...taken};
-      for (final d in due) {
-        if (out.length >= count) break;
-        if (seen.add(d.row.rowId)) out.add(d);
-      }
-      return out;
+      return pickReviewWords(collections, count, taken, now, newLeft: newLeft);
     } catch (e) {
       debugPrint('learn flow: no review words ($e)');
       return const [];

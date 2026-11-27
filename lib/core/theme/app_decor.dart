@@ -100,6 +100,8 @@ class AppDecor extends ThemeExtension<AppDecor> {
     this.flowCardShadow = const Color(0x293A1D6E),
     this.storyFrame = const Color(0xFF1E1530),
     this.onStoryFrame = Colors.white,
+    this.reviewCard = const Color(0xFFFFF7E6),
+    this.reviewCardBorder = const Color(0xFFEADCB6),
     this.backdrop,
     this.blobs = const [],
   });
@@ -254,6 +256,12 @@ class AppDecor extends ThemeExtension<AppDecor> {
   /// screen zoom) and the icons on it.
   final Color storyFrame;
   final Color onStoryFrame;
+
+  /// The recall card's face for a word from another collection, "Ivory
+  /// paper" (review-new-words, owner 2026-11-27): its fill and its border.
+  /// Words of the collection being learned keep [panel] / [panelBorder].
+  final Color reviewCard;
+  final Color reviewCardBorder;
 
   /// Painted behind the main screen's list: a gradient and soft colour blobs.
   final Gradient? backdrop;

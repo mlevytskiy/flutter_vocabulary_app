@@ -59,8 +59,11 @@ class _Store implements CollectionStore {
   Future<bool> updateWithLogs(String collectionId, List<ReviewLog> Function(WordCollection) change) =>
       update(collectionId, (c) => change(c));
 
+  /// New words already started this learning day (fsrs-statuses limit).
+  int newToday = 0;
+
   @override
-  Future<int> newWordsSince(DateTime start) async => 0;
+  Future<int> newWordsSince(DateTime start) async => newToday;
 
   @override
   Future<bool> update(String collectionId, void Function(WordCollection) change) async {
@@ -404,6 +407,44 @@ void main() {
     expect(f.store.updated.last, 'c2', reason: 'a review word moves the box in its own collection');
     expect(other.boxes.firstWhere((b) => b.rowId == 'x1').lastRating, 'easy');
     expect(f.store.collection.boxes, isEmpty);
+  });
+
+  test('review-new-words: nothing due in the checked collections, so their new words fill the places; '
+      'unchecked and paused collections give nothing', () async {
+    WordCollection other(String id, int n) => WordCollection.create()
+      ..collectionId = id
+      ..name = id
+      ..words = [for (var i = 0; i < n; i++) WordPair(word: '$id$i', translation: 'п$i', rowId: '$id-$i')];
+    final f = await _flow(
+      _collection(16),
+      exercises: true,
+      others: {'c2': other('c2', 3), 'c3': other('c3', 3), 'c4': other('c4', 3), 'c5': other('c5', 3)},
+      // c4 paused (unchecked), c5 never started.
+      learning: (started: {'c1', 'c2', 'c3', 'c4'}, off: {'c4'}),
+    );
+    await f.notifier.startSession();
+    await f.settle();
+    expect(f.state.dialogSetup!.words.length, 9 + 4);
+    expect(f.state.reviewFrom.keys.toList()..sort(), ['c2-0', 'c2-1', 'c3-0', 'c3-1'],
+        reason: 'list order, one collection after the other');
+    expect(f.state.boxes['c2-0'], isNull, reason: 'a new word has no box yet');
+    final word = f.state.dialogSetup!.words.firstWhere((w) => w.rowId == 'c3-0');
+    await f.notifier.rateWord(word, SelfRating.medium, 'uk');
+    expect(f.store.updated.last, 'c3', reason: 'its rating is written in its own collection');
+  });
+
+  test("review-new-words: the own new words take the day's limit first; the others only what is left", () async {
+    final other = WordCollection.create()
+      ..collectionId = 'c2'
+      ..name = 'Other'
+      ..words = [for (var i = 0; i < 5; i++) WordPair(word: 'o$i', translation: 'п$i', rowId: 'o$i')];
+    final f = await _flow(_collection(16),
+        exercises: true, others: {'c2': other}, learning: (started: {'c1', 'c2'}, off: const <String>{}));
+    f.store.newToday = 4; // 15 - 4 = 11 left; the session's 9 own new words leave 2
+    await f.notifier.startSession();
+    await f.settle();
+    expect(f.state.reviewFrom.keys.toList()..sort(), ['o0', 'o1']);
+    expect(f.state.dialogSetup!.words.length, 9 + 2);
   });
 
   test('build: warm-up with the card words and their groups; the topics after the main answer', () async {
