@@ -102,6 +102,31 @@ class WordBox {
     ..historyAt = [...historyAt]
     ..historyRatings = [...historyRatings];
 
+  /// Isar's "no value" for a whole number: what a box saved before a field
+  /// existed reads for it (fsrs-statuses fix, 2026-11-27). A decimal reads
+  /// NaN instead.
+  static const _missingInt = -9223372036854775808;
+
+  /// A copy of [this] with every number a box saved before FSRS reads as
+  /// Isar's null marker (min long, NaN) set to its default: state new, no
+  /// step, no stability or difficulty, no reps or lapses, box 1. A box on
+  /// FSRS keeps its values.
+  WordBox repaired() {
+    int whole(int v, int fallback) => v == _missingInt ? fallback : v;
+    double positive(double v) => v.isFinite && v > 0 ? v : 0;
+    final state = whole(fsrsState, 0);
+    final steps = whole(step, -1);
+    final r = whole(reps, 0), l = whole(lapses, 0);
+    return copy()
+      ..box = whole(box, 1)
+      ..fsrsState = state < 0 || state > 3 ? 0 : state
+      ..step = steps < -1 ? -1 : steps
+      ..stability = positive(stability)
+      ..difficulty = positive(difficulty)
+      ..reps = r < 0 ? 0 : r
+      ..lapses = l < 0 ? 0 : l;
+  }
+
   static DateTime? _time(Object? v) =>
       v is String ? DateTime.tryParse(v)?.toUtc() : null;
 
@@ -129,7 +154,9 @@ class WordBox {
     ]
     ..historyRatings = [...?(json['historyRatings'] as List<dynamic>?)?.cast<int>()];
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => repaired()._json();
+
+  Map<String, dynamic> _json() => {
         'rowId': rowId,
         'word': word,
         'box': box,

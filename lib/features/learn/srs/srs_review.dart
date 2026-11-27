@@ -25,7 +25,12 @@ final _preview = SrsScheduler.preview();
 int _leitnerDays(int box) => 1 << (box.clamp(1, 5) - 1);
 
 /// A box written before FSRS: it has no reviews counted.
-bool isLegacyBox(WordBox b) => b.reps == 0 && b.historyAt.isEmpty;
+bool isLegacyBox(WordBox b) {
+  // A box saved before FSRS reads Isar's null markers for the FSRS numbers
+  // (min long, NaN), not 0: repair them first (fix 2026-11-27).
+  final r = b.repaired();
+  return r.reps == 0 && r.historyAt.isEmpty;
+}
 
 /// The FSRS rating an old box's last rating stands for: Medium → good, Easy
 /// → easy, I don't remember → again, Hard → hard; none → good from box 2,
@@ -49,7 +54,7 @@ WordBox migrateBox(WordBox b, [SrsConfig config = const SrsConfig()]) {
   final d = b.dueAt.toLocal();
   final due = DateTime(d.year, d.month, d.day, config.dayStartHour);
   final last = DateTime(d.year, d.month, d.day - days, 12).toUtc();
-  final out = b.copy()
+  final out = b.repaired()
     ..fsrsState = SrsState.review.index
     ..step = -1
     ..stability = days.toDouble()
@@ -67,6 +72,7 @@ WordBox migrateBox(WordBox b, [SrsConfig config = const SrsConfig()]) {
 /// The FSRS card of [b] (null: a new card due now).
 CardState cardOf(WordBox? b, [DateTime? now]) {
   if (b == null) return CardState(due: (now ?? DateTime.now()).toUtc());
+  b = b.repaired();
   return CardState(
     state: SrsState.values[b.fsrsState.clamp(0, 3)],
     step: b.step < 0 ? null : b.step,
