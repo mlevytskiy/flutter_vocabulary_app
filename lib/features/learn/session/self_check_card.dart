@@ -128,6 +128,10 @@ class _SelfCheckCardState extends State<SelfCheckCard> {
             key: ValueKey('self-check-flip-${widget.row.rowId}-${widget.side}'),
             flipped: _flipped,
             onTap: _flip,
+            // A word from another collection is on "Ivory paper", both sides
+            // (review-new-words, owner 2026-11-27).
+            color: widget.fromCollection == null ? null : AppDecor.of(context).reviewCard,
+            borderColor: widget.fromCollection == null ? null : AppDecor.of(context).reviewCardBorder,
             front: _front(context),
             back: _back(context),
           ),

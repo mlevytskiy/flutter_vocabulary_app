@@ -71,8 +71,14 @@ model.
 
 ## 4. Review words from other collections
 
-A session of collection X adds due words from the other checked collections (most forgotten
-first: lowest box, then longest overdue), on top of X's own words:
+A session of collection X adds words from the other checked collections, on top of X's own
+words: first their due words, the longest overdue first (fsrs-statuses; mastered words never);
+then, when fewer are due than the places (owner Maksym, 2026-11-27, review-new-words), their new
+words fill the rest — each collection's words in list order, one collection after the other in
+turn. New words count toward the day's limit of new words (`SrsConfig.newWordsPerDay`, all
+collections): X's own new words take it first, the added ones only what is left. Unchecked
+collections give nothing. The pure rule is `pickReviewWords` in `flow/review_words.dart`. The
+number of places:
 
 | X's size | Added words |
 |---|---|
@@ -81,10 +87,11 @@ first: lowest box, then longest overdue), on top of X's own words:
 | big (26–59) | 5 |
 | extra big (60+) | 6 |
 
-Fewer when fewer are due; none when no other collection is checked. They go through the sentence
-cards and recall cards like X's words; a rating moves the box in their own collection
-(`CollectionStore.update` of that collection). Their recall card shows "from <collection name>"
-in small muted text.
+Fewer when fewer are due and no new words are left (or the day's limit is used up); none when
+no other collection is checked. They go through the sentence cards and recall cards like X's
+words; a rating moves the word in its own collection (with its review log). Their recall card
+shows "from <collection name>" in small muted text and is drawn on "Ivory paper", both sides
+(`AppDecor.reviewCard` / `reviewCardBorder`).
 
 ## 5. Tiles on the Collections screen
 

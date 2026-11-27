@@ -93,6 +93,8 @@ final matcha = AppThemeSpec(
         flowCardShadow: Color(0x262F4A22),
         storyFrame: Color(0xFF1F2A19),
         onStoryFrame: Color(0xFFF3F6EE),
+        reviewCard: Color(0xFFFBF5E4),
+        reviewCardBorder: Color(0xFFE3D5AE),
       ),
       bodyFont: matchaBodyFont,
       displayFont: matchaDisplayFont,

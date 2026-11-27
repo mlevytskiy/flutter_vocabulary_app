@@ -384,6 +384,8 @@ lib/
                                       recall_queue.dart (pure: forgotten back 3 cards later, Hard once at the end),
                                       recall_view.dart (RecallView, DirectionPill; recallSideProvider);
                                       flow/session_size.dart (pure: collection size, words per session, which words),
+                                      flow/review_words.dart (pure pickReviewWords: due, then new words of the
+                                      other checked collections; review-new-words),
                                       flow/session_size_view.dart (the size card, FlowPhase.sessionSize;
                                       learnShareStoreProvider)
       srs/                            (fsrs-statuses, owner 2026-11-27) srs_config.dart (SrsConfig: every

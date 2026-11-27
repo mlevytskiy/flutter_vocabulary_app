@@ -124,6 +124,8 @@ ThemeData windows95Theme() {
       flowCardShadow: Color(0x00000000),
       storyFrame: black,
       onStoryFrame: white,
+      reviewCard: Color(0xFFFFFFE1),
+      reviewCardBorder: shadow,
       backdrop: LinearGradient(colors: [desktop, desktop]),
     ),
     bodyFont: null,
