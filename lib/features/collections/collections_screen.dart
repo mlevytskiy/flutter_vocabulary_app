@@ -589,6 +589,7 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen>
                         Expanded(
                           child: CollectionsGrid(
                             items: items,
+                            levelKey: state.folderId ?? '',
                             progressOf: tileProgress == null
                                 ? null
                                 : (item) => item.isFolder

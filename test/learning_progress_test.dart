@@ -323,14 +323,11 @@ void main() {
       expect(checked(tester, 'f'), isFalse);
     });
 
-    testWidgets('Learning now: the two-icon toggle beside All Collections shows and hides the tiles\' progress', (tester) async {
+    testWidgets('Learning progress: no toggle, progress always shown on the tiles', (tester) async {
       await learningNow(tester, const {});
-      expect(find.byKey(CollectionIcon.progressKey), findsNWidgets(3), reason: 'shown on open');
-      await tester.tap(find.byTooltip(LearningNowScreen.hideProgressTooltip));
-      await tester.pump();
-      expect(find.byKey(CollectionIcon.progressKey), findsNothing);
-      await tester.tap(find.byTooltip(LearningNowScreen.showProgressTooltip));
-      await tester.pump();
+      expect(find.text('Learning progress'), findsOneWidget);
+      expect(find.byType(SegmentedButton<bool>), findsNothing);
+      expect(find.byTooltip('Hide progress'), findsNothing);
       expect(find.byKey(CollectionIcon.progressKey), findsNWidgets(3));
     });
 

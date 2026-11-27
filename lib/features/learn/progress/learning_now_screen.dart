@@ -18,18 +18,15 @@ import 'progress_providers.dart';
 /// "All Collections:" — the Collections screen's levels with a checkbox on
 /// every tile. A checked collection may send its due words into other
 /// collections' sessions; a folder is checked when every collection in it
-/// and in its subfolders is. A button beside the title shows or hides each
-/// tile's progress line.
+/// and in its subfolders is. Progress shows on every tile (the toggle was removed,
+/// owner 2026-11-27).
 class LearningNowScreen extends ConsumerStatefulWidget {
   const LearningNowScreen({super.key});
 
-  static const title = 'Learning now';
+  static const title = 'Learning progress';
   static const allTitle = 'All Collections:';
   static const currentKey = Key('learning-now-current');
   static const folderKey = Key('learning-now-folder');
-  static const progressToggleKey = Key('learning-now-progress-toggle');
-  static const showProgressTooltip = 'Show progress';
-  static const hideProgressTooltip = 'Hide progress';
 
   static Key checkboxKey(String id) => Key('learning-now-$id');
 
@@ -43,9 +40,6 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
   /// drawn ~10.5 inside its box (a folder ~9.3), so about 5.6 shows between
   /// the box and the document (owner 2026-11-27: half of the ~11 before).
   static const _checkboxGap = -7.9;
-
-  // Shown on open (owner 2026-11-27).
-  bool _showProgress = true;
 
   @override
   Widget build(BuildContext context) {
@@ -69,8 +63,11 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
       ];
     }
 
-    final current = collections.where((c) => c.collectionId == currentId).firstOrNull;
-    final openFolder = folderId == null ? null : folders.where((f) => f.folderId == folderId).firstOrNull;
+    final current =
+        collections.where((c) => c.collectionId == currentId).firstOrNull;
+    final openFolder = folderId == null
+        ? null
+        : folders.where((f) => f.folderId == folderId).firstOrNull;
     final items = level
         ?.map((i) => CollectionItemView(
               id: i.id,
@@ -84,14 +81,17 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
     if (folderId != null) {
       final byId = {for (final f in folders) f.folderId: f};
       final chain = <CollectionFolder>[];
-      for (var f = byId[folderId]; f != null && chain.length <= folders.length; f = byId[f.parentId]) {
+      for (var f = byId[folderId];
+          f != null && chain.length <= folders.length;
+          f = byId[f.parentId]) {
         chain.insert(0, f);
       }
       path.addAll(chain.map((f) => PathPart(f.folderId, f.name)));
     }
     final open = ref.read(learningNowFolderProvider.notifier).open;
 
-    Widget withCheckbox(BuildContext context, CollectionItemView item, Widget icon) {
+    Widget withCheckbox(
+        BuildContext context, CollectionItemView item, Widget icon) {
       final ids = item.isFolder ? collectionsUnder(item.id) : [item.id];
       final checked = ids.isNotEmpty && ids.every(isIn);
       final decor = AppDecor.of(context);
@@ -109,9 +109,12 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
                 key: LearningNowScreen.checkboxKey(item.id),
                 value: checked,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                visualDensity:
+                    const VisualDensity(horizontal: -4, vertical: -4),
                 side: BorderSide(color: decor.pic500, width: 1.5),
-                onChanged: ids.isEmpty ? null : (on) => learning.setAllIncluded(ids, on ?? false),
+                onChanged: ids.isEmpty
+                    ? null
+                    : (on) => learning.setAllIncluded(ids, on ?? false),
               ),
             ),
           ],
@@ -136,16 +139,21 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
                       _TopPart(
                         key: LearningNowScreen.folderKey,
                         title: openFolder.name,
-                        share: folderProgress(openFolder.folderId, collections, folders, today).share,
-                        onTap: () => FolderProgressRoute(folderId: openFolder.folderId).push<void>(context),
+                        share: folderProgress(openFolder.folderId, collections,
+                                folders, today)
+                            .share,
+                        onTap: () =>
+                            FolderProgressRoute(folderId: openFolder.folderId)
+                                .push<void>(context),
                       )
                     else if (current != null)
                       _TopPart(
                         key: LearningNowScreen.currentKey,
                         title: 'Current collection: ${current.name ?? ''}',
                         share: collectionProgress(current, today).share,
-                        onTap: () =>
-                            CollectionProgressRoute(collectionId: current.collectionId).push<void>(context),
+                        onTap: () => CollectionProgressRoute(
+                                collectionId: current.collectionId)
+                            .push<void>(context),
                       ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 16, 4),
@@ -153,31 +161,8 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
                         children: [
                           Expanded(
                             child: Text(LearningNowScreen.allTitle,
-                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                          ),
-                          // Two icons, one lit: tiles without and with
-                          // their progress lines (owner 2026-11-27).
-                          SegmentedButton<bool>(
-                            key: LearningNowScreen.progressToggleKey,
-                            showSelectedIcon: false,
-                            style: const ButtonStyle(
-                              visualDensity: VisualDensity.compact,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            segments: const [
-                              ButtonSegment(
-                                value: false,
-                                icon: _CrossedOutIcon(Icons.bar_chart),
-                                tooltip: LearningNowScreen.hideProgressTooltip,
-                              ),
-                              ButtonSegment(
-                                value: true,
-                                icon: Icon(Icons.bar_chart),
-                                tooltip: LearningNowScreen.showProgressTooltip,
-                              ),
-                            ],
-                            selected: {_showProgress},
-                            onSelectionChanged: (s) => setState(() => _showProgress = s.first),
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700)),
                           ),
                         ],
                       ),
@@ -189,12 +174,16 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
                           children: [
                             CollectionsUpButton(
                               enabled: true,
-                              onUp: () => open(path.length >= 2 ? path[path.length - 2].id : null),
+                              onUp: () => open(path.length >= 2
+                                  ? path[path.length - 2].id
+                                  : null),
                             ),
                             Expanded(
                               child: DefaultTextStyle.merge(
-                                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                                child: CollectionsPathBar(parts: path, onPart: open),
+                                style: theme.textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                                child: CollectionsPathBar(
+                                    parts: path, onPart: open),
                               ),
                             ),
                           ],
@@ -203,20 +192,22 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
                     Expanded(
                       child: CollectionsGrid(
                         items: items,
+                        levelKey: folderId ?? '',
                         // Room on the left for the first column's checkboxes.
                         padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
                         itemWrapper: withCheckbox,
-                        progressOf: _showProgress
-                            ? (item) => item.isFolder
-                                ? folderProgress(item.id, collections, folders, today).share
-                                : collections
-                                    .where((c) => c.collectionId == item.id)
-                                    .map((c) => collectionProgress(c, today).share)
-                                    .firstOrNull
-                            : null,
+                        progressOf: (item) => item.isFolder
+                            ? folderProgress(
+                                    item.id, collections, folders, today)
+                                .share
+                            : collections
+                                .where((c) => c.collectionId == item.id)
+                                .map((c) => collectionProgress(c, today).share)
+                                .firstOrNull,
                         onTap: (item) => item.isFolder
                             ? open(item.id)
-                            : CollectionProgressRoute(collectionId: item.id).push<void>(context),
+                            : CollectionProgressRoute(collectionId: item.id)
+                                .push<void>(context),
                       ),
                     ),
                   ],
@@ -230,7 +221,11 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
 /// The page's first part: a title and the thin progress bar under it; a tap
 /// opens the progress page.
 class _TopPart extends StatelessWidget {
-  const _TopPart({super.key, required this.title, required this.share, required this.onTap});
+  const _TopPart(
+      {super.key,
+      required this.title,
+      required this.share,
+      required this.onTap});
 
   final String title;
   final double share;
@@ -247,55 +242,14 @@ class _TopPart extends StatelessWidget {
               Text(title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               TileProgressLine(value: share, height: 8),
             ],
           ),
         ),
       );
-}
-
-/// [icon] with a slash across it, the way Material draws its "off" icons:
-/// the toggle's "no progress" half (owner 2026-11-27).
-class _CrossedOutIcon extends StatelessWidget {
-  const _CrossedOutIcon(this.icon);
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = IconTheme.of(context);
-    final size = theme.size ?? 24;
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        // A red slash (owner 2026-11-27): the theme's error red.
-        foregroundPainter: _SlashPainter(Theme.of(context).colorScheme.error),
-        child: Icon(icon),
-      ),
-    );
-  }
-}
-
-class _SlashPainter extends CustomPainter {
-  const _SlashPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final inset = size.width * 0.12;
-    canvas.drawLine(
-      Offset(inset, inset),
-      Offset(size.width - inset, size.height - inset),
-      Paint()
-        ..color = color
-        ..strokeWidth = size.width / 12
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SlashPainter old) => old.color != color;
 }

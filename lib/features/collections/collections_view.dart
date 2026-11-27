@@ -130,10 +130,16 @@ class CollectionsPathBar extends StatelessWidget {
 }
 
 /// The icons of one level in the learner's order. [items] null = loading.
-class CollectionsGrid extends StatelessWidget {
+///
+/// Remembers each level's scroll offset by [levelKey] (the open folder's id,
+/// '' for the top) and puts it back when the learner returns to that level
+/// with Up, and shows a scrollbar whenever the list is long enough to scroll
+/// (owner Maksym, 2026-11-27).
+class CollectionsGrid extends StatefulWidget {
   const CollectionsGrid({
     super.key,
     required this.items,
+    this.levelKey = '',
     required this.onTap,
     this.itemWrapper,
     this.padding = const EdgeInsets.all(8),
@@ -146,6 +152,9 @@ class CollectionsGrid extends StatelessWidget {
   });
 
   final List<CollectionItemView>? items;
+
+  /// Which level [items] is: the open folder's id, '' for the top level.
+  final String levelKey;
 
   /// The learning progress (0–1) of an item's tile line; null, or a null
   /// answer, draws none (learning-progress).
@@ -180,54 +189,118 @@ class CollectionsGrid extends StatelessWidget {
   static const emptyText = 'This folder is empty';
 
   @override
+  State<CollectionsGrid> createState() => _CollectionsGridState();
+}
+
+class _CollectionsGridState extends State<CollectionsGrid> {
+  final _controller = ScrollController();
+
+  /// The offset each level had when the learner left it.
+  final _saved = <String, double>{};
+  double? _pending;
+  int _tries = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(CollectionsGrid old) {
+    super.didUpdateWidget(old);
+    if (old.levelKey != widget.levelKey) {
+      if (_controller.hasClients) _saved[old.levelKey] = _controller.offset;
+      _pending = _saved[widget.levelKey] ?? 0;
+      _tries = 0;
+    }
+  }
+
+  void _restore() {
+    final target = _pending;
+    if (target == null || !mounted) return;
+    // Wait until the level's items are there to scroll over.
+    if (!_controller.hasClients || widget.items == null) return;
+    final max = _controller.position.maxScrollExtent;
+    _controller.jumpTo(target.clamp(0.0, max));
+    // The extent may still be the previous level's for a frame: while the
+    // target is out of reach, try again after the next frame (a few times).
+    if (target > max && _tries++ < 3) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => _restore())
+        ..scheduleFrame();
+    } else {
+      _pending = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
+    }
+    final items = widget.items;
+    final padding = widget.padding;
+    final onBin = widget.onBin;
+    final hidden = widget.hidden;
+    final nameEditorFor = widget.nameEditorFor;
+    final onPress = widget.onPress;
+    final editorShowsError = widget.editorShowsError;
+    final progressOf = widget.progressOf;
+    final onTap = widget.onTap;
+    final itemWrapper = widget.itemWrapper;
     final list = items;
     if (list == null) {
       return const Center(child: CircularProgressIndicator());
     }
     if (list.isEmpty) {
       return Center(
-        child: Text(emptyText,
+        child: Text(CollectionsGrid.emptyText,
             style: TextStyle(fontSize: 18, color: AppDecor.of(context).muted)),
       );
     }
-    return GridView.builder(
-      padding: padding,
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 110,
-        mainAxisExtent: 160,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-      ),
-      itemCount: list.length,
-      itemBuilder: (context, i) {
-        final item = list[i];
-        final editor = nameEditorFor?.call(item);
-        // The full cell width, also under a wrapper's loose constraints, so
-        // every picture sits in its cell's middle whatever the name's width.
-        final icon = SizedBox(
-          width: double.infinity,
-          child: CollectionIcon(
-            kind: item.isFolder
-                ? CollectionIconKind.folder
-                : CollectionIconKind.collection,
-            name: item.name,
-            wordCount: item.wordCount,
-            isCurrent: item.isCurrent,
-            badges: item.badges,
-            onTap: editor != null ? null : () => onTap(item),
-            onBin: onBin == null ? null : (rect) => onBin!(item, rect),
-            nameEditor: editor,
-            showDetails: editor == null || !editorShowsError,
-            onPress: onPress == null ? null : (onName) => onPress!(item, onName),
-            progress: progressOf?.call(item),
+    return Scrollbar(
+        controller: _controller,
+        thumbVisibility: true,
+        child: GridView.builder(
+          controller: _controller,
+          padding: padding,
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 110,
+            mainAxisExtent: 160,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
           ),
-        );
-        final shown = itemWrapper?.call(context, item, icon) ?? icon;
-        return hidden.contains(item.id)
-            ? Opacity(opacity: 0, child: shown)
-            : shown;
-      },
-    );
+          itemCount: list.length,
+          itemBuilder: (context, i) {
+            final item = list[i];
+            final editor = nameEditorFor?.call(item);
+            // The full cell width, also under a wrapper's loose constraints, so
+            // every picture sits in its cell's middle whatever the name's width.
+            final icon = SizedBox(
+              width: double.infinity,
+              child: CollectionIcon(
+                kind: item.isFolder
+                    ? CollectionIconKind.folder
+                    : CollectionIconKind.collection,
+                name: item.name,
+                wordCount: item.wordCount,
+                isCurrent: item.isCurrent,
+                badges: item.badges,
+                onTap: editor != null ? null : () => onTap(item),
+                onBin: onBin == null ? null : (rect) => onBin(item, rect),
+                nameEditor: editor,
+                showDetails: editor == null || !editorShowsError,
+                onPress:
+                    onPress == null ? null : (onName) => onPress(item, onName),
+                progress: progressOf?.call(item),
+              ),
+            );
+            final shown = itemWrapper?.call(context, item, icon) ?? icon;
+            return hidden.contains(item.id)
+                ? Opacity(opacity: 0, child: shown)
+                : shown;
+          },
+        ));
   }
 }

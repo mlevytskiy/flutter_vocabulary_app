@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../router/routes.dart';
 
 /// The side menu's screens (navigation, owner 2026-10-18), in menu order.
-enum AppMenuItem { collections, learningNow, words, appSettings }
+enum AppMenuItem { collections, words, appSettings, learningNow }
 
 /// The side menu, the same on every screen it opens: Collections first (the
 /// start screen), then Words, then App settings. Each opens with `go`, so the
@@ -80,15 +80,16 @@ class _AppDrawerState extends State<AppDrawer> {
         item(AppMenuItem.collections, AppDrawer.collectionsKey,
             Icons.folder_outlined, 'Collections',
             const CollectionsRoute().location),
-        // learning-progress (owner 2026-11-26).
-        item(AppMenuItem.learningNow, AppDrawer.learningNowKey,
-            Icons.school_outlined, 'Learning now',
-            const LearningNowRoute().location),
         item(AppMenuItem.words, AppDrawer.wordsKey, Icons.edit_note, 'Words',
             const WordsRoute().location),
         item(AppMenuItem.appSettings, AppDrawer.appSettingsKey,
             Icons.palette_outlined, 'App settings',
             const AppSettingsRoute().location),
+        // learning-progress (owner 2026-11-26); last, "Learning progress"
+        // (owner 2026-11-27).
+        item(AppMenuItem.learningNow, AppDrawer.learningNowKey,
+            Icons.school_outlined, 'Learning progress',
+            const LearningNowRoute().location),
       ],
     );
     return Drawer(child: widget.wrap?.call(list) ?? list);
