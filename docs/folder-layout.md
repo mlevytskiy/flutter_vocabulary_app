@@ -322,6 +322,14 @@ lib/
                                       a History session that is not current gets a red Edit FAB →
                                       "Do you want to edit…?" → switchTo + WordInputRoute().go
                                       (edit-session-from-history)
+    reminders/                        (learning-reminders, owner 2026-11-27) reminder_settings.dart
+                                      (ReminderSettings + ReminderStore, shared_preferences learning_reminder),
+                                      reminder_schedule.dart (pure: planReminders, repeats, 60 cap),
+                                      calendar_link.dart (pure: Google Calendar TEMPLATE link with RRULE),
+                                      notification_scheduler.dart (ReminderNotifications; the only import of
+                                      flutter_local_notifications / timezone), reminder_service.dart (sets the
+                                      reminders on start, Save and after every answer), reminder_screen.dart
+                                      (LearningReminderRoute, the R1 page and the calendar sheet)
     notes/                            (notes-page, notes-editing) notes_screen.dart: one pager per
                                       panel source — note (title, description, links, tags), picture
                                       (pinch zoom, tap → PhotoViewerRoute; a PDF source's picture
@@ -392,6 +400,9 @@ lib/
                                       learn.learning.started / .off), words_progress_line.dart (the Words screen's line;
                                       showLearningProgressProvider, Collections settings). Review words from other
                                       collections: LearnFlow._reviewWords + LearnFlowState.reviewFrom
+                                      activity.dart (pure: the 26-week activity grid from review times, streak,
+                                      best, colour steps; learning-reminders), activity_section.dart (the grid at
+                                      the root of Learning progress with the reminder bell; learningActivityProvider)
       talk/                           (learn-redesign) talk_rules.dart (used words by matchPlaces, hints, scoring),
                                       talk_notifier.dart, talk_screen.dart (TalkRoute; hold-to-talk via
                                       speechInputProvider, replies spoken by PronunciationService)

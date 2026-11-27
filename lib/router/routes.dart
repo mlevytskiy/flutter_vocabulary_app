@@ -21,6 +21,7 @@ import '../features/learn/session/session_results_screen.dart';
 import '../features/mnemonic_story/story_screen.dart';
 import '../features/notes/notes_screen.dart';
 import '../features/notes/photo_viewer_screen.dart';
+import '../features/reminders/reminder_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/words/words_screen.dart';
 import '../features/words_settings/story_run_screen.dart';
@@ -157,6 +158,16 @@ class FolderProgressRoute extends GoRouteData with $FolderProgressRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => FolderProgressScreen(folderId: folderId);
+}
+
+/// The learning reminder (learning-reminders, owner 2026-11-27), pushed from
+/// the bell in the activity sentence on the root of Learning progress.
+@TypedGoRoute<LearningReminderRoute>(path: '/reminder')
+class LearningReminderRoute extends GoRouteData with $LearningReminderRoute {
+  const LearningReminderRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ReminderScreen();
 }
 
 /// The Collections screen (collections-screen): folders and collections as icons.

@@ -344,3 +344,50 @@ abstract class _$LearningNowFolder extends $Notifier<String?> {
     return element.handleCreate(ref, build);
   }
 }
+
+/// The activity grid of the root of Learning progress (learning-reminders,
+/// variant A): the answers of the last [activityWeeks] weeks from the review
+/// log, imported logs left out. Read again whenever the collections change
+/// (an answer writes its box too).
+
+@ProviderFor(learningActivity)
+final learningActivityProvider = LearningActivityProvider._();
+
+/// The activity grid of the root of Learning progress (learning-reminders,
+/// variant A): the answers of the last [activityWeeks] weeks from the review
+/// log, imported logs left out. Read again whenever the collections change
+/// (an answer writes its box too).
+
+final class LearningActivityProvider extends $FunctionalProvider<
+        AsyncValue<Activity>, Activity, FutureOr<Activity>>
+    with $FutureModifier<Activity>, $FutureProvider<Activity> {
+  /// The activity grid of the root of Learning progress (learning-reminders,
+  /// variant A): the answers of the last [activityWeeks] weeks from the review
+  /// log, imported logs left out. Read again whenever the collections change
+  /// (an answer writes its box too).
+  LearningActivityProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'learningActivityProvider',
+          isAutoDispose: true,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$learningActivityHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Activity> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Activity> create(Ref ref) {
+    return learningActivity(ref);
+  }
+}
+
+String _$learningActivityHash() => r'6d4140403bfc68b7eb034cd79b9d343276061d01';

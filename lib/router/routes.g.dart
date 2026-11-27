@@ -10,6 +10,7 @@ List<RouteBase> get $appRoutes => [
       $menuShellRoute,
       $collectionProgressRoute,
       $folderProgressRoute,
+      $learningReminderRoute,
     ];
 
 RouteBase get $menuShellRoute => StatefulShellRouteData.$route(
@@ -934,6 +935,35 @@ mixin $FolderProgressRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
         '/progress/folder/${Uri.encodeComponent(_self.folderId)}',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $learningReminderRoute => GoRouteData.$route(
+      path: '/reminder',
+      hasOverriddenOnExit: false,
+      factory: $LearningReminderRoute._fromState,
+    );
+
+mixin $LearningReminderRoute on GoRouteData {
+  static LearningReminderRoute _fromState(GoRouterState state) =>
+      const LearningReminderRoute();
+
+  @override
+  String get location => GoRouteData.$location(
+        '/reminder',
       );
 
   @override

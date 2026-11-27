@@ -176,6 +176,202 @@ final class CollectionStoreProvider extends $FunctionalProvider<
 
 String _$collectionStoreHash() => r'734e53cb3306b24784379060398a3d74e2bac7c5';
 
+/// The phone's notifications for the learning reminder (learning-reminders);
+/// tests swap in a fake.
+
+@ProviderFor(reminderNotifications)
+final reminderNotificationsProvider = ReminderNotificationsProvider._();
+
+/// The phone's notifications for the learning reminder (learning-reminders);
+/// tests swap in a fake.
+
+final class ReminderNotificationsProvider extends $FunctionalProvider<
+    ReminderNotifications,
+    ReminderNotifications,
+    ReminderNotifications> with $Provider<ReminderNotifications> {
+  /// The phone's notifications for the learning reminder (learning-reminders);
+  /// tests swap in a fake.
+  ReminderNotificationsProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'reminderNotificationsProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$reminderNotificationsHash();
+
+  @$internal
+  @override
+  $ProviderElement<ReminderNotifications> $createElement(
+          $ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  ReminderNotifications create(Ref ref) {
+    return reminderNotifications(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ReminderNotifications value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ReminderNotifications>(value),
+    );
+  }
+}
+
+String _$reminderNotificationsHash() =>
+    r'16e5d6f33773cdf9768b07bd72d01383dfdda38f';
+
+/// The learning reminder's settings in shared_preferences.
+
+@ProviderFor(reminderStore)
+final reminderStoreProvider = ReminderStoreProvider._();
+
+/// The learning reminder's settings in shared_preferences.
+
+final class ReminderStoreProvider
+    extends $FunctionalProvider<ReminderStore, ReminderStore, ReminderStore>
+    with $Provider<ReminderStore> {
+  /// The learning reminder's settings in shared_preferences.
+  ReminderStoreProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'reminderStoreProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$reminderStoreHash();
+
+  @$internal
+  @override
+  $ProviderElement<ReminderStore> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  ReminderStore create(Ref ref) {
+    return reminderStore(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ReminderStore value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ReminderStore>(value),
+    );
+  }
+}
+
+String _$reminderStoreHash() => r'6539137bb14aff4ca11f1b2187d74d268298a749';
+
+/// Sets the learning reminders; brought up on app start (learning-reminders),
+/// then sets them again after every answer in a learning session.
+
+@ProviderFor(reminderService)
+final reminderServiceProvider = ReminderServiceProvider._();
+
+/// Sets the learning reminders; brought up on app start (learning-reminders),
+/// then sets them again after every answer in a learning session.
+
+final class ReminderServiceProvider extends $FunctionalProvider<ReminderService,
+    ReminderService, ReminderService> with $Provider<ReminderService> {
+  /// Sets the learning reminders; brought up on app start (learning-reminders),
+  /// then sets them again after every answer in a learning session.
+  ReminderServiceProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'reminderServiceProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$reminderServiceHash();
+
+  @$internal
+  @override
+  $ProviderElement<ReminderService> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  ReminderService create(Ref ref) {
+    return reminderService(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ReminderService value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ReminderService>(value),
+    );
+  }
+}
+
+String _$reminderServiceHash() => r'97a5aa1ba9a2cd66fe7f20e07f1da05e0c9c3646';
+
+/// The learning reminder's settings, for the bell and the reminder page.
+
+@ProviderFor(ReminderSettingsNotifier)
+final reminderSettingsProvider = ReminderSettingsNotifierProvider._();
+
+/// The learning reminder's settings, for the bell and the reminder page.
+final class ReminderSettingsNotifierProvider
+    extends $AsyncNotifierProvider<ReminderSettingsNotifier, ReminderSettings> {
+  /// The learning reminder's settings, for the bell and the reminder page.
+  ReminderSettingsNotifierProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'reminderSettingsProvider',
+          isAutoDispose: true,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$reminderSettingsNotifierHash();
+
+  @$internal
+  @override
+  ReminderSettingsNotifier create() => ReminderSettingsNotifier();
+}
+
+String _$reminderSettingsNotifierHash() =>
+    r'6939757913a79f19871e47214c42d68980ad0a59';
+
+/// The learning reminder's settings, for the bell and the reminder page.
+
+abstract class _$ReminderSettingsNotifier
+    extends $AsyncNotifier<ReminderSettings> {
+  FutureOr<ReminderSettings> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref as $Ref<AsyncValue<ReminderSettings>, ReminderSettings>;
+    final element = ref.element as $ClassProviderElement<
+        AnyNotifier<AsyncValue<ReminderSettings>, ReminderSettings>,
+        AsyncValue<ReminderSettings>,
+        Object?,
+        Object?>;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// Puts the user's data aside to show the app as to a new user, and brings
 /// it back (new-user-trial, owner 2026-10-17).
 

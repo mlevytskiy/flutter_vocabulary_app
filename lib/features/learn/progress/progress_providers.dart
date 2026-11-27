@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/providers.dart';
+import 'activity.dart';
 import 'learning_progress.dart';
 
 part 'progress_providers.g.dart';
@@ -55,4 +56,21 @@ class LearningNowFolder extends _$LearningNowFolder {
 
   /// Opens [folderId]; null is the top level.
   void open(String? folderId) => state = folderId;
+}
+
+/// The activity grid of the root of Learning progress (learning-reminders,
+/// variant A): the answers of the last [activityWeeks] weeks from the review
+/// log, imported logs left out. Read again whenever the collections change
+/// (an answer writes its box too).
+@riverpod
+Future<Activity> learningActivity(Ref ref) async {
+  ref.watch(learningDataProvider);
+  final now = ref.watch(progressClockProvider)();
+  try {
+    final store = await ref.watch(collectionStoreProvider.future);
+    return buildActivity(await store.reviewTimesSince(activityStart(now)), now);
+  } catch (_) {
+    // No store (a widget test without one): an empty grid.
+    return buildActivity(const [], now);
+  }
 }

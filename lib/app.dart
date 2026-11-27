@@ -34,6 +34,9 @@ class App extends ConsumerWidget {
     // delivered once on app start (get-words-from-subtitles-improvment
     // ADR-0005).
     ref.read(dialoguePushProvider);
+    // Sets the learning reminders once on app start and after every answer
+    // in a learning session (learning-reminders).
+    ref.read(reminderServiceProvider);
     return MaterialApp.router(
       routerConfig: appRouter,
       title: 'English Vocabulary',

@@ -7,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 
 import '../features/learn/entry/learn_presets.dart';
+import '../features/reminders/notification_scheduler.dart';
+import '../features/reminders/reminder_service.dart';
+import '../features/reminders/reminder_settings.dart';
 import 'models/offered_ai.dart';
 import 'theme/app_theme.dart' show AppThemeId;
 import 'models/collection_folder.dart';
@@ -70,6 +73,50 @@ ImagePicker imagePicker(Ref ref) => ImagePicker();
 
 @Riverpod(keepAlive: true)
 Future<CollectionStore> collectionStore(Ref ref) => CollectionStore.open();
+
+/// The phone's notifications for the learning reminder (learning-reminders);
+/// tests swap in a fake.
+@Riverpod(keepAlive: true)
+ReminderNotifications reminderNotifications(Ref ref) =>
+    LocalReminderNotifications();
+
+/// The learning reminder's settings in shared_preferences.
+@Riverpod(keepAlive: true)
+ReminderStore reminderStore(Ref ref) => ReminderStore();
+
+/// Sets the learning reminders; brought up on app start (learning-reminders),
+/// then sets them again after every answer in a learning session.
+@Riverpod(keepAlive: true)
+ReminderService reminderService(Ref ref) {
+  final service = ReminderService(
+    settings: ref.watch(reminderStoreProvider),
+    notifications: ref.watch(reminderNotificationsProvider),
+    store: () => ref.read(collectionStoreProvider.future),
+  );
+  ref.onDispose(service.dispose);
+  service.start();
+  return service;
+}
+
+/// The learning reminder's settings, for the bell and the reminder page.
+@riverpod
+class ReminderSettingsNotifier extends _$ReminderSettingsNotifier {
+  // Riverpod 2's rule: every new state notifies (toolchain-upgrade).
+  @override
+  bool updateShouldNotify(AsyncValue<ReminderSettings> previous,
+          AsyncValue<ReminderSettings> next) =>
+      asyncNotifyAsBefore(previous, next);
+
+  @override
+  Future<ReminderSettings> build() => ref.watch(reminderStoreProvider).load();
+
+  /// Stores [s] and sets the reminders again.
+  Future<void> save(ReminderSettings s) async {
+    state = AsyncData(s);
+    await ref.read(reminderStoreProvider).save(s);
+    await ref.read(reminderServiceProvider).reschedule();
+  }
+}
 
 /// Puts the user's data aside to show the app as to a new user, and brings
 /// it back (new-user-trial, owner 2026-10-17).

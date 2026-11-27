@@ -58,6 +58,10 @@ dependencies:
   # FSRS scheduler, pinned (fsrs-statuses, owner 2026-11-27). Reached only
   # through lib/features/learn/srs/srs_scheduler.dart.
   fsrs: 2.0.1
+  # Learning reminders, pinned (learning-reminders, owner 2026-11-27). Reached
+  # only through lib/features/reminders/notification_scheduler.dart.
+  flutter_local_notifications: 23.0.1
+  timezone: 0.11.2
 
 dev_dependencies:
   flutter_test:

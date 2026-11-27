@@ -10,6 +10,7 @@ import '../../app_menu/app_drawer.dart';
 import '../../collections/collection_icon.dart' show TileProgressLine;
 import '../../collections/collections_view.dart';
 import '../../words/words_notifier.dart';
+import 'activity_section.dart';
 import 'learning_progress.dart';
 import 'progress_providers.dart';
 
@@ -133,6 +134,9 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // At the root only, the activity grid comes first
+                    // (learning-reminders, owner 2026-11-27).
+                    if (folderId == null) const ActivitySection(),
                     // Inside a folder the first part is that folder's
                     // progress, titled with its name (owner 2026-11-27).
                     if (openFolder != null)

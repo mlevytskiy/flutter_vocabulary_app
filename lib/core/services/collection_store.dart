@@ -59,6 +59,12 @@ class CollectionStore {
 
   CollectionStore._(this._isar, this._prefs);
 
+  final _reviews = StreamController<void>.broadcast();
+
+  /// An event after every write that appended review logs, that is after an
+  /// answer in a learning session (learning-reminders: the day is done).
+  Stream<void> get reviewsWritten => _reviews.stream;
+
   static Future<Isar> _openIsar(String? directory) async {
     final dir =
         directory ?? (await getApplicationDocumentsDirectory()).path;
@@ -719,6 +725,7 @@ class CollectionStore {
   /// (fsrs-statuses: a box and its log are written together or not at all).
   Future<bool> updateWithLogs(String collectionId,
       List<ReviewLog> Function(WordCollection) change) async {
+    var wroteLogs = false;
     try {
       final written = await _isar.writeTxn(() async {
         final stored = await _isar.wordCollections
@@ -758,8 +765,10 @@ class CollectionStore {
           log.collectionId = collectionId;
         }
         if (logs.isNotEmpty) await _isar.reviewLogs.putAll(logs);
+        wroteLogs = logs.isNotEmpty;
         return true;
       });
+      if (written && wroteLogs) _reviews.add(null);
       if (!written) {
         debugPrint(
             'VOCAB: update for $collectionId dropped, collection erased');
@@ -811,6 +820,22 @@ class CollectionStore {
           .rowIdEqualTo(rowId)
           .findAll();
       return logs..sort((a, b) => a.reviewedAt.compareTo(b.reviewedAt));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// When every answer since [start] was given (UTC), in every collection,
+  /// for the activity grid (learning-reminders). The imported logs of old
+  /// boxes are left out: they are no day's learning. Never throws: [].
+  Future<List<DateTime>> reviewTimesSince(DateTime start) async {
+    try {
+      final logs = await _isar.reviewLogs
+          .filter()
+          .reviewedAtGreaterThan(start.toUtc(), include: true)
+          .importedEqualTo(false)
+          .findAll();
+      return [for (final l in logs) l.reviewedAt];
     } catch (_) {
       return const [];
     }
