@@ -10,8 +10,8 @@ import 'gap_read_plan.dart';
 /// thin dividers between them, the practice words as gaps. Before Check a gap
 /// is empty (dashed), selected (solid outline) or holds the word put in it;
 /// after Check it is right or wrong, a wrong one showing its word struck
-/// through and the right word, and a sentence with a wrong gap gets its
-/// Ukrainian translation under it (owner 2026-11-25).
+/// through and the right word, and every sentence gets its Ukrainian
+/// translation under it (owner 2026-11-27; before, only one with a wrong gap).
 class GapCard extends StatelessWidget {
   const GapCard({super.key, required this.state, required this.onGap});
 
@@ -54,7 +54,7 @@ class GapCard extends StatelessWidget {
                 ]),
                 style: text,
               ),
-              if (state.translations[i] case final uk? when state.checked)
+              if (state.translations[s.full] case final uk? when state.checked)
                 Padding(
                   key: translationKey(i),
                   padding: const EdgeInsets.only(bottom: 4),

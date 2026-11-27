@@ -51,6 +51,8 @@ class GapReadState {
     this.selected,
     this.checked = false,
     this.translations = const {},
+    this.translating = const {},
+    this.translationFailed = const {},
     this.readIndex = 0,
     this.forgotten = const {},
     this.rounds = const [],
@@ -105,14 +107,24 @@ class GapReadState {
   /// nothing is judged before all gaps are filled and checked).
   final bool checked;
 
-  /// After Check: the Ukrainian translation of each sentence (its index in
-  /// the plan) with a wrong gap, once Google Translate answers (owner
-  /// 2026-11-25).
-  final Map<int, String> translations;
+  /// The Ukrainian translation of each sentence, by its text, once Google
+  /// Translate answers: every sentence of the gap card after Check (owner
+  /// 2026-11-27; before, only those with a wrong gap), and a read card's
+  /// sentence on "Show translation". One cache for the session, so a
+  /// sentence is never fetched twice.
+  final Map<String, String> translations;
+
+  /// The sentences (their text) whose translation is on its way.
+  final Set<String> translating;
+
+  /// The sentences (their text) whose "Show translation" failed; it can be
+  /// pressed again.
+  final Set<String> translationFailed;
 
   final int readIndex;
 
-  /// The read cards (their indexes) where "I don't remember" was pressed:
+  /// The read cards (their indexes) where "Please show full sentence" was
+  /// pressed or the sheet was dragged off:
   /// the squirrel took its sheet away (owner 2026-11-25).
   final Set<int> forgotten;
 
@@ -130,19 +142,15 @@ class GapReadState {
 
   bool chipUsed(int chip) => placed.containsValue(chip);
 
-  /// The sentences (their indexes in the plan) with a wrong gap.
-  List<int> get wrongSentences => [
-        for (final (i, s) in (plan?.sentences ?? const <GapSentence>[]).indexed)
-          if (s.gaps.any((g) => !isRight(g))) i,
-      ];
-
   GapReadState copyWith({
     GapReadPhase? phase,
     GapReadPlan? plan,
     Map<int, int>? placed,
     int? Function()? selected,
     bool? checked,
-    Map<int, String>? translations,
+    Map<String, String>? translations,
+    Set<String>? translating,
+    Set<String>? translationFailed,
     int? readIndex,
     Set<int>? forgotten,
     List<GapReadPlan>? rounds,
@@ -159,6 +167,8 @@ class GapReadState {
         selected: selected != null ? selected() : this.selected,
         checked: checked ?? this.checked,
         translations: translations ?? this.translations,
+        translating: translating ?? this.translating,
+        translationFailed: translationFailed ?? this.translationFailed,
         readIndex: readIndex ?? this.readIndex,
         forgotten: forgotten ?? this.forgotten,
         rounds: rounds ?? this.rounds,
@@ -302,28 +312,47 @@ class GapRead extends _$GapRead {
     state = state.copyWith(placed: placed, selected: () => next);
   }
 
-  /// Check: every gap is judged at once; only when all are filled. Each
-  /// sentence with a wrong gap is sent to Google Translate for its Ukrainian
-  /// translation (owner 2026-11-25).
+  /// Check: every gap is judged at once; only when all are filled. Every
+  /// sentence is sent to Google Translate for its Ukrainian translation
+  /// (owner 2026-11-27; before, only those with a wrong gap).
   void check() {
     if (state.phase != GapReadPhase.gaps || !state.allFilled) return;
     state = state.copyWith(checked: true, selected: () => null);
-    for (final i in state.wrongSentences) {
-      unawaited(_translate(i));
+    for (final s in state.plan!.sentences) {
+      unawaited(_translate(s.full));
     }
   }
 
-  /// Never throws: no answer leaves the sentence without a translation.
-  Future<void> _translate(int sentence) async {
-    final text = state.plan!.sentences[sentence].full;
+  /// "Show translation" on the current read card (squirrel drag, owner
+  /// 2026-11-27): the sentence's translation from the cache, else asked.
+  Future<void> translateRead() async {
+    if (state.phase != GapReadPhase.reading) return;
+    await _translate(state.plan!.reads[state.readIndex].sentence, fromReadCard: true);
+  }
+
+  /// Never throws: no answer leaves the sentence without a translation, and
+  /// asked [fromReadCard] marks it [GapReadState.translationFailed]. A cached
+  /// or already asked sentence is not asked again.
+  Future<void> _translate(String text, {bool fromReadCard = false}) async {
+    if (state.translations.containsKey(text) || state.translating.contains(text)) return;
+    state = state.copyWith(
+      translating: {...state.translating, text},
+      translationFailed: {...state.translationFailed}..remove(text),
+    );
+    String? uk;
     try {
       final result = await ref.read(googleTranslateServiceProvider).translate(text, to: 'uk', from: 'en');
-      final uk = result.text.trim();
-      if (_gone || uk.isEmpty) return;
-      state = state.copyWith(translations: {...state.translations, sentence: uk});
+      uk = result.text.trim();
     } catch (e) {
       debugPrint('gap-read: no translation ($e)');
     }
+    if (_gone) return;
+    final done = uk != null && uk.isNotEmpty;
+    state = state.copyWith(
+      translations: done ? {...state.translations, text: uk} : null,
+      translating: {...state.translating}..remove(text),
+      translationFailed: done || !fromReadCard ? null : {...state.translationFailed, text},
+    );
   }
 
   /// Next: from the checked gap card to the first read card, then card by
@@ -344,6 +373,8 @@ class GapRead extends _$GapRead {
           rounds: state.rounds,
           round: state.round + 1,
           selected: plan.gaps.first.id,
+          translations: state.translations,
+          translationFailed: state.translationFailed,
         );
       case GapReadPhase.reading:
         _startRecall();
@@ -390,7 +421,8 @@ class GapRead extends _$GapRead {
     _showRecall(queue);
   }
 
-  /// "I don't remember" on the current read card: the squirrel hides with
+  /// "Please show full sentence" on the current read card, or its sheet
+  /// dragged off: the squirrel hides with
   /// its sheet and the whole sentence shows.
   void forget() {
     if (state.phase != GapReadPhase.reading) return;

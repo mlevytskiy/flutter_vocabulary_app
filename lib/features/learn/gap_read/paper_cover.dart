@@ -1,9 +1,11 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_decor.dart';
 import 'gap_read_plan.dart';
+import 'paper_drag.dart';
 
 /// Where the squirrel's sheet and the squirrel stand, in screen coordinates
 /// (gap-read, owner 2026-11-25 sketch): the sheet is a tilted sheet of paper
@@ -65,8 +67,12 @@ class CoverGeometry {
 /// The squirrel and its sheet over part of a sentence (gap-read, owner
 /// 2026-11-25). Drawn through an [OverlayPortal] above the route, like the
 /// main screen's photo panel, following [child] (the sentence) as it moves.
-/// [hidden] ("I don't remember") sends the squirrel and its sheet off the
-/// screen's edge with a little hop, and the whole sentence shows.
+/// [hidden] ("Please show full sentence") sends the squirrel and its sheet
+/// off the screen's edge with a little hop, and the whole sentence shows.
+/// The squirrel and its sheet can also be dragged with a finger (squirrel
+/// drag, owner 2026-11-27, physics in [PaperDrag]): let go far enough or
+/// flung away, they fly off and [onDragAway] says the sentence is shown;
+/// else they spring back.
 class PaperCover extends StatefulWidget {
   const PaperCover({
     super.key,
@@ -74,11 +80,15 @@ class PaperCover extends StatefulWidget {
     required this.child,
     this.hidden = false,
     this.areaKey,
+    this.onDragAway,
   });
 
   final ReadCard card;
   final bool hidden;
   final Widget child;
+
+  /// The sheet was dragged or flung off: the sentence counts as shown.
+  final VoidCallback? onDragAway;
 
   /// The widget whose box the sheet and the squirrel stay in (the space
   /// between the app bar and the buttons); none: the whole screen.
@@ -163,11 +173,15 @@ class PaperCover extends StatefulWidget {
   static const lowPaw = Offset(12, 20);
   static const highPaw = Offset(14, 96);
 
+  /// The drag offset the cover [paint] (found by [coverKey]) is drawn at.
+  @visibleForTesting
+  static Offset dragOffsetOf(CustomPaint paint) => (paint.painter! as _CoverPainter).offset;
+
   @override
   State<PaperCover> createState() => _PaperCoverState();
 }
 
-class _PaperCoverState extends State<PaperCover> with SingleTickerProviderStateMixin {
+class _PaperCoverState extends State<PaperCover> with TickerProviderStateMixin {
   final _link = LayerLink();
   final _portal = OverlayPortalController();
   late final AnimationController _hide = AnimationController(
@@ -175,6 +189,25 @@ class _PaperCoverState extends State<PaperCover> with SingleTickerProviderStateM
     duration: PaperCover.hideDuration,
     value: widget.hidden ? 1 : 0,
   );
+
+  /// The drag offset of the sheet and the squirrel, in screen pixels: set by
+  /// the finger, then by the spring back or the throw.
+  late final AnimationController _dx = AnimationController.unbounded(vsync: this);
+  late final AnimationController _dy = AnimationController.unbounded(vsync: this);
+
+  /// The distance thrown along [_throwDirection], once let go to leave.
+  late final AnimationController _throw = AnimationController.unbounded(vsync: this)..addListener(_onThrow);
+  Offset _throwFrom = Offset.zero, _throwDirection = Offset.zero;
+
+  /// Dragged off (and thrown, or being thrown): the button's hop is not run.
+  bool _thrown = false;
+
+  /// The touch-down point and the offset the drag started from: the sheet
+  /// follows the finger 1:1 from the touch, as the photo panel does.
+  Offset _down = Offset.zero, _dragFrom = Offset.zero;
+
+  /// The geometry last drawn, for the gestures.
+  CoverGeometry? _geometry;
   Rect? _sentence;
 
   /// [PaperCover.areaKey]'s box: the sheet and the squirrel stay inside it,
@@ -190,14 +223,70 @@ class _PaperCoverState extends State<PaperCover> with SingleTickerProviderStateM
   @override
   void didUpdateWidget(PaperCover old) {
     super.didUpdateWidget(old);
-    if (widget.hidden && !old.hidden) _hide.forward();
-    if (!widget.hidden && old.hidden) _hide.value = 0;
+    if (widget.hidden && !old.hidden && !_thrown) _hide.forward();
+    if (!widget.hidden && old.hidden) {
+      _hide.value = 0;
+      _throw.stop();
+      _thrown = false;
+      _dx.value = 0;
+      _dy.value = 0;
+    }
   }
 
   @override
   void dispose() {
     _hide.dispose();
+    _dx.dispose();
+    _dy.dispose();
+    _throw.dispose();
     super.dispose();
+  }
+
+  Offset get _offset => Offset(_dx.value, _dy.value);
+
+  void _onThrow() {
+    final at = _throwFrom + _throwDirection * _throw.value;
+    _dx.value = at.dx;
+    _dy.value = at.dy;
+  }
+
+  void _onPanDown(DragDownDetails d) {
+    _down = d.globalPosition;
+    _dx.stop();
+    _dy.stop();
+    _dragFrom = _offset;
+  }
+
+  void _onPanUpdate(DragUpdateDetails d) {
+    final at = _dragFrom + d.globalPosition - _down;
+    _dx.value = at.dx;
+    _dy.value = at.dy;
+  }
+
+  void _onPanEnd(DragEndDetails d) {
+    final g = _geometry, sentence = _sentence;
+    if (g == null || sentence == null) return;
+    final screen = MediaQuery.sizeOf(context);
+    final velocity = d.velocity.pixelsPerSecond;
+    final calm = MediaQuery.disableAnimationsOf(context);
+    if (!PaperDrag.leaves(g, sentence, _offset, velocity, screen.width)) {
+      _dx.animateWith(PaperDrag.springBack(_dx.value, velocity.dx, calm: calm));
+      _dy.animateWith(PaperDrag.springBack(_dy.value, velocity.dy, calm: calm));
+      return;
+    }
+    // Off the screen: far enough for the sheet and the squirrel to clear
+    // every edge from wherever they are.
+    setState(() => _thrown = true);
+    _throwFrom = _offset;
+    _throwDirection = PaperDrag.throwDirection(g, sentence, _offset, velocity);
+    final reach = g.sheetBounds.expandToInclude(g.squirrel);
+    final distance = (Offset.zero & screen).longestSide * 1.5 + reach.longestSide + _offset.distance;
+    final speed = velocity.dx * _throwDirection.dx + velocity.dy * _throwDirection.dy;
+    _throw.value = 0;
+    _throw.animateWith(PaperDrag.throwOf(speed, distance)).whenCompleteOrCancel(() {
+      if (mounted && _thrown) _hide.value = 1;
+    });
+    widget.onDragAway?.call();
   }
 
   void _measure() {
@@ -238,8 +327,16 @@ class _PaperCoverState extends State<PaperCover> with SingleTickerProviderStateM
     final geometry = area == null
         ? PaperCover.geometry(widget.card, sentence, screen.width)
         : PaperCover.place(widget.card, sentence, screen.width, area);
+    _geometry = geometry;
     final scheme = Theme.of(context).colorScheme;
     final decor = AppDecor.of(context);
+    // Moved, the sheet stays off the app bar and the buttons: it is cut at
+    // the area's top and bottom (never where it stands at rest).
+    final rest = geometry.sheetBounds.expandToInclude(geometry.squirrel);
+    final clip = area == null
+        ? null
+        : Rect.fromLTRB(-1e5, min(area.top, rest.top), 1e5, max(area.bottom, rest.bottom));
+    final draggable = !widget.hidden && !_thrown;
     // The overlay is the screen: the follower's origin is put on the
     // screen's, so the geometry's screen coordinates draw as they are while
     // the sentence's box stays the anchor.
@@ -253,23 +350,44 @@ class _PaperCoverState extends State<PaperCover> with SingleTickerProviderStateM
         showWhenUnlinked: false,
         offset: -sentence.topLeft,
         child: IgnorePointer(
+          ignoring: !draggable,
           child: AnimatedBuilder(
-            animation: _hide,
-            builder: (context, _) => _hide.value >= 1
-                ? const SizedBox.shrink()
-                : CustomPaint(
-                    key: PaperCover.coverKey,
-                    size: screen,
-                    painter: _CoverPainter(
-                      geometry: geometry,
-                      card: widget.card,
-                      hide: _hide.value,
-                      paper: scheme.surfaceContainerLowest,
-                      paperLine: scheme.outlineVariant,
-                      shadow: scheme.shadow,
-                      decor: decor,
-                    ),
-                  ),
+            animation: Listenable.merge([_hide, _dx, _dy]),
+            builder: (context, _) {
+              if (_hide.value >= 1) return const SizedBox.shrink();
+              final offset = _offset;
+              final painted = CustomPaint(
+                key: PaperCover.coverKey,
+                size: screen,
+                painter: _CoverPainter(
+                  geometry: geometry,
+                  card: widget.card,
+                  hide: _hide.value,
+                  offset: offset,
+                  lean: PaperDrag.leanOf(offset, screen.width),
+                  paper: scheme.surfaceContainerLowest,
+                  paperLine: scheme.outlineVariant,
+                  shadow: scheme.shadow,
+                  decor: decor,
+                ),
+              );
+              // Only the sheet and the squirrel take the finger
+              // ([_CoverPainter.hitTest]); a touch anywhere else goes on.
+              final dragged = GestureDetector(
+                behavior: HitTestBehavior.deferToChild,
+                dragStartBehavior: DragStartBehavior.down,
+                onPanDown: _onPanDown,
+                onPanUpdate: _onPanUpdate,
+                onPanEnd: _onPanEnd,
+                onPanCancel: () => _onPanEnd(DragEndDetails()),
+                child: painted,
+              );
+              // Always the same tree, so a drag is never lost on its way.
+              return ClipRect(
+                clipper: _RectClipper(clip == null || offset == Offset.zero ? Rect.largest : clip),
+                child: dragged,
+              );
+            },
           ),
         ),
       ),
@@ -277,11 +395,26 @@ class _PaperCoverState extends State<PaperCover> with SingleTickerProviderStateM
   }
 }
 
+/// Clips to a fixed [rect] (the area the moved sheet stays in).
+class _RectClipper extends CustomClipper<Rect> {
+  const _RectClipper(this.rect);
+
+  final Rect rect;
+
+  @override
+  Rect getClip(Size size) => rect;
+
+  @override
+  bool shouldReclip(_RectClipper old) => old.rect != rect;
+}
+
 class _CoverPainter extends CustomPainter {
   _CoverPainter({
     required this.geometry,
     required this.card,
     required this.hide,
+    required this.offset,
+    required this.lean,
     required this.paper,
     required this.paperLine,
     required this.shadow,
@@ -291,6 +424,10 @@ class _CoverPainter extends CustomPainter {
   final CoverGeometry geometry;
   final ReadCard card;
   final double hide;
+
+  /// The drag offset and the lean that goes with it (squirrel drag).
+  final Offset offset;
+  final double lean;
   final Color paper;
   final Color paperLine;
   final Color shadow;
@@ -305,7 +442,14 @@ class _CoverPainter extends CustomPainter {
     final travel = (geometry.edge - geometry.innerX).abs() + geometry.squirrel.width + 40;
     final hop = sin(hide * pi) * -18;
     canvas.save();
-    canvas.translate(out * travel * t, hop);
+    canvas.translate(out * travel * t + offset.dx, hop + offset.dy);
+    // Dragged, it leans a little around the sheet's middle.
+    if (lean != 0) {
+      final pivot = geometry.sheetBounds.center;
+      canvas.translate(pivot.dx, pivot.dy);
+      canvas.rotate(lean);
+      canvas.translate(-pivot.dx, -pivot.dy);
+    }
     // The squirrel behind the sheet, its paws in front holding it.
     _inSquirrel(canvas, _body);
     _sheet(canvas);
@@ -484,7 +628,20 @@ class _CoverPainter extends CustomPainter {
     }
   }
 
+  /// The finger takes the sheet or the squirrel, where they are drawn now.
+  @override
+  bool hitTest(Offset position) {
+    if (hide > 0) return false;
+    final p = PaperDrag.unmove(position, offset, lean, geometry.sheetBounds.center);
+    return geometry.sheetPath.contains(p) || geometry.squirrel.contains(p);
+  }
+
   @override
   bool shouldRepaint(_CoverPainter old) =>
-      old.hide != hide || old.geometry.sheet != geometry.sheet || old.card != card || old.paper != paper;
+      old.hide != hide ||
+      old.offset != offset ||
+      old.lean != lean ||
+      old.geometry.sheet != geometry.sheet ||
+      old.card != card ||
+      old.paper != paper;
 }

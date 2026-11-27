@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -21,6 +22,7 @@ import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_notifier
 import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_plan.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_screen.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/paper_cover.dart';
+import 'package:flutter_vocabulary_app/features/learn/gap_read/paper_drag.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/read_card.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/recall_view.dart';
 import 'package:flutter_vocabulary_app/features/learn/session/self_check.dart';
@@ -70,13 +72,18 @@ class _Api implements LearnApiService {
   dynamic noSuchMethod(Invocation i) => throw StateError('unexpected: ${i.memberName}');
 }
 
-/// Google Translate: "uk: " + the sentence.
+/// Google Translate: "uk: " + the sentence; with [fail] it throws, and with
+/// [hold] it answers only once that completes.
 class _Translate extends GoogleTranslateService {
   final asked = <String>[];
+  bool fail = false;
+  Completer<void>? hold;
 
   @override
   Future<TranslationResult> translate(String text, {required String to, String from = 'auto'}) async {
     asked.add(text);
+    if (hold != null) await hold!.future;
+    if (fail) throw Exception('offline');
     return TranslationResult(text: '$to: $text');
   }
 }
@@ -354,12 +361,13 @@ void main() {
     // The wrong gap shows the right word at once, no tap (owner 2026-11-25).
     expect(find.descendant(of: find.byKey(GapCard.gapKey(1)), matching: find.textContaining('reduce', findRichText: true)),
         findsWidgets);
-    // Its sentence (the first) gets the Ukrainian translation; the right one none.
+    // Every sentence gets its Ukrainian translation, the right one too
+    // (owner 2026-11-27; before, only one with a wrong gap).
     await tester.pump();
-    expect(translate.asked, [shared]);
+    expect(translate.asked, [shared, 'She felt a deep sense of accomplishment after the race.']);
     expect(find.byKey(GapCard.translationKey(0)), findsOneWidget);
     expect(find.text('uk: $shared'), findsOneWidget);
-    expect(find.byKey(GapCard.translationKey(1)), findsNothing);
+    expect(find.byKey(GapCard.translationKey(1)), findsOneWidget);
 
     // Read cards: one per sentence, the squirrel's tilted sheet over 35–60%
     // of it, the squirrel at the screen's edge outside the card; nothing
@@ -445,5 +453,179 @@ void main() {
       'r3': DialogWordResult.used,
     });
     expect(find.byType(GapReadScreen), findsNothing);
+  });
+
+  // Squirrel drag (owner 2026-11-27).
+
+  /// Opens the exercise on a phone, fills every gap right and, with
+  /// [toReading], presses Check and Next: the first read card.
+  Future<(ProviderContainer, String)> openExercise(WidgetTester tester, {bool toReading = true}) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final (id, words) = await tester.runAsync(() => newCollection(contexts: true)) as (String, List<WordPair>);
+    final c = containerFor(id, _FakeFlow(setupOf(id, words)), _Api());
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(home: GapReadScreen(collectionId: id)),
+    ));
+    for (var i = 0; i < 20 && c.read(gapReadProvider(id)).phase == GapReadPhase.loading; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    final s = c.read(gapReadProvider(id));
+    for (final g in s.gaps) {
+      await tester.tap(find.byKey(WordBank.chipKey(s.plan!.bank.indexOf(g.answer))));
+      await tester.pump();
+    }
+    await tester.tap(find.byKey(GapReadScreen.buttonKey));
+    await tester.pump();
+    if (toReading) {
+      await tester.tap(find.byKey(GapReadScreen.buttonKey));
+      await tester.pumpAndSettle();
+    }
+    return (c, id);
+  }
+
+  /// The current read card's geometry and a point on its sheet.
+  (CoverGeometry, Rect, Offset) sheetOf(WidgetTester tester, ReadCard card) {
+    final sentence = tester.getRect(find.byKey(ReadCardView.sentenceKey));
+    final area = tester.getRect(find.ancestor(of: find.byType(ReadCardView), matching: find.byType(Center)).first);
+    final g = PaperCover.place(card, sentence, tester.view.physicalSize.width / tester.view.devicePixelRatio, area);
+    return (g, sentence, Offset((g.innerX + g.edge) / 2, sentence.center.dy));
+  }
+
+  Offset dragOffset(WidgetTester tester) =>
+      PaperCover.dragOffsetOf(tester.widget<CustomPaint>(find.byKey(PaperCover.coverKey)));
+
+  OutlinedButton outlined(WidgetTester tester, Key key) => tester.widget<OutlinedButton>(find.byKey(key));
+
+  testWidgets('every sentence gets its translation after Check; its read card shows it at once', (tester) async {
+    final (c, id) = await openExercise(tester, toReading: false);
+    await tester.pump();
+    final s = c.read(gapReadProvider(id));
+    expect(s.gaps.every(s.isRight), isTrue, reason: 'all gaps right');
+    for (var i = 0; i < s.plan!.sentences.length; i++) {
+      expect(find.byKey(GapCard.translationKey(i)), findsOneWidget);
+    }
+    expect(translate.asked.length, s.plan!.sentences.length);
+    await tester.tap(find.byKey(GapReadScreen.buttonKey));
+    await tester.pumpAndSettle();
+    expect(find.text(GapReadScreen.forgotLabel), findsOneWidget);
+    expect(find.text(GapReadScreen.translateLabel), findsOneWidget);
+    expect(find.byKey(ReadCardView.translationKey), findsWidgets, reason: 'from the gap card, at once');
+    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNull);
+    expect(translate.asked.length, s.plan!.sentences.length, reason: 'not fetched twice');
+  });
+
+  testWidgets('Show translation: a spinner, then the translation under the sentence; a failure can be retried',
+      (tester) async {
+    translate.fail = true; // the gap card gets none
+    await openExercise(tester);
+    expect(find.text(ReadCardView.failedText), findsNothing, reason: "the gap card's failure is not shown here");
+    expect(find.byKey(ReadCardView.translationKey), findsNothing);
+    await tester.tap(find.byKey(GapReadScreen.translateKey));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(ReadCardView.failedText), findsWidgets);
+    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNotNull, reason: 'retry');
+
+    translate
+      ..fail = false
+      ..hold = Completer<void>();
+    await tester.tap(find.byKey(GapReadScreen.translateKey));
+    await tester.pump();
+    expect(find.byKey(ReadCardView.translatingKey), findsWidgets);
+    expect(find.text(ReadCardView.failedText), findsNothing);
+    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNull);
+    translate.hold!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(ReadCardView.translatingKey), findsNothing);
+    final uk = find.byKey(ReadCardView.translationKey);
+    expect(uk, findsWidgets);
+    expect(tester.getRect(uk.first).top, greaterThan(tester.getRect(find.byKey(ReadCardView.sentenceKey)).bottom));
+    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNull);
+  });
+
+  testWidgets('the sheet follows the finger; let go partway it springs back, still covering', (tester) async {
+    final (c, id) = await openExercise(tester);
+    final card = c.read(gapReadProvider(id)).plan!.reads[0];
+    final (_, _, grab) = sheetOf(tester, card);
+    final out = card.side == CoverSide.right ? 1.0 : -1.0;
+    final gesture = await tester.startGesture(grab);
+    await gesture.moveBy(Offset(out * 20, 4), timeStamp: const Duration(milliseconds: 100));
+    await tester.pump();
+    await gesture.moveBy(Offset(out * 40, 6), timeStamp: const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(dragOffset(tester), Offset(out * 60, 10), reason: '1:1 from the touch');
+    await gesture.moveBy(Offset.zero, timeStamp: const Duration(milliseconds: 1200));
+    await gesture.up(timeStamp: const Duration(milliseconds: 1250));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(dragOffset(tester).distance, greaterThan(0), reason: 'a spring, not a jump');
+    await tester.pumpAndSettle();
+    expect(dragOffset(tester), Offset.zero);
+    expect(c.read(gapReadProvider(id)).forgotten, isEmpty);
+    expect(find.byKey(PaperCover.coverKey), findsOneWidget);
+    expect(outlined(tester, GapReadScreen.forgotKey).onPressed, isNotNull);
+
+    // The button still sends it away.
+    await tester.tap(find.byKey(GapReadScreen.forgotKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(PaperCover.coverKey), findsNothing);
+    expect(outlined(tester, GapReadScreen.forgotKey).onPressed, isNull);
+  });
+
+  testWidgets('dragged far, the sheet flies off: the sentence shows and the button greys out', (tester) async {
+    final (c, id) = await openExercise(tester);
+    final card = c.read(gapReadProvider(id)).plan!.reads[0];
+    final (g, sentence, grab) = sheetOf(tester, card);
+    final out = card.side == CoverSide.right ? 1.0 : -1.0;
+    await tester.timedDragFrom(grab, Offset(out * sentence.width * 0.7, 0), const Duration(seconds: 1));
+    expect(c.read(gapReadProvider(id)).forgotten, {0});
+    await tester.pump();
+    expect(outlined(tester, GapReadScreen.forgotKey).onPressed, isNull);
+    await tester.pumpAndSettle();
+    expect(find.byKey(PaperCover.coverKey), findsNothing, reason: 'off the screen');
+    expect(g.edge, isNotNull);
+  });
+
+  testWidgets('flung away from the sentence, the sheet leaves with the fling', (tester) async {
+    final (c, id) = await openExercise(tester);
+    final card = c.read(gapReadProvider(id)).plan!.reads[0];
+    final (_, _, grab) = sheetOf(tester, card);
+    final out = card.side == CoverSide.right ? 1.0 : -1.0;
+    await tester.flingFrom(grab, Offset(out * 50, -20), 2500);
+    expect(c.read(gapReadProvider(id)).forgotten, {0});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final moved = dragOffset(tester);
+    expect(moved.dx * out, greaterThan(50), reason: 'carried on past the release');
+    await tester.pumpAndSettle();
+    expect(find.byKey(PaperCover.coverKey), findsNothing);
+    expect(outlined(tester, GapReadScreen.forgotKey).onPressed, isNull);
+  });
+
+  test('the drag physics: covering share, the leave rule, a calm spring never overshoots', () {
+    const card = ReadCard(sentence: 's', side: CoverSide.right, share: 0.5, tilt: 0.1);
+    const sentence = Rect.fromLTWH(40, 300, 300, 60);
+    final g = PaperCover.geometry(card, sentence, 390);
+    expect(PaperDrag.coverShare(g, sentence, Offset.zero, 390), 1);
+    expect(PaperDrag.coverShare(g, sentence, const Offset(200, 0), 390), lessThan(PaperDrag.leaveShare));
+    expect(PaperDrag.leaves(g, sentence, const Offset(30, 0), Offset.zero, 390), isFalse);
+    expect(PaperDrag.leaves(g, sentence, const Offset(30, 0), const Offset(2000, 0), 390), isTrue);
+    expect(PaperDrag.leaves(g, sentence, const Offset(30, 0), const Offset(-2000, 0), 390), isFalse,
+        reason: 'flung onto the sentence');
+    expect(PaperDrag.leaves(g, sentence, const Offset(200, 0), Offset.zero, 390), isTrue);
+    final calm = PaperDrag.springBack(80, -3000, calm: true);
+    final lively = PaperDrag.springBack(80, -3000, calm: false);
+    var calmMin = 80.0, livelyMin = 80.0;
+    for (var t = 0.0; t < 2; t += 0.005) {
+      calmMin = min(calmMin, calm.x(t));
+      livelyMin = min(livelyMin, lively.x(t));
+    }
+    expect(livelyMin, lessThan(-1), reason: 'a little overshoot');
+    expect(calmMin, greaterThan(-1), reason: 'reduced motion: none');
   });
 }
