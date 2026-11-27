@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:isar_community/isar.dart';
@@ -7,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/collection_folder.dart';
 import '../models/collection_name.dart';
+import '../models/review_log.dart';
+import '../models/word_box.dart';
 import '../models/effective_tags.dart';
 import '../models/name_kind.dart';
 import '../models/tag_library_entry.dart';
@@ -17,6 +20,7 @@ import '../models/tag_kind.dart';
 import '../models/word_origin.dart';
 import '../models/word_result.dart';
 import '../words/word_origin_rules.dart';
+import '../../features/learn/srs/srs_review.dart' show importedLog, isLegacyBox, migrateBox;
 import 'collection_level.dart';
 import 'collection_search.dart' show CollectionSummary;
 import 'filing.dart'
@@ -65,6 +69,7 @@ class CollectionStore {
               StoryRunSchema,
               CollectionFolderSchema,
               TagLibraryEntrySchema,
+              ReviewLogSchema,
             ],
             directory: dir, name: 'vocab');
   }
@@ -110,6 +115,7 @@ class CollectionStore {
     await store._backfillTypedTags();
     await store._backfillOrigins();
     await store._sortNameKinds();
+    await store._moveBoxesToFsrs();
     return store;
   }
 
@@ -702,7 +708,17 @@ class CollectionStore {
   /// stored record (erased) nothing runs or is written and the result is
   /// false (AC-27); false too when the write failed. Never throws.
   Future<bool> update(
-      String collectionId, void Function(WordCollection) change) async {
+          String collectionId, void Function(WordCollection) change) =>
+      updateWithLogs(collectionId, (c) {
+        change(c);
+        return const [];
+      });
+
+  /// Like [update], and the [ReviewLog]s [change] returns are appended in
+  /// the same write transaction, each with [collectionId] set
+  /// (fsrs-statuses: a box and its log are written together or not at all).
+  Future<bool> updateWithLogs(String collectionId,
+      List<ReviewLog> Function(WordCollection) change) async {
     try {
       final written = await _isar.writeTxn(() async {
         final stored = await _isar.wordCollections
@@ -722,7 +738,7 @@ class CollectionStore {
             descriptionKind = stored.descriptionKind,
             originTags = [...stored.originTags],
             topicTags = [...stored.topicTags];
-        change(stored);
+        final logs = change(stored);
         stored
           ..id = id
           ..collectionId = collectionId
@@ -738,6 +754,10 @@ class CollectionStore {
           ..originTags = originTags
           ..topicTags = topicTags;
         await _isar.wordCollections.put(stored);
+        for (final log in logs) {
+          log.collectionId = collectionId;
+        }
+        if (logs.isNotEmpty) await _isar.reviewLogs.putAll(logs);
         return true;
       });
       if (!written) {
@@ -749,6 +769,117 @@ class CollectionStore {
       return false;
     }
   }
+
+  // ---- Spaced repetition (fsrs-statuses) ----
+
+  /// Moves every Leitner box written before FSRS to an FSRS card
+  /// ([migrateBox]) and writes its one imported [ReviewLog], once: a box on
+  /// FSRS is left alone, so a second run writes nothing. Never throws.
+  Future<void> _moveBoxesToFsrs() async {
+    try {
+      await _isar.writeTxn(() async {
+        final all = await _isar.wordCollections.where().findAll();
+        for (final c in all) {
+          if (!c.boxes.any(isLegacyBox)) continue;
+          final logs = <ReviewLog>[];
+          c.boxes = [
+            for (final b in c.boxes)
+              if (isLegacyBox(b))
+                () {
+                  final moved = migrateBox(b);
+                  logs.add(importedLog(b, moved)..collectionId = c.collectionId);
+                  return moved;
+                }()
+              else
+                b,
+          ];
+          await _isar.wordCollections.put(c);
+          await _isar.reviewLogs.putAll(logs);
+        }
+      });
+    } catch (e) {
+      debugPrint('VOCAB: boxes not moved to FSRS ($e)');
+    }
+  }
+
+  /// The review logs of row [rowId] of [collectionId], oldest first.
+  Future<List<ReviewLog>> reviewLogsOf(String collectionId, String rowId) async {
+    try {
+      final logs = await _isar.reviewLogs
+          .filter()
+          .collectionIdEqualTo(collectionId)
+          .rowIdEqualTo(rowId)
+          .findAll();
+      return logs..sort((a, b) => a.reviewedAt.compareTo(b.reviewedAt));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// How many words got their first review since [start] (fsrs-statuses
+  /// spec §6: the new words of a learning day), in every collection. The
+  /// imported logs of old boxes are not counted. Never throws: 0.
+  Future<int> newWordsSince(DateTime start) async {
+    try {
+      final logs = await _isar.reviewLogs
+          .filter()
+          .reviewedAtGreaterThan(start.toUtc(), include: true)
+          .stateBeforeEqualTo(0)
+          .importedEqualTo(false)
+          .findAll();
+      return {for (final l in logs) '${l.collectionId}/${l.rowId}'}.length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Undoes the last answer to row [rowId] of [collectionId]: its box goes
+  /// back to the snapshot in the newest log (no box when the word was new)
+  /// and that log is deleted, in one transaction. False when there is no
+  /// log, the log is an imported one, or the write failed. Never throws.
+  Future<bool> undoLastReview(String collectionId, String rowId) async {
+    try {
+      return await _isar.writeTxn(() async {
+        final logs = await _isar.reviewLogs
+            .filter()
+            .collectionIdEqualTo(collectionId)
+            .rowIdEqualTo(rowId)
+            .findAll();
+        if (logs.isEmpty) return false;
+        logs.sort((a, b) => a.reviewedAt.compareTo(b.reviewedAt));
+        final last = logs.last;
+        if (last.imported) return false;
+        final c = await _isar.wordCollections
+            .filter()
+            .collectionIdEqualTo(collectionId)
+            .findFirst();
+        if (c == null) return false;
+        final restored = last.before.isEmpty
+            ? null
+            : WordBox.fromJson(jsonDecode(last.before) as Map<String, dynamic>);
+        c.boxes = [
+          for (final b in c.boxes)
+            if (b.rowId != rowId) b,
+          if (restored != null) restored,
+        ];
+        await _isar.wordCollections.put(c);
+        await _isar.reviewLogs.delete(last.id);
+        return true;
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Study again: row [rowId] of [collectionId] loses its box, so it is a
+  /// new word again (mastered and fully-learned dates gone). Its logs stay.
+  Future<bool> resetProgress(String collectionId, String rowId) =>
+      update(collectionId, (c) {
+        c.boxes = [
+          for (final b in c.boxes)
+            if (b.rowId != rowId) b,
+        ];
+      });
 
   /// Saves the caller's copy over the stored collection with the same
   /// [WordCollection.collectionId]. Blank pairs — the trailing empty row the

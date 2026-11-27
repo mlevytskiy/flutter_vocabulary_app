@@ -131,6 +131,10 @@ Learning progress (learning-progress, owner Maksym, 2026-11-26; proposal page "P
 
 Learning now page redesign (learning-progress, owner Maksym, 2026-11-27): two parts — "Current collection: <name>" with the thin progress bar under it (inside an opened folder: the folder's name and its progress instead), then "All Collections:" with the Collections screen's grid (same tiles, folders open in place with Up and the path) and a small checkbox just left of each tile's picture, a very small gap between them (about 5.6 px between the checkbox and the drawn document, ~4.5 px to a folder), its empty border in the pictures' purple (`pic500`, 1.5 wide), and no source badges on the tiles (owner 2026-11-27); every collection is listed, learned or not, and checking one puts it in learning; a folder is checked when every collection in it and its subfolders is, and its checkbox checks or unchecks them all; a two-icon toggle beside the title (bar-chart icon crossed by a red slash, the theme's `colorScheme.error`, = progress hidden, bar-chart icon = shown; the chosen one is lit) shows or hides each tile's progress line (shown on open, not saved).
 
+FSRS and word statuses (fsrs-statuses, owner Maksym, 2026-11-27; docs/features/fsrs-statuses/spec.md): the captions under the four self-check buttons (I don't remember / Hard / Medium / Easy, labels kept) show the interval the button leads to ("1 min", "10 min", "4 d", "2 mo", "1.5 y") instead of "Box N"; the session results' rating line shows the status change ("Medium · Learned → Fully learned") instead of "box a → b", and a flagged word never rated reads "not checked" (it is now reviewed as I don't remember or Hard); the progress pages keep their look, with "know" = Learned, Fully learned or Mastered and "know very well" = Fully learned or Mastered. English strings, no new colours, no slots.
+
+Learning progress menu and scroll (owner Maksym, 2026-11-27): the side-menu item "Learning now" moves to the last position and is renamed "Learning progress" (page title too); its progress-toggle button is removed and tile progress always shows there (the Collections "Show learning progress" setting stays); after Up from a folder the parent list returns to the scroll offset it had, and a scrollbar is always shown on the Learning progress and Collections lists when they are long enough to scroll.
+
 ## Rule 5 — approved domain models and packages
 
 `Exercise` by learn-part-step-1; `WordGroup`, `StoryRun`, `StoryStep` and `WordPair.rowId` by mnemonic-story, ADR-0003; `FilmDialogue`, `WordGroup.dialogueId`,
@@ -147,3 +151,5 @@ font assets Comfortaa, JetBrains Mono, Manrope, Nunito and Unbounded by app-them
 `SourceKind.link` (appended) and `SourceType.link` for a web-page source and its rows' origin, by words-from-link (owner proxy, 2026-11-20), no packages.
 
 `WordBox.lastRating` (the last self-check rating, '' for none) by learning-progress (owner Maksym, 2026-11-26), no packages.
+
+The package `fsrs` 2.0.1, pinned (reached only through `lib/features/learn/srs/srs_scheduler.dart`), the Isar collection `ReviewLog`, the enum `WordStatus`, and the `WordBox` fields `fsrsState`, `step`, `stability`, `difficulty`, `reps`, `lapses`, `lastReviewAt`, `status`, `fullyLearnedAt`, `masteredAt`, `historyAt`, `historyRatings` by fsrs-statuses (owner Maksym, 2026-11-27).

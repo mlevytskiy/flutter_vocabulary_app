@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flutter_vocabulary_app/core/models/story_run.dart';
 import 'package:flutter_vocabulary_app/core/models/word_box.dart';
+import 'package:flutter_vocabulary_app/core/models/review_log.dart';
 import 'package:flutter_vocabulary_app/core/models/word_collection.dart';
 import 'package:flutter_vocabulary_app/core/models/word_group.dart';
 import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
@@ -53,6 +54,13 @@ class _Store implements CollectionStore {
 
   @override
   Future<bool> isBinned(WordCollection c) async => false;
+
+  @override
+  Future<bool> updateWithLogs(String collectionId, List<ReviewLog> Function(WordCollection) change) =>
+      update(collectionId, (c) => change(c));
+
+  @override
+  Future<int> newWordsSince(DateTime start) async => 0;
 
   @override
   Future<bool> update(String collectionId, void Function(WordCollection) change) async {
@@ -350,7 +358,7 @@ void main() {
     expect((f.container.read(learningNowProvider.notifier) as _Learning).marked, ['c1']);
   });
 
-  test('learning-progress: due words of other checked collections join the session, most forgotten first',
+  test('learning-progress: due words of other checked collections join the session, longest overdue first',
       () async {
     WordBox box(String id, int n, int daysAgo) => WordBox()
       ..rowId = id
@@ -362,10 +370,10 @@ void main() {
       ..name = 'Travel phrases'
       ..words = [for (var i = 0; i < 7; i++) WordPair(word: 'otherx$i', translation: 'інше$i', rowId: 'x$i')]
       ..boxes = [
-        box('x0', 3, 1),
+        box('x0', 3, 2),
         box('x1', 1, 1),
         box('x2', 2, 5),
-        box('x3', 2, 1),
+        box('x3', 2, 0),
         box('x4', 4, 9),
         box('x5', 1, -3), // not due yet
         // x6: new, never rated: not a review word
@@ -388,8 +396,8 @@ void main() {
     await f.settle();
     final words = f.state.dialogSetup!.words;
     expect(words.length, 9 + 4, reason: 'a middle collection gets 4 review words');
-    expect(f.state.reviewFrom.keys.toSet(), {'x1', 'x3', 'x2', 'x0'},
-        reason: 'lowest box first, then the longest overdue; paused and not-due words stay out');
+    expect(f.state.reviewFrom.keys.toSet(), {'x4', 'x2', 'x0', 'x1'},
+        reason: 'the longest overdue first (fsrs-statuses); paused and not-due words stay out');
     expect(f.state.reviewFrom['x1'], (collectionId: 'c2', name: 'Travel phrases'));
     final review = words.firstWhere((w) => w.rowId == 'x1');
     await f.notifier.rateWord(review, SelfRating.easy, 'uk');
@@ -542,7 +550,8 @@ void main() {
     await f.notifier.rate(SelfRating.easy);
     expect(f.store.updates, 1);
     final b0 = collection.boxes.firstWhere((b) => b.rowId == 'r0');
-    expect((b0.box, b0.lastCheckSide, b0.dueAt), (1, 'uk', DateTime(2026, 10, 31)));
+    expect((b0.lastCheckSide, b0.lastRating, b0.reps), ('uk', 'easy', 1));
+    expect(b0.dueAt.isAfter(_now), isTrue, reason: 'FSRS schedules it ahead');
 
     final second = f.state.card!;
     expect(second.rowId, 'r1');
@@ -550,7 +559,8 @@ void main() {
     await f.notifier.rate(SelfRating.hard);
     expect(f.store.updates, 2);
     final b1 = collection.boxes.firstWhere((b) => b.rowId == 'r1');
-    expect((b1.box, b1.lastCheckSide), (2, 'en'));
+    expect((b1.lastCheckSide, b1.lastRating), ('en', 'hard'));
+    expect(b1.historyRatings, [3, 2], reason: 'the old box moved to FSRS, then Hard');
     expect(collection.boxes.where((b) => b.rowId == 'r1').length, 1);
     expect(f.state.ratings, {'r0': SelfRating.easy, 'r1': SelfRating.hard});
   });
@@ -627,11 +637,12 @@ void main() {
     final runs = _Runs()..runs.add(_run('kept', flowGroupId(collection.words)));
     final f = await _flow(collection, runs: runs);
     await f.open();
-    await f.notifier.rate(SelfRating.easy); // r0 new → 1 (up), due tomorrow
-    await f.notifier.rate(SelfRating.dontRemember); // r1 3 → 1 (down), due tomorrow
-    await f.notifier.rate(SelfRating.medium); // r2 stays 2, due in 2 days
-    await f.notifier.rate(SelfRating.easy); // r3 → 1 (up)
-    await f.notifier.rate(SelfRating.easy); // r4 → 1 (up)
+    // Statuses (fsrs-statuses): an old box starts as Learned.
+    await f.notifier.rate(SelfRating.easy); // r0 New → Learned (up)
+    await f.notifier.rate(SelfRating.dontRemember); // r1 Learned → Not learned (down), relearning: due tomorrow
+    await f.notifier.rate(SelfRating.medium); // r2 stays Learned, due in days
+    await f.notifier.rate(SelfRating.easy); // r3 New → Learned (up)
+    await f.notifier.rate(SelfRating.easy); // r4 New → Learned (up)
     await f.settle();
     expect(f.state.slot, isA<StorySlot>());
     f.notifier.storyDone();
@@ -649,7 +660,7 @@ void main() {
     });
     expect(r.movedUp, ['r0', 'r3', 'r4']);
     expect(r.movedDown, ['r1']);
-    expect(r.dueTomorrow, 4);
+    expect(r.dueTomorrow, 1, reason: 'only r1, back in its relearning step');
     expect(r.storiesShown.single.reused, isTrue);
     expect(r.talkLimit, isFalse);
   });
@@ -697,9 +708,9 @@ void main() {
       SelfRating.medium: 0,
       SelfRating.easy: 1,
     });
-    // r2 was new (box 0), so "I don't remember" (box 1) is a move up; the
+    // r2 was new and "I don't remember" keeps it New (fsrs-statuses); the
     // skipped r1, r3, r4 do not move.
-    expect(r.movedUp, ['r0', 'r2']);
+    expect(r.movedUp, ['r0']);
     expect(r.movedDown, isEmpty);
   });
 

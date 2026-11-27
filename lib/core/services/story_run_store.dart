@@ -2,6 +2,8 @@ import 'package:isar_community/isar.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/collection_folder.dart';
+import '../models/review_log.dart';
+import '../models/tag_library_entry.dart';
 import '../models/word_collection.dart';
 import '../models/story_run.dart';
 
@@ -21,7 +23,7 @@ class StoryRunStore {
     final dir = directory ?? (await getApplicationDocumentsDirectory()).path;
     final isar = Isar.getInstance('vocab') ??
         await Isar.open(
-            [WordCollectionSchema, StoryRunSchema, CollectionFolderSchema],
+            [WordCollectionSchema, StoryRunSchema, CollectionFolderSchema, TagLibraryEntrySchema, ReviewLogSchema],
             directory: dir, name: 'vocab');
     return StoryRunStore._(isar);
   }

@@ -106,7 +106,7 @@ final class TalkProvider extends $NotifierProvider<Talk, TalkState> {
   }
 }
 
-String _$talkHash() => r'4dfd750a3374e9ecc2c44a16d8192e38971b831e';
+String _$talkHash() => r'7505a8f2f22a7dec3204684521229c37f181e726';
 
 /// Talk with AI (learn-redesign AC-20 – AC-24, sad §6.4). A null
 /// [collectionId] is the current collection. The talk takes the words a

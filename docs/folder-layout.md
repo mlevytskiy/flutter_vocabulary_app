@@ -61,6 +61,9 @@ lib/
                                 word_result.dart (+.g) — Isar @embedded WordResult {rowId, exerciseId,
                                 label known/repeat, at}: WordCollection.results, append-only, at most 2000;
                                 never in a row, a publish or an export (learn-kit S-22)
+                                word_status.dart — enum WordStatus (fsrs-statuses)
+                                review_log.dart (+.g) — Isar @collection ReviewLog, one row per answer
+                                (fsrs-statuses; written by CollectionStore.updateWithLogs)
                                 word_box.dart (+.g) — Isar @embedded WordBox {rowId, word, box 1-5, dueAt,
                                 lastUpDay}: WordCollection.boxes, the Leitner boxes (learn-redesign ADR-0001);
                                 put() keeps the stored boxes, only update() writes them
@@ -375,8 +378,13 @@ lib/
                                       flow/session_size.dart (pure: collection size, words per session, which words),
                                       flow/session_size_view.dart (the size card, FlowPhase.sessionSize;
                                       learnShareStoreProvider)
+      srs/                            (fsrs-statuses, owner 2026-11-27) srs_config.dart (SrsConfig: every
+                                      threshold), srs_scheduler.dart (SrsScheduler: the only import of package
+                                      fsrs; CardState, ReviewResult), srs_status.dart (pure: sessions, 04:00
+                                      learning day, computeStatus, shouldMaster, statusName), srs_review.dart
+                                      (pure: reviewWordBox, migrateBox from Leitner, isDueBox, intervalLabel)
       progress/                       (learning-progress, owner 2026-11-26) learning_progress.dart (pure: known =
-                                      last rating Medium/Easy (legacy '' box ≥ 2), very well = Easy + box ≥ 2, due
+                                      Learned/Fully learned/Mastered, very well = Fully learned/Mastered, due
                                       today, folder sums), progress_providers.dart (collection/folder/tile progress
                                       from learningDataProvider = CollectionStore.watchLearning), progress_screens.dart
                                       (CollectionProgressRoute / FolderProgressRoute pages, ProgressRow),

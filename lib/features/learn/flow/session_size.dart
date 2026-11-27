@@ -3,6 +3,7 @@ import 'dart:math';
 import '../../../core/models/word_box.dart';
 import '../../../core/models/word_pair.dart';
 import '../session/leitner.dart';
+import '../srs/srs_review.dart' show isMastered;
 
 /// The pure size rules of an exercises session (learn-session, owner
 /// 2026-11-26): how big the collection is, how many of its words one session
@@ -75,16 +76,18 @@ int sessionWordCount(int total, int share) {
 int sentenceCards(int words) => (words + wordsPerCard - 1) ~/ wordsPerCard;
 
 /// The [count] words a session takes from [words], shuffled with [random]
-/// (owner 2026-11-26): first the words due by [now], the most forgotten first
-/// (lowest box, then the longest overdue); then new words (no box); then the
-/// rest, the soonest due first. [boxes] are the collection's Leitner boxes.
+/// (owner 2026-11-26; fsrs-statuses): first the words due by [now], the
+/// soonest due first; then new words (no box), at most [newLeft] (the new
+/// words the learning day still allows); then the rest, the soonest due
+/// first. A mastered word is never taken. [boxes] are the collection's boxes.
 List<WordPair> pickSessionWords(
   List<WordPair> words,
   List<WordBox> boxes,
   int count,
   DateTime now,
-  Random random,
-) {
+  Random random, {
+  int newLeft = 1 << 30,
+}) {
   final due = <(WordPair, WordBox)>[];
   final fresh = <WordPair>[];
   final later = <(WordPair, WordBox)>[];
@@ -92,6 +95,8 @@ List<WordPair> pickSessionWords(
     final box = boxOf(boxes, w);
     if (box == null) {
       fresh.add(w);
+    } else if (isMastered(box)) {
+      continue;
     } else if (isDue(box, now)) {
       due.add((w, box));
     } else {
@@ -100,18 +105,19 @@ List<WordPair> pickSessionWords(
   }
   // Ties keep a random order, so equal words are not always taken alike.
   final tie = {for (final w in words) w.rowId: random.nextDouble()};
-  due.sort((a, b) {
-    final byBox = a.$2.box.compareTo(b.$2.box);
-    if (byBox != 0) return byBox;
-    final byDue = a.$2.dueAt.compareTo(b.$2.dueAt);
-    return byDue != 0 ? byDue : tie[a.$1.rowId]!.compareTo(tie[b.$1.rowId]!);
-  });
+  int byDue((WordPair, WordBox) a, (WordPair, WordBox) b) {
+    final d = a.$2.dueAt.compareTo(b.$2.dueAt);
+    return d != 0 ? d : tie[a.$1.rowId]!.compareTo(tie[b.$1.rowId]!);
+  }
+
+  due.sort(byDue);
   fresh.shuffle(random);
-  later.sort((a, b) {
-    final byDue = a.$2.dueAt.compareTo(b.$2.dueAt);
-    return byDue != 0 ? byDue : tie[a.$1.rowId]!.compareTo(tie[b.$1.rowId]!);
-  });
-  final ordered = [for (final d in due) d.$1, ...fresh, for (final l in later) l.$1];
+  later.sort(byDue);
+  final ordered = [
+    for (final d in due) d.$1,
+    ...fresh.take(newLeft < 0 ? 0 : newLeft),
+    for (final l in later) l.$1,
+  ];
   return ordered.take(count).toList()..shuffle(random);
 }
 

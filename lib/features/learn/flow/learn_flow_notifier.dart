@@ -18,6 +18,9 @@ import '../../../core/story/word_grouping.dart' show wordsToLearn;
 import '../../words/words_notifier.dart';
 import '../session/leitner.dart';
 import '../session/self_check.dart';
+import '../srs/srs_config.dart';
+import '../srs/srs_review.dart';
+import '../srs/srs_status.dart' show learningDayStart;
 import 'flow_stories.dart';
 import 'flow_words.dart';
 import 'grammar_rules.dart';
@@ -414,7 +417,7 @@ class LearnFlow extends _$LearnFlow {
   StorySlots? _slots;
   StoryFollow? _follow;
   final _watches = <StreamSubscription<void>>[];
-  final Map<String, int> _beforeBox = {};
+  final Map<String, int> _beforeStatus = {};
   Future<void> _writes = Future.value();
   LearnerProfile _profile = const LearnerProfile();
   LearnerProfileStore? _store;
@@ -450,7 +453,10 @@ class LearnFlow extends _$LearnFlow {
     // Pressing Learn puts the collection in "Learning now" (learning-progress).
     unawaited(ref.read(learningNowProvider.notifier).markStarted(collectionId));
     final now = ref.read(learnFlowClockProvider)();
-    final words = cardWords(wordsToLearn(collection));
+    final words = cardWords([
+      for (final w in wordsToLearn(collection))
+        if (!isMastered(boxOf(collection.boxes, w))) w
+    ]);
     final boxes = {for (final w in words) w.rowId: boxOf(collection.boxes, w)?.copy()};
     // The exercises need no warm-up, cards or stories: they open at once
     // (owner 2026-11-25). Talk with AI keeps all of them.
@@ -721,10 +727,18 @@ class LearnFlow extends _$LearnFlow {
   /// words from other collections in learning ([_reviewWords]), shuffled in
   /// among them, become the card words and the exercises' words.
   Future<void> _startExercises(WordCollection collection) async {
-    final pool = wordsToLearn(collection);
+    // A mastered word is out of every queue (fsrs-statuses).
+    final pool = [
+      for (final w in wordsToLearn(collection))
+        if (!isMastered(boxOf(collection.boxes, w))) w
+    ];
     final now = ref.read(learnFlowClockProvider)();
     final random = ref.read(learnFlowRandomProvider);
-    final own = pickSessionWords(pool, collection.boxes, sessionWordCount(pool.length, state.share), now, random);
+    final store = await ref.read(collectionStoreProvider.future);
+    final newToday = await store.newWordsSince(learningDayStart(now));
+    if (_gone) return;
+    final own = pickSessionWords(pool, collection.boxes, sessionWordCount(pool.length, state.share), now, random,
+        newLeft: const SrsConfig().newWordsPerDay - newToday);
     final reviews = await _reviewWords(
       reviewWordCount(collectionSize(pool.length), random),
       {for (final w in pool) w.rowId},
@@ -769,10 +783,7 @@ class LearnFlow extends _$LearnFlow {
           due.add((row: w, box: box, collection: c));
         }
       }
-      due.sort((a, b) {
-        final byBox = a.box.box.compareTo(b.box.box);
-        return byBox != 0 ? byBox : a.box.dueAt.compareTo(b.box.dueAt);
-      });
+      due.sort((a, b) => a.box.dueAt.compareTo(b.box.dueAt));
       final out = <({WordPair row, WordBox box, WordCollection collection})>[];
       final seen = {...taken};
       for (final d in due) {
@@ -794,7 +805,7 @@ class LearnFlow extends _$LearnFlow {
     final now = ref.read(learnFlowClockProvider)();
     final before = state.boxes[row.rowId];
     final after = rateBox(row, before, rating, now, side: side);
-    _beforeBox.putIfAbsent(row.rowId, () => before?.box ?? 0);
+    _beforeStatus.putIfAbsent(row.rowId, () => statusOf(before).index);
     _set(state.copyWith(
       boxes: {...state.boxes, row.rowId: after},
       ratings: {...state.ratings, row.rowId: rating},
@@ -817,7 +828,7 @@ class LearnFlow extends _$LearnFlow {
     final before = state.boxes[row.rowId];
     final side = nextSide(before);
     final after = rateBox(row, before, rating, now, side: side);
-    _beforeBox.putIfAbsent(row.rowId, () => before?.box ?? 0);
+    _beforeStatus.putIfAbsent(row.rowId, () => statusOf(before).index);
     _set(state.copyWith(
       cardsDone: state.cardsDone + 1,
       boxes: {...state.boxes, row.rowId: after},
@@ -840,14 +851,14 @@ class LearnFlow extends _$LearnFlow {
 
   Future<void> _write(WordPair row, SelfRating rating, DateTime now, String side, {String? home}) async {
     final store = await ref.read(collectionStoreProvider.future);
-    await store.update(home ?? collectionId, (c) {
-      final stored = boxOf(c.boxes, row);
-      final box = rateBox(row, stored, rating, now, side: side);
+    await store.updateWithLogs(home ?? collectionId, (c) {
+      final r = rateRow(row, boxOf(c.boxes, row), rating, now, side: side);
       c.boxes = [
         for (final b in c.boxes)
           if (b.rowId != row.rowId) b,
-        box,
+        r.box,
       ];
+      return [r.log];
     });
   }
 
@@ -1050,8 +1061,8 @@ class LearnFlow extends _$LearnFlow {
     final local = now.toLocal();
     final tomorrow = DateTime(local.year, local.month, local.day + 1, 12);
     final up = <String>[], down = <String>[];
-    for (final e in _beforeBox.entries) {
-      final after = state.boxes[e.key]?.box ?? 0;
+    for (final e in _beforeStatus.entries) {
+      final after = statusOf(state.boxes[e.key]).index;
       if (after > e.value) up.add(e.key);
       if (after < e.value) down.add(e.key);
     }

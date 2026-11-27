@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_vocabulary_app/core/models/collection_folder.dart';
 import 'package:flutter_vocabulary_app/core/models/word_box.dart';
+import 'package:flutter_vocabulary_app/core/models/word_status.dart';
 import 'package:flutter_vocabulary_app/core/models/word_collection.dart';
 import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
@@ -33,6 +34,17 @@ WordBox _box(String rowId, int box, {String rating = '', int dueInDays = 3}) => 
   ..word = 'w$rowId'
   ..box = box
   ..lastRating = rating
+  ..dueAt = DateTime(2026, 11, 26 + dueInDays);
+
+/// A box on FSRS with [status] cached (fsrs-statuses).
+WordBox _fsrs(String rowId, WordStatus status, {int dueInDays = 3}) => WordBox()
+  ..rowId = rowId
+  ..word = 'w$rowId'
+  ..reps = 3
+  ..fsrsState = 2
+  ..historyAt = [_now.toUtc()]
+  ..historyRatings = [4]
+  ..status = status
   ..dueAt = DateTime(2026, 11, 26 + dueInDays);
 
 WordCollection _collection(String id, int words, List<WordBox> boxes, {String? folderId, String? name}) =>
@@ -68,10 +80,14 @@ void main() {
       expect(isKnown(_box('a', 2)), isTrue);
     });
 
-    test('known very well: Easy and box 2 or higher', () {
-      expect(isKnownWell(_box('a', 1, rating: 'easy')), isFalse, reason: 'first Easy only reaches box 1');
-      expect(isKnownWell(_box('a', 2, rating: 'easy')), isTrue);
-      expect(isKnownWell(_box('a', 5, rating: 'medium')), isFalse);
+    test('known: Learned, Fully learned or Mastered; very well: Fully learned or Mastered (fsrs-statuses)', () {
+      expect(isKnown(_fsrs('a', WordStatus.newWord)), isFalse);
+      expect(isKnown(_fsrs('a', WordStatus.notLearned)), isFalse);
+      expect(isKnown(_fsrs('a', WordStatus.learned)), isTrue);
+      expect(isKnownWell(_fsrs('a', WordStatus.learned)), isFalse);
+      expect(isKnownWell(_fsrs('a', WordStatus.fullyLearned)), isTrue);
+      expect(isKnownWell(_fsrs('a', WordStatus.mastered)), isTrue);
+      expect(isKnownWell(_box('a', 5, rating: 'easy')), isFalse, reason: 'an old box starts as Learned at most');
     });
 
     test('rateBox and applySession keep the last rating', () {
@@ -86,7 +102,6 @@ void main() {
       expect(clean.boxes.single.lastRating, 'medium');
       final missed = applySession([before], {row: WordOutcome.missed}, _now);
       expect(missed.boxes.single.lastRating, 'dontRemember');
-      expect(missed.boxes.single.box, 3, reason: 'an unrated flag keeps the box');
       expect(before.lastRating, '', reason: 'the input is not changed');
       final hinted = applySession([before], {row: WordOutcome.hinted}, _now);
       expect(hinted.boxes.single.lastRating, 'hard');
@@ -101,7 +116,7 @@ void main() {
 
     test('a collection counts known, very well and due today among its words to learn', () {
       final c = _collection('c', 5, [
-        _box('c0', 2, rating: 'easy'),
+        _fsrs('c0', WordStatus.fullyLearned),
         _box('c1', 1, rating: 'medium', dueInDays: 0),
         _box('c2', 1, rating: 'dontRemember', dueInDays: -1),
         _box('c3', 3),
@@ -218,7 +233,7 @@ void main() {
     });
 
     testWidgets('a collection page shows its name, sentences and Learn', (tester) async {
-      final c = _collection('c1', 4, [_box('c10', 2, rating: 'easy')..word = 'wc10'], name: 'Office small talk');
+      final c = _collection('c1', 4, [_fsrs('c10', WordStatus.fullyLearned)..word = 'wc10'], name: 'Office small talk');
       await tester.pumpWidget(app(const CollectionProgressScreen(collectionId: 'c1'), (collections: [c], folders: [])));
       await tester.pump();
       expect(find.text('Office small talk'), findsOneWidget);

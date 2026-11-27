@@ -55,6 +55,9 @@ dependencies:
   audioplayers: 6.8.1
   # Reads PDFs for words-from-pdf (owner, 2026-11-20). Pinned: 3.x needs Flutter 3.50.
   pdfrx: 2.11.0
+  # FSRS scheduler, pinned (fsrs-statuses, owner 2026-11-27). Reached only
+  # through lib/features/learn/srs/srs_scheduler.dart.
+  fsrs: 2.0.1
 
 dev_dependencies:
   flutter_test:

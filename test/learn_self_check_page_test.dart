@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flutter_vocabulary_app/core/models/review_log.dart';
 import 'package:flutter_vocabulary_app/core/models/word_collection.dart';
 import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
@@ -41,6 +42,13 @@ class _Store implements CollectionStore {
 
   @override
   Future<WordCollection?> byId(String collectionId) async => collection;
+
+  @override
+  Future<bool> updateWithLogs(String collectionId, List<ReviewLog> Function(WordCollection) change) =>
+      update(collectionId, (c) => change(c));
+
+  @override
+  Future<int> newWordsSince(DateTime start) async => 0;
 
   @override
   Future<bool> update(String collectionId, void Function(WordCollection) change) async {

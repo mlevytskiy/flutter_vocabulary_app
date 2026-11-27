@@ -302,15 +302,16 @@ void main() {
 
     await talk.rateQuiz(SelfRating.hard);
     final shore = (await store.byId(id))!.boxes.singleWhere((b) => b.rowId == 'q1');
-    expect(shore.box, 2, reason: 'Hard: one box down, saved before the talk ends');
+    expect(shore.historyRatings, [3, 2], reason: 'the old box moved to FSRS, then Hard, saved before the talk ends');
     expect(shore.lastCheckSide, 'uk');
-    expect(shore.dueAt, DateTime(2026, 10, 30 + intervalDays(2)));
+    expect(shore.dueAt.isAfter(DateTime(2026, 10, 30, 10)), isTrue);
+    expect((await store.reviewLogsOf(id, 'q1')).last.rating, 2, reason: 'its log is written with it');
     expect(c.read(talkProvider(id, learnFlow: true)).openQuiz, isNull);
 
     await talk.finish();
     expect(flow.recorded!['q1'], DialogWordResult.missed);
     final after = (await store.byId(id))!.boxes;
-    expect([for (final b in after) (b.rowId, b.box)], [('q1', 2)], reason: 'the end moves no box');
+    expect([for (final b in after) (b.rowId, b.reps)], [('q1', 2)], reason: 'the end reviews nothing more');
   });
 
   test('learn-warm-up-v2 AC-09: the grammar rule goes with the start and every reply; none without it', () async {

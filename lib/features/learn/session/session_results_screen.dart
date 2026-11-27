@@ -11,6 +11,8 @@ import '../../../router/routes.dart';
 import '../flow/flow_result.dart';
 import '../flow/flow_stories.dart';
 import '../flow/learn_flow_notifier.dart';
+import '../srs/srs_review.dart' show statusOf;
+import '../srs/srs_status.dart' show statusName;
 import 'leitner.dart';
 import 'self_check.dart';
 import 'session_result.dart';
@@ -52,7 +54,7 @@ class SessionResultsScreen extends ConsumerWidget {
     final style = theme.textTheme.bodySmall;
     final rating = m.rating;
     if (rating == null) {
-      return Text('not checked, box kept', key: ValueKey('rating-${m.rowId}'), style: style);
+      return Text('not checked', key: ValueKey('rating-${m.rowId}'), style: style);
     }
     final (name, color) = switch (rating) {
       SelfRating.dontRemember => ("I don't remember", decor.rateForgot),
@@ -64,7 +66,7 @@ class SessionResultsScreen extends ConsumerWidget {
       key: ValueKey('rating-${m.rowId}'),
       TextSpan(children: [
         TextSpan(text: name, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
-        TextSpan(text: ' · box ${m.before?.box ?? 0} → ${m.after?.box ?? 0}'),
+        TextSpan(text: ' · ${statusName(statusOf(m.before))} → ${statusName(statusOf(m.after))}'),
       ]),
       style: style,
     );

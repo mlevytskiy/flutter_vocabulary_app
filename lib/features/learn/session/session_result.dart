@@ -92,13 +92,14 @@ Future<SessionResult> finishSession({
   if (id == null) return result(applySession(const [], outcomes, at, ratings: ratings).moves, false);
   final before = await store.byId(id);
   List<SessionMove>? moves;
-  final written = await store.update(id, (c) {
+  final written = await store.updateWithLogs(id, (c) {
     final r = applySession(c.boxes, outcomes, at, ratings: ratings, liveRowIds: {
       for (final w in c.words)
         if (w.rowId.isNotEmpty) w.rowId
     });
     c.boxes = r.boxes;
     moves = r.moves;
+    return r.logs;
   });
   if (written && moves != null) return result(moves!, true);
   return result(applySession(before?.boxes ?? const [], outcomes, at, ratings: ratings).moves, false);

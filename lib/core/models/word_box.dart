@@ -1,8 +1,13 @@
 import 'package:isar_community/isar.dart';
 
+import 'word_status.dart';
+
 part 'word_box.g.dart';
 
-/// One word's Leitner box (learn-redesign, ADR-0001). Embedded inside
+/// One word's learning record (learn-redesign, ADR-0001; since
+/// fsrs-statuses, owner 2026-11-27, its FSRS card, status and review
+/// history; the Leitner fields [box] and [lastUpDay] are only read to move an
+/// old box to FSRS). Embedded inside
 /// `WordCollection.boxes`, one per word row of one collection, written only
 /// through `CollectionStore.update` — `put` keeps the stored ones (ADR-0002).
 /// A box belongs to a row only while both [rowId] and [word] still match it;
@@ -36,6 +41,44 @@ class WordBox {
   /// one and `dontRemember` for a missed one.
   String lastRating = '';
 
+  // ---- FSRS card (fsrs-statuses) ----
+
+  /// 0 new, 1 learning, 2 review, 3 relearning.
+  int fsrsState = 0;
+
+  /// The learning or relearning step; -1 for none (review state).
+  int step = -1;
+
+  /// FSRS stability in days; 0 before the first review.
+  double stability = 0;
+
+  /// FSRS difficulty 1–10; 0 before the first review.
+  double difficulty = 0;
+
+  /// Reviews so far; 0 marks a box written before FSRS (moved on read).
+  int reps = 0;
+
+  /// Times a review-state word was answered I don't remember.
+  int lapses = 0;
+
+  /// The last review, UTC.
+  DateTime? lastReviewAt;
+
+  /// The cached status (`computeStatus`).
+  @Enumerated(EnumType.name)
+  WordStatus status = WordStatus.newWord;
+
+  /// The first time the word became fully learned.
+  DateTime? fullyLearnedAt;
+
+  /// When the word became mastered; never cleared but by Study again.
+  DateTime? masteredAt;
+
+  /// The word's review history (UTC times and FSRS ratings 1–4, oldest
+  /// first), mirrored from its `ReviewLog`s so the status rules stay pure.
+  List<DateTime> historyAt = [];
+  List<int> historyRatings = [];
+
   WordBox();
 
   WordBox copy() => WordBox()
@@ -45,7 +88,22 @@ class WordBox {
     ..dueAt = dueAt
     ..lastUpDay = lastUpDay
     ..lastCheckSide = lastCheckSide
-    ..lastRating = lastRating;
+    ..lastRating = lastRating
+    ..fsrsState = fsrsState
+    ..step = step
+    ..stability = stability
+    ..difficulty = difficulty
+    ..reps = reps
+    ..lapses = lapses
+    ..lastReviewAt = lastReviewAt
+    ..status = status
+    ..fullyLearnedAt = fullyLearnedAt
+    ..masteredAt = masteredAt
+    ..historyAt = [...historyAt]
+    ..historyRatings = [...historyRatings];
+
+  static DateTime? _time(Object? v) =>
+      v is String ? DateTime.tryParse(v)?.toUtc() : null;
 
   factory WordBox.fromJson(Map<String, dynamic> json) => WordBox()
     ..rowId = json['rowId'] as String? ?? ''
@@ -54,7 +112,22 @@ class WordBox {
     ..dueAt = DateTime.parse(json['dueAt'] as String? ?? '1970-01-01')
     ..lastUpDay = json['lastUpDay'] as String? ?? ''
     ..lastCheckSide = json['lastCheckSide'] as String? ?? ''
-    ..lastRating = json['lastRating'] as String? ?? '';
+    ..lastRating = json['lastRating'] as String? ?? ''
+    ..fsrsState = json['fsrsState'] as int? ?? 0
+    ..step = json['step'] as int? ?? -1
+    ..stability = (json['stability'] as num?)?.toDouble() ?? 0
+    ..difficulty = (json['difficulty'] as num?)?.toDouble() ?? 0
+    ..reps = json['reps'] as int? ?? 0
+    ..lapses = json['lapses'] as int? ?? 0
+    ..lastReviewAt = _time(json['lastReviewAt'])
+    ..status = WordStatus.values.asNameMap()[json['status']] ?? WordStatus.newWord
+    ..fullyLearnedAt = _time(json['fullyLearnedAt'])
+    ..masteredAt = _time(json['masteredAt'])
+    ..historyAt = [
+      for (final t in (json['historyAt'] as List<dynamic>? ?? const []))
+        if (_time(t) case final d?) d
+    ]
+    ..historyRatings = [...?(json['historyRatings'] as List<dynamic>?)?.cast<int>()];
 
   Map<String, dynamic> toJson() => {
         'rowId': rowId,
@@ -64,5 +137,17 @@ class WordBox {
         'lastUpDay': lastUpDay,
         'lastCheckSide': lastCheckSide,
         'lastRating': lastRating,
+        'fsrsState': fsrsState,
+        'step': step,
+        'stability': stability,
+        'difficulty': difficulty,
+        'reps': reps,
+        'lapses': lapses,
+        if (lastReviewAt != null) 'lastReviewAt': lastReviewAt!.toUtc().toIso8601String(),
+        'status': status.name,
+        if (fullyLearnedAt != null) 'fullyLearnedAt': fullyLearnedAt!.toUtc().toIso8601String(),
+        if (masteredAt != null) 'masteredAt': masteredAt!.toUtc().toIso8601String(),
+        'historyAt': [for (final t in historyAt) t.toUtc().toIso8601String()],
+        'historyRatings': historyRatings,
       };
 }

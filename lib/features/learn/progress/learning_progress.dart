@@ -4,25 +4,25 @@ import '../../../core/models/collection_folder.dart';
 import '../../../core/models/word_box.dart';
 import '../../../core/models/word_collection.dart';
 import '../../../core/story/word_grouping.dart' show wordsToLearn;
+import '../../../core/models/word_status.dart';
 import '../session/leitner.dart';
+import '../srs/srs_review.dart' show statusOf;
 
 /// The pure progress rules of learning-progress (spec §1, owner 2026-11-26).
 /// Nothing here touches the store.
 
-/// A word is known when its last rating was Medium or Easy; a box written
-/// before `lastRating` existed ('') counts as known from box 2 on.
-bool isKnown(WordBox? box) {
-  if (box == null) return false;
-  return switch (box.lastRating) {
-    'medium' || 'easy' => true,
-    '' => box.box >= 2,
-    _ => false,
-  };
-}
+/// A word is known (learned) when its status is Learned, Fully learned or
+/// Mastered (fsrs-statuses spec §7).
+bool isKnown(WordBox? box) => switch (statusOf(box)) {
+      WordStatus.learned || WordStatus.fullyLearned || WordStatus.mastered => true,
+      _ => false,
+    };
 
-/// A word is known very well when its last rating was Easy and it reached box
-/// 2 or higher: it came back after a pause and was known at once.
-bool isKnownWell(WordBox? box) => box != null && box.lastRating == 'easy' && box.box >= 2;
+/// A word is known very well when its status is Fully learned or Mastered.
+bool isKnownWell(WordBox? box) => switch (statusOf(box)) {
+      WordStatus.fullyLearned || WordStatus.mastered => true,
+      _ => false,
+    };
 
 /// The progress of a set of words: [total] words to learn, [known] of them
 /// known, [knownWell] of those known very well, [dueToday] due by today, and

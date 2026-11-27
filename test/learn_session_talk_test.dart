@@ -472,14 +472,14 @@ void main() {
 
       final stored = (await store.byId(id))!;
       final boxes = {for (final b in stored.boxes) b.rowId: b};
-      expect(boxes['r1']!.box, 1);
-      expect(boxes.containsKey('r2'), isFalse, reason: 'hinted, never rated: a new word keeps no box (AC-09)');
+      expect(boxes['r1']!.historyRatings, [3], reason: 'clean: reviewed as Medium');
+      expect(boxes['r2']!.historyRatings, [2], reason: 'hinted, never rated: reviewed as Hard (fsrs-statuses)');
       expect(boxes['r3']!.box, 3); // never used: box and next review kept
       expect(boxes['r3']!.dueAt, DateTime(2026, 10, 23));
 
       // A second Done writes nothing more.
       await talk.finish();
-      expect((await store.byId(id))!.boxes.length, 2);
+      expect((await store.byId(id))!.boxes.length, 3);
     });
 
     /// A talk on shore, tide, fog, gale, harbour whose quick check is
@@ -549,12 +549,13 @@ void main() {
       expect(s.spokenQuizItem, isNull);
       expect(s.quizzes.single.quiz!.wrongRows, {'r2'});
 
-      // Ended before rating: unrated, the box is kept (AC-09).
+      // Ended before rating: unrated, a miss is reviewed as I don't remember
+      // (fsrs-statuses).
       await talk.finish();
       final states = {for (final m in c.read(lastSessionResultProvider)!.moves) m.word: m.state};
       expect(states['shore'], WordState.knownWell, reason: 'right in the quiz counts as a use');
       expect(states['tide'], WordState.isNew, reason: 'wrong in the quiz counts as a miss');
-      expect((await store.byId(id))!.boxes.where((b) => b.rowId == 'r2'), isEmpty);
+      expect((await store.byId(id))!.boxes.singleWhere((b) => b.rowId == 'r2').historyRatings, [1]);
     });
 
     test('a self-check rating in the quick check moves the box at Done by the card rules (AC-11)', () async {
@@ -571,9 +572,9 @@ void main() {
       final move = c.read(lastSessionResultProvider)!.moves.firstWhere((m) => m.word == 'tide');
       expect(move.rating, SelfRating.easy);
       final tide = (await store.byId(id))!.boxes.firstWhere((b) => b.rowId == 'r2');
-      expect(tide.box, 3, reason: 'Easy after a mistake counts as Medium');
+      expect(tide.historyRatings.last, 3, reason: 'Easy after a mistake counts as Medium');
       expect(tide.lastCheckSide, 'en');
-      expect(tide.dueAt, DateTime(2026, 10, 23 + intervalDays(3)));
+      expect(tide.dueAt.isAfter(now), isTrue);
     });
 
     test('a word used only after its hint gets a self-check step too', () async {
@@ -728,7 +729,7 @@ void main() {
       expect(stored.firstWhere((b) => b.rowId == c.words[1].rowId).lastCheckSide, 'uk');
     });
 
-    test('a flagged word without a rating keeps its box (self-check-cards AC-09)', () async {
+    test('a flagged word without a rating is reviewed as I don\'t remember (fsrs-statuses)', () async {
       final id = await newCollection(['walk']);
       final c = (await store.byId(id))!;
       final result = await finishSession(
@@ -741,7 +742,7 @@ void main() {
       expect(result.written, isTrue);
       expect(result.moves.single.state, WordState.isNew);
       expect(result.moves.single.rating, isNull);
-      expect((await store.byId(id))!.boxes, isEmpty);
+      expect((await store.byId(id))!.boxes.single.historyRatings, [1]);
     });
 
     test('an erased collection gives the moves with written = false', () async {

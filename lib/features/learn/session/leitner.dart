@@ -1,5 +1,7 @@
 import '../../../core/models/word_box.dart';
 import '../../../core/models/word_pair.dart';
+import '../../../core/models/review_log.dart';
+import '../srs/srs_review.dart';
 import 'self_check.dart';
 
 /// The pure Leitner rules of a learning session or a talk (learn-redesign
@@ -21,10 +23,11 @@ WordBox? boxOf(List<WordBox> boxes, WordPair row) {
   return null;
 }
 
-/// Whether [box] is due at [now], by local calendar day: due when its
-/// `dueAt` falls on today or earlier. A new word (no box) is never due.
-bool isDue(WordBox? box, DateTime now) =>
-    box != null && !_day(box.dueAt).isAfter(_day(now));
+/// Whether [box] is due at [now] (fsrs-statuses spec §6, `isDueBox`): a
+/// review-state word by the end of the learning day (04:00), a word in its
+/// learning steps once its time passed; a new word (no box) or a mastered
+/// one never.
+bool isDue(WordBox? box, DateTime now) => isDueBox(box, now);
 
 /// Days until the next review for Leitner box 1–5: 1, 2, 4, 8, 16 (AC-13).
 int intervalDays(int box) => 1 << (box.clamp(1, 5) - 1);
@@ -78,34 +81,31 @@ class SessionMove {
 }
 
 /// Moves the boxes of a finished session (AC-13; self-check-cards AC-01,
-/// AC-05 – AC-10) and returns the new box list with one [SessionMove] per word
-/// in [outcomes]. Never changes its inputs.
+/// AC-05 – AC-10; FSRS since fsrs-statuses) and returns the new box list, the
+/// review logs to write with it (their `collectionId` left for the caller)
+/// and one [SessionMove] per word in [outcomes]. Never changes its inputs.
 ///
-/// A clean word moves up one box (a new word to box 1, box 5 stays 5) unless
-/// it already moved up today, then it keeps its box; the next review is the
-/// start of today plus [intervalDays] (AC-08). A flagged word (missed or
-/// hinted) does not move by its flag: with a rating in [ratings] it moves by
-/// [rateBox] from its box before the session, Easy counting as Medium when the
-/// flag came from a mistake (AC-05 – AC-07), and stores the card's side;
-/// without a rating it keeps its box and next review (AC-09). An unused word
-/// keeps its box and next review. Ratings of unflagged words are ignored. A
-/// row whose English word changed loses its old box and counts as new (AC-15).
-/// Boxes of words not in [outcomes] stay as they are, except that, when
-/// [liveRowIds] is given, boxes of rows no longer in it are dropped.
-({List<WordBox> boxes, List<SessionMove> moves}) applySession(
+/// Every used word is reviewed once by FSRS: a clean word as Medium, a
+/// flagged word by its self-check rating in [ratings] (Easy counting as
+/// Medium after a mistake), and a flagged word never rated as I don't
+/// remember (a mistake) or Hard (a hint). An unused word keeps its box.
+/// Ratings of unflagged words are ignored. A row whose English word changed
+/// loses its old box and counts as new (AC-15). Boxes of words not in
+/// [outcomes] stay as they are, except that, when [liveRowIds] is given,
+/// boxes of rows no longer in it are dropped.
+({List<WordBox> boxes, List<SessionMove> moves, List<ReviewLog> logs}) applySession(
   List<WordBox> boxes,
   Map<WordPair, WordOutcome> outcomes,
   DateTime now, {
   Map<WordPair, WordRating> ratings = const {},
   Set<String>? liveRowIds,
 }) {
-  final today = _day(now);
-  final todayKey = _dayKey(today);
   final result = [
     for (final box in boxes)
       if (liveRowIds == null || liveRowIds.contains(box.rowId)) box.copy(),
   ];
   final moves = <SessionMove>[];
+  final logs = <ReviewLog>[];
 
   outcomes.forEach((row, outcome) {
     final before = boxOf(result, row)?.copy();
@@ -123,64 +123,28 @@ class SessionMove {
     final flagged = isFlagged(outcome);
     final flagState = before == null ? WordState.isNew : WordState.shaky;
     final rated = flagged ? ratings[row] : null;
-    if (flagged && rated == null) {
-      // Flagged, never rated: box and next review kept (AC-09); its last
-      // rating says how it went (learning-progress: a mistake counts as
-      // I don't remember, a hint as Hard).
-      final stored = boxOf(result, row);
-      if (stored != null) {
-        stored.lastRating = outcome == WordOutcome.missed ? 'dontRemember' : 'hard';
-      }
-      moves.add(SessionMove(
-        rowId: row.rowId,
-        word: row.word,
-        state: flagState,
-        before: before,
-        after: before?.copy(),
-      ));
-      return;
-    }
-
-    final WordBox after;
-    if (rated != null) {
-      after = rateBox(row, before, rated.rating, now,
-          side: rated.side, afterMistake: outcome == WordOutcome.missed);
-    } else {
-      final int box;
-      var lastUpDay = before?.lastUpDay ?? '';
-      if (before != null && before.lastUpDay == todayKey) {
-        box = before.box;
-      } else {
-        box = before == null ? 1 : (before.box + 1).clamp(1, 5);
-        lastUpDay = todayKey;
-      }
-      after = WordBox()
-        ..rowId = row.rowId
-        ..word = boxKey(row.word)
-        ..box = box
-        ..dueAt =
-            DateTime(today.year, today.month, today.day + intervalDays(box))
-        ..lastUpDay = lastUpDay
-        ..lastCheckSide = before?.lastCheckSide ?? ''
-        // A clean word counts as Medium (learning-progress).
-        ..lastRating = 'medium';
-    }
+    final SelfRating rating = !flagged
+        ? SelfRating.medium
+        : rated?.rating ?? (outcome == WordOutcome.missed ? SelfRating.dontRemember : SelfRating.hard);
+    final r = rateRow(row, before, rating, now,
+        side: rated?.side ?? before?.lastCheckSide ?? '', afterMistake: outcome == WordOutcome.missed);
+    logs.add(r.log);
 
     // One box per row: a box left by an edited English word is replaced.
     result
       ..removeWhere((b) => b.rowId == row.rowId)
-      ..add(after);
+      ..add(r.box);
     moves.add(SessionMove(
       rowId: row.rowId,
       word: row.word,
       state: flagged ? flagState : WordState.knownWell,
       before: before,
-      after: after.copy(),
+      after: r.box.copy(),
       rating: rated?.rating,
     ));
   });
 
-  return (boxes: result, moves: moves);
+  return (boxes: result, moves: moves, logs: logs);
 }
 
 /// The results screen's next review (AC-12): "today", "tomorrow" or
@@ -199,7 +163,3 @@ DateTime _day(DateTime t) {
   final local = t.toLocal();
   return DateTime(local.year, local.month, local.day);
 }
-
-String _dayKey(DateTime day) => '${day.year.toString().padLeft(4, '0')}-'
-    '${day.month.toString().padLeft(2, '0')}-'
-    '${day.day.toString().padLeft(2, '0')}';

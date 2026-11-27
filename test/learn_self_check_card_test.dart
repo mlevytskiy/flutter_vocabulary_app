@@ -88,7 +88,7 @@ void main() {
         expect(find.text('яблуко'), findsNothing);
       });
 
-      testWidgets('captions show the box each rating leads to', (tester) async {
+      testWidgets('captions show the interval each rating leads to (fsrs-statuses)', (tester) async {
         final box = WordBox()
           ..rowId = 'r1'
           ..word = 'apple'
@@ -102,10 +102,8 @@ void main() {
               findsOneWidget,
               reason: r.name);
         }
-        expect(find.text('Box 1'), findsOneWidget); // I don't remember
-        expect(find.text('Box 2'), findsOneWidget); // Hard
-        expect(find.text('Box 3'), findsOneWidget); // Medium
-        expect(find.text('Box 4'), findsOneWidget); // Easy
+        expect(find.text('10 min'), findsOneWidget); // I don't remember: relearning step
+        expect(find.textContaining('Box'), findsNothing);
       });
 
       testWidgets('Easy after a mistake is captioned as Medium',
@@ -116,7 +114,7 @@ void main() {
         expect(
             find.descendant(
                 of: find.byKey(const ValueKey('rate-easy')),
-                matching: find.text('Box 3')),
+                matching: find.text(boxLabel(box, SelfRating.medium, now))),
             findsOneWidget);
       });
 

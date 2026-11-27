@@ -2,6 +2,7 @@ import '../../../core/models/word_collection.dart';
 import '../../../core/models/word_pair.dart';
 import '../../../core/story/word_grouping.dart' show groupWords, wordsToLearn;
 import '../kit/split_rounds.dart';
+import '../srs/srs_review.dart' show isMastered;
 import 'leitner.dart';
 
 /// The pure word picker of a learning session or a talk (learn-redesign
@@ -80,7 +81,11 @@ SessionPick pickSessionWords(
   List<String>? rowIds,
   required DateTime now,
 }) {
-  final learn = wordsToLearn(c);
+  // A mastered word is out of every queue (fsrs-statuses).
+  final learn = [
+    for (final w in wordsToLearn(c))
+      if (!isMastered(boxOf(c.boxes, w))) w
+  ];
   bool due(WordPair w) => isDue(boxOf(c.boxes, w), now);
   bool fresh(WordPair w) => boxOf(c.boxes, w) == null;
 

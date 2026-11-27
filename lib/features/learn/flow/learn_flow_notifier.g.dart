@@ -90,7 +90,7 @@ final class LearnFlowProvider
   }
 }
 
-String _$learnFlowHash() => r'84d399a7db696bb7a7299110250e4c13aebb2216';
+String _$learnFlowHash() => r'f0f9b30ad1dae0099357d6b59788cc9840e77d1f';
 
 /// The Learn flow of one collection (learn-welcome ADR-0001; AC-01, AC-08,
 /// AC-09, AC-13, AC-16): warm-up → cards with story slots → main dialog →

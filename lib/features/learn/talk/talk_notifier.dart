@@ -636,13 +636,14 @@ class Talk extends _$Talk {
       row.rowId: rateBox(row, _boxes[row.rowId], rating, now, side: item.side, afterMistake: item.afterMistake),
     };
     final store = await ref.read(collectionStoreProvider.future);
-    await store.update(_id!, (c) {
-      final box = rateBox(row, boxOf(c.boxes, row), rating, now, side: item.side, afterMistake: item.afterMistake);
+    await store.updateWithLogs(_id!, (c) {
+      final r = rateRow(row, boxOf(c.boxes, row), rating, now, side: item.side, afterMistake: item.afterMistake);
       c.boxes = [
         for (final b in c.boxes)
           if (b.rowId != row.rowId) b,
-        box,
+        r.box,
       ];
+      return [r.log];
     });
     await _finishIfClosed();
   }
