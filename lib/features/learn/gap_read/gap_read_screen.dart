@@ -23,8 +23,10 @@ class GapReadScreen extends ConsumerStatefulWidget {
   static const loadingText = 'Getting your sentences ready…';
   static const failedText = "Couldn't make sentences for your words";
   static const buttonKey = Key('gap-read-button');
-  static const forgotLabel = "I don't remember";
+  static const forgotLabel = 'Please show full sentence';
   static const forgotKey = Key('gap-read-forgot');
+  static const translateLabel = 'Show translation';
+  static const translateKey = Key('gap-read-translate');
   static const recallTitle = 'Recall';
 
   @override
@@ -52,6 +54,7 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
     final recall = s.phase == GapReadPhase.recall;
     final inProgress = s.phase == GapReadPhase.gaps || s.phase == GapReadPhase.reading || recall;
     final reads = s.plan?.reads.length ?? 0;
+    final readSentence = s.phase == GapReadPhase.reading ? s.plan!.reads[s.readIndex].sentence : null;
     final counter = recall ? '${s.recallDone + 1} of ${s.recallTotal}' : '${s.page} of ${s.pages}';
     final theme = Theme.of(context);
 
@@ -109,20 +112,24 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
                     card: s.plan!.reads[s.readIndex],
                     forgotten: s.forgotten.contains(s.readIndex),
                     areaKey: _readArea,
+                    onDragAway: notifier.forget,
+                    translation: s.translations[readSentence],
+                    translating: s.translating.contains(readSentence),
+                    translationFailed: s.translationFailed.contains(readSentence),
                   ),
                 ),
               ),
             ),
-            // The squirrel hides with its sheet (owner 2026-11-25).
+            // The squirrel hides with its sheet (owner 2026-11-25); the
+            // translation goes under the sentence (owner 2026-11-27). Side
+            // by side, stacked when the two labels do not fit.
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: SizedBox(
-                height: 48,
-                child: OutlinedButton(
-                  key: GapReadScreen.forgotKey,
-                  onPressed: s.forgotten.contains(s.readIndex) ? null : notifier.forget,
-                  child: const Text(GapReadScreen.forgotLabel),
-                ),
+              child: _ReadButtons(
+                onForgot: s.forgotten.contains(s.readIndex) ? null : notifier.forget,
+                onTranslate: s.translations.containsKey(readSentence) || s.translating.contains(readSentence)
+                    ? null
+                    : notifier.translateRead,
               ),
             ),
             _BottomButton(
@@ -163,6 +170,58 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
         body: SafeArea(top: false, child: body),
       ),
     );
+  }
+}
+
+/// "Please show full sentence" and "Show translation": two outlined buttons
+/// of one size side by side, one above the other on a narrow phone.
+class _ReadButtons extends StatelessWidget {
+  const _ReadButtons({required this.onForgot, required this.onTranslate});
+
+  final VoidCallback? onForgot;
+  final VoidCallback? onTranslate;
+
+  /// The space between the buttons, and an outlined button's own padding
+  /// (24 on each side).
+  static const _gap = 8.0, _padding = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(Key key, String label, VoidCallback? onPressed) => SizedBox(
+          height: 48,
+          child: OutlinedButton(key: key, onPressed: onPressed, child: Text(label, maxLines: 1, softWrap: false)),
+        );
+    final forgot = button(GapReadScreen.forgotKey, GapReadScreen.forgotLabel, onForgot);
+    final translate = button(GapReadScreen.translateKey, GapReadScreen.translateLabel, onTranslate);
+    final style = Theme.of(context).textTheme.labelLarge;
+    final scaler = MediaQuery.textScalerOf(context);
+    double widthOf(String label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    return LayoutBuilder(builder: (context, box) {
+      final half = (box.maxWidth - _gap) / 2;
+      final fits = widthOf(GapReadScreen.forgotLabel) + _padding <= half &&
+          widthOf(GapReadScreen.translateLabel) + _padding <= half;
+      if (!fits) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [forgot, const SizedBox(height: _gap), translate],
+        );
+      }
+      return Row(children: [
+        Expanded(child: forgot),
+        const SizedBox(width: _gap),
+        Expanded(child: translate),
+      ]);
+    });
   }
 }
 

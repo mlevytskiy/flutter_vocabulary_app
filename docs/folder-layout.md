@@ -378,7 +378,8 @@ lib/
                                       gap_read_plan.dart (pure: sentences, shared gaps, bank, read-card covers),
                                       gap_read_notifier.dart (GapRead; AI sentences stored as contexts;
                                       recordDialog(byExercises)), gap_read_screen.dart (GapReadRoute), gap_card.dart,
-                                      word_bank.dart, read_card.dart, paper_cover.dart (OverlayPortal sheet + helper);
+                                      word_bank.dart, read_card.dart, paper_cover.dart (OverlayPortal sheet + helper),
+                                      paper_drag.dart (pure: drag physics of the sheet, squirrel drag 2026-11-27);
                                       the choice: entry/learn_practice_section.dart, learnPracticeProvider
                                       learn-session (owner 2026-11-26): rounds of 3 words, then recall cards;
                                       recall_queue.dart (pure: forgotten back 3 cards later, Hard once at the end),
