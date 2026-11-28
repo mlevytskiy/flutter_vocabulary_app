@@ -20,11 +20,13 @@ import 'package:flutter_vocabulary_app/features/learn/flow/learn_flow_notifier.d
 import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_card.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_notifier.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_plan.dart';
+import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_prep.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/gap_read_screen.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/paper_cover.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/paper_drag.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/read_card.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/recall_view.dart';
+import 'package:flutter_vocabulary_app/features/learn/gap_read/translation_dialog.dart';
 import 'package:flutter_vocabulary_app/features/learn/session/self_check.dart';
 import 'package:flutter_vocabulary_app/features/learn/gap_read/word_bank.dart';
 
@@ -51,25 +53,53 @@ class _FakeFlow extends LearnFlow {
   }
 }
 
-/// The AI's sentence for every word asked; or [error].
+/// The AI's sentence for every word asked; or [error]. With [hold] it
+/// answers only once that completes.
 class _Api implements LearnApiService {
   Object? error;
+  Completer<void>? hold;
   final asked = <List<String>>[];
 
   @override
   Future<Map<String, T?>> fetchData<T>(LearnDataKind<T> kind, List<LearnWord> words) async {
     asked.add([for (final w in words) w.rowId]);
+    if (hold != null) await hold!.future;
     if (error != null) throw error!;
     return {
       for (final w in words)
         w.rowId: (sentence: w.word == 'accomplishment'
             ? 'She felt a deep sense of accomplishment after the race.'
-            : 'Try to ${w.word} the noise.') as T,
+            : 'Try to ${w.word} the noise.', form: null) as T,
     };
+  }
+
+  /// What "locate" answers, by rowId; the words it was asked for.
+  Map<String, String?> located = const {};
+  final locateAsked = <List<String>>[];
+
+  @override
+  Future<Map<String, String?>> locateForms(List<LocateWord> words) async {
+    locateAsked.add([for (final w in words) w.rowId]);
+    return {for (final w in words) w.rowId: located[w.rowId]};
   }
 
   @override
   dynamic noSuchMethod(Invocation i) => throw StateError('unexpected: ${i.memberName}');
+}
+
+/// [_Api], but for [rowId] it answers [sentence] with [form].
+class _OtherFormApi extends _Api {
+  _OtherFormApi(this.rowId, this.sentence, {this.form});
+  final String rowId;
+  final String sentence;
+  final String? form;
+
+  @override
+  Future<Map<String, T?>> fetchData<T>(LearnDataKind<T> kind, List<LearnWord> words) async {
+    final out = await super.fetchData(kind, words);
+    if (out.containsKey(rowId)) out[rowId] = (sentence: sentence, form: form) as T;
+    return out;
+  }
 }
 
 /// Google Translate: "uk: " + the sentence; with [fail] it throws, and with
@@ -149,8 +179,9 @@ void main() {
   late _Translate translate;
   setUp(() => translate = _Translate());
 
-  ProviderContainer containerFor(String id, _FakeFlow flow, _Api api) {
+  ProviderContainer containerFor(String id, _FakeFlow flow, _Api api, {Duration? quickWait}) {
     final c = ProviderContainer(overrides: [
+      if (quickWait != null) gapReadQuickWaitProvider.overrideWithValue(quickWait),
       collectionStoreProvider.overrideWith((ref) async => store),
       learnApiServiceProvider.overrideWithValue(api),
       learnFlowProvider(id).overrideWith(() => flow),
@@ -247,6 +278,190 @@ void main() {
       stored = (await store.byId(id))!.words;
     }
     expect(stored.every((w) => w.context.isNotEmpty), isTrue, reason: 'AI sentences kept as contexts');
+  });
+
+  test('a word with no sentence for it still gets a recall card', () async {
+    final c0 = await store.create(keep: true, name: 'Forms');
+    final words = [
+      WordPair(word: 'reduce', translation: 'зменшувати', rowId: 'f0'),
+      WordPair(word: 'drive', translation: 'їхати', rowId: 'f1'),
+      WordPair(word: 'hesitate', translation: 'вагатися', rowId: 'f2'),
+    ];
+    c0.words = words;
+    await store.put(c0);
+    final id = c0.collectionId;
+    // The AI's sentence for drive holds no form of it, and no form is sent.
+    final api = _OtherFormApi('f1', 'She went home late.');
+    final flow = _FakeFlow(setupOf(id, words));
+    final c = containerFor(id, flow, api);
+    c.listen(gapReadProvider(id), (_, __) {}, fireImmediately: true);
+    await settle(c, id);
+    var s = c.read(gapReadProvider(id));
+    expect(s.gaps.map((g) => g.rowId), ['f0', 'f2'], reason: 'drive has no sentence');
+    final n = c.read(gapReadProvider(id).notifier);
+    for (final g in s.gaps) {
+      n.tapGap(g.id);
+      n.tapChip(s.plan!.bank.indexOf(g.answer));
+    }
+    n.check();
+    n.next();
+    for (var i = 0; i < s.plan!.reads.length; i++) {
+      n.next();
+    }
+    s = c.read(gapReadProvider(id));
+    expect(s.phase, GapReadPhase.recall);
+    expect(s.recallTotal, 3, reason: 'every session word shows on a card');
+    final shown = <String>{};
+    for (var i = 0; i < 3; i++) {
+      shown.add(c.read(gapReadProvider(id)).recallWord!.rowId);
+      n.rate(SelfRating.medium);
+    }
+    expect(shown, {'f0', 'f1', 'f2'});
+    expect(flow.rated.map((r) => r.$1).toSet(), {'f0', 'f1', 'f2'});
+  });
+
+  final named = <String, String>{};
+  Future<GapReadState> loaded(List<WordPair> words, _Api api, String name) async {
+    final c0 = await store.create(keep: true, name: name);
+    c0.words = words;
+    await store.put(c0);
+    final id = named[name] = c0.collectionId;
+    final c = containerFor(id, _FakeFlow(setupOf(id, words)), api);
+    c.listen(gapReadProvider(id), (_, __) {}, fireImmediately: true);
+    await settle(c, id);
+    return c.read(gapReadProvider(id));
+  }
+
+  Future<WordPair> storedWord(String name, String rowId, bool Function(WordPair) ready) async {
+    for (var i = 0; i < 50; i++) {
+      final w = (await store.byId(named[name]!))!.words.firstWhere((w) => w.rowId == rowId);
+      if (ready(w)) return w;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    throw StateError('not stored');
+  }
+
+  test('word forms: a stored context with "drove" gaps it; the chip says "drove"; the form is kept', () async {
+    final s = await loaded([
+      WordPair(word: 'drive', translation: 'їхати', rowId: 'd1', context: 'Yesterday she drove home late.'),
+      WordPair(word: 'study', translation: 'вчити', rowId: 'd2', context: 'He studied all night.'),
+      WordPair(word: 'table', translation: 'стіл', rowId: 'd3'),
+    ], _Api(), 'Drove');
+    String answerOf(String rowId) => s.gaps.firstWhere((g) => g.rowId == rowId).answer;
+    expect(answerOf('d1'), 'drove');
+    expect(answerOf('d2'), 'studied');
+    expect(s.plan!.bank, containsAll(['drove', 'studied']));
+    expect((await storedWord('Drove', 'd1', (w) => w.contextForm != null)).contextForm, 'drove');
+  });
+
+  test('word forms: a phrase split by a word ("came it up") is one gap and one chip', () async {
+    final s = await loaded([
+      WordPair(word: 'come up', translation: "з'являтися", rowId: 'p1', context: 'Then he came it up again.'),
+      WordPair(word: 'table', translation: 'стіл', rowId: 'p2'),
+    ], _Api(), 'Split');
+    expect(s.gaps.firstWhere((g) => g.rowId == 'p1').answer, 'came it up');
+    expect(s.plan!.bank, contains('came it up'));
+    expect(s.plan!.bank, isNot(contains('come up')));
+  });
+
+  test('word forms: the stored contextForm says where the gap goes, even where the rules cannot tell', () async {
+    final s = await loaded([
+      // "fetched it over" is no form the rules know for "bring over".
+      WordPair(word: 'bring over', translation: 'приносити', rowId: 'k1', context: 'She fetched it over at noon.')
+        ..contextForm = 'fetched it over',
+      WordPair(word: 'table', translation: 'стіл', rowId: 'k2'),
+    ], _Api(), 'Stored');
+    expect(s.gaps.firstWhere((g) => g.rowId == 'k1').answer, 'fetched it over');
+  });
+
+  test('word forms: an AI sentence with another form is kept with its form, as the context', () async {
+    final s = await loaded([
+      WordPair(word: 'come up', translation: "з'являтися", rowId: 'a1'),
+      WordPair(word: 'table', translation: 'стіл', rowId: 'a2', context: 'Put it on the table.'),
+    ], _OtherFormApi('a1', 'A problem came it up today.', form: 'came it up'), 'AI form');
+    expect(s.gaps.map((g) => g.answer), containsAll(['came it up', 'table']));
+    final w = await storedWord('AI form', 'a1', (w) => w.context.isNotEmpty);
+    expect(w.context, 'A problem came it up today.');
+    expect(w.contextForm, 'came it up');
+  });
+
+  test('word forms: a context the rules cannot read is located by the AI; its form is kept', () async {
+    final api = _Api()..located = {'l1': 'fetched it over'};
+    final s = await loaded([
+      WordPair(word: 'bring over', translation: 'приносити', rowId: 'l1', context: 'She fetched it over at noon.'),
+      WordPair(word: 'table', translation: 'стіл', rowId: 'l2', context: 'Put it on the table.'),
+    ], api, 'Locate');
+    expect(api.locateAsked, [['l1']], reason: 'only the word the rules missed');
+    expect(api.asked, isEmpty, reason: 'no new sentence asked');
+    expect(s.gaps.firstWhere((g) => g.rowId == 'l1').answer, 'fetched it over');
+    final w = await storedWord('Locate', 'l1', (w) => w.contextForm != null);
+    expect(w.contextForm, 'fetched it over');
+    expect(w.context, 'She fetched it over at noon.');
+  });
+
+  test('word forms: a context without the word gets an AI sentence; the context stays', () async {
+    final api = _Api();
+    final s = await loaded([
+      WordPair(word: 'reduce', translation: 'зменшувати', rowId: 'n1', context: 'Nothing about it here.'),
+      WordPair(word: 'table', translation: 'стіл', rowId: 'n2', context: 'Put it on the table.'),
+    ], api, 'No locate');
+    expect(api.locateAsked, [['n1']]);
+    expect(api.asked, [['n1']]);
+    expect(s.gaps.firstWhere((g) => g.rowId == 'n1').answer, 'reduce');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final w = (await store.byId(named['No locate']!))!.words.firstWhere((w) => w.rowId == 'n1');
+    expect(w.context, 'Nothing about it here.');
+    expect(w.contextForm, isNull);
+  });
+
+  test('background: a slow AI does not hold the start; its words join as later rounds', () async {
+    final c0 = await store.create(keep: true, name: 'Slow');
+    final words = [
+      WordPair(word: 'reduce', translation: 'зменшувати', rowId: 's1', context: 'Try to reduce the noise.'),
+      WordPair(word: 'table', translation: 'стіл', rowId: 's2', context: 'Put it on the table.'),
+      WordPair(word: 'hesitate', translation: 'вагатися', rowId: 's3', context: 'Do not hesitate to ask.'),
+      WordPair(word: 'abundant', translation: 'рясний', rowId: 's4'),
+      WordPair(word: 'reluctant', translation: 'неохочий', rowId: 's5'),
+    ];
+    c0.words = words;
+    await store.put(c0);
+    final id = c0.collectionId;
+    final api = _Api()..hold = Completer<void>();
+    final c = containerFor(id, _FakeFlow(setupOf(id, words)), api, quickWait: const Duration(milliseconds: 20));
+    c.listen(gapReadProvider(id), (_, __) {}, fireImmediately: true);
+    await settle(c, id);
+    var s = c.read(gapReadProvider(id));
+    expect(s.phase, GapReadPhase.gaps, reason: 'started without the AI');
+    expect(s.rounds.expand((r) => r.gaps).map((g) => g.rowId).toSet(), {'s1', 's2', 's3'});
+    expect(api.asked, [['s4', 's5']], reason: 'one request for both');
+    api.hold!.complete();
+    for (var i = 0; i < 50 && c.read(gapReadProvider(id)).rounds.length < 2; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    s = c.read(gapReadProvider(id));
+    expect(s.rounds.length, 2);
+    expect(s.rounds.last.gaps.map((g) => g.rowId).toSet(), {'s4', 's5'});
+    expect(s.round, 0, reason: 'the learner stays where they are');
+  });
+
+  test('background: a prefetch started earlier is reused, not asked again', () async {
+    final c0 = await store.create(keep: true, name: 'Prefetch');
+    final words = [
+      WordPair(word: 'abundant', translation: 'рясний', rowId: 'q1'),
+      WordPair(word: 'reluctant', translation: 'неохочий', rowId: 'q2'),
+    ];
+    c0.words = words;
+    await store.put(c0);
+    final id = c0.collectionId;
+    final api = _Api();
+    final c = containerFor(id, _FakeFlow(setupOf(id, words)), api);
+    // As the Learn flow does when Learn is pressed.
+    final early = c.read(gapReadPrepProvider.notifier).prepare([for (final w in words) (row: w, home: id)]);
+    c.listen(gapReadProvider(id), (_, __) {}, fireImmediately: true);
+    await settle(c, id);
+    await early;
+    expect(api.asked, [['q1', 'q2']], reason: 'one request in all');
+    expect(c.read(gapReadProvider(id)).gaps.length, 2);
   });
 
   test('the recall direction is kept for the next session', () async {
@@ -501,7 +716,20 @@ void main() {
 
   OutlinedButton outlined(WidgetTester tester, Key key) => tester.widget<OutlinedButton>(find.byKey(key));
 
-  testWidgets('every sentence gets its translation after Check; its read card shows it at once', (tester) async {
+  /// The translation on the read card shown now: off the card, on the side
+  /// away from the squirrel, clear of the squirrel and the sheet at rest.
+  void expectClearOfSquirrel(WidgetTester tester, ProviderContainer c, String id, Finder note) {
+    final s = c.read(gapReadProvider(id));
+    final (g, _, _) = sheetOf(tester, s.plan!.reads[s.readIndex]);
+    final rect = tester.getRect(note.first);
+    final card = tester.getRect(find.ancestor(of: find.byKey(ReadCardView.sentenceKey), matching: find.byType(Card)));
+    expect(rect.overlaps(g.squirrel), isFalse, reason: 'the squirrel never covers it');
+    expect(rect.overlaps(g.sheetBounds), isFalse, reason: 'nor the sheet at rest');
+    expect(g.high ? rect.top >= card.bottom : rect.bottom <= card.top, isTrue, reason: 'off the card, away from the squirrel');
+  }
+
+  testWidgets('every sentence gets its translation after Check; each read card shows it at once, off the squirrel',
+      (tester) async {
     final (c, id) = await openExercise(tester, toReading: false);
     await tester.pump();
     final s = c.read(gapReadProvider(id));
@@ -514,39 +742,128 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(GapReadScreen.forgotLabel), findsOneWidget);
     expect(find.text(GapReadScreen.translateLabel), findsOneWidget);
-    expect(find.byKey(ReadCardView.translationKey), findsWidgets, reason: 'from the gap card, at once');
-    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNull);
+    expect(find.text('Show translation'), findsNothing);
+    for (var i = 0; i < s.plan!.reads.length; i++) {
+      final uk = find.byKey(ReadCardView.translationKey);
+      expect(uk, findsOneWidget, reason: 'from the gap card, at once, no tap');
+      expect(find.text('uk: ${s.plan!.reads[i].sentence}'), findsOneWidget);
+      expectClearOfSquirrel(tester, c, id, uk);
+      expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNotNull, reason: 'Edit translation');
+      if (i + 1 < s.plan!.reads.length) {
+        await tester.tap(find.byKey(GapReadScreen.buttonKey));
+        await tester.pumpAndSettle();
+      }
+    }
     expect(translate.asked.length, s.plan!.sentences.length, reason: 'not fetched twice');
   });
 
-  testWidgets('Show translation: a spinner, then the translation under the sentence; a failure can be retried',
+  testWidgets('a read card translates by itself: a spinner, then the translation; a failure is asked again',
       (tester) async {
     translate.fail = true; // the gap card gets none
-    await openExercise(tester);
-    expect(find.text(ReadCardView.failedText), findsNothing, reason: "the gap card's failure is not shown here");
+    final (c, id) = await openExercise(tester);
+    final reads = c.read(gapReadProvider(id)).plan!.reads;
+    await tester.pump();
+    expect(translate.asked.where((t) => t == reads[0].sentence).length, 2, reason: 'asked again as the card opens');
+    expect(find.text(ReadCardView.failedText), findsOneWidget);
     expect(find.byKey(ReadCardView.translationKey), findsNothing);
-    await tester.tap(find.byKey(GapReadScreen.translateKey));
-    await tester.pump();
-    await tester.pump();
-    expect(find.text(ReadCardView.failedText), findsWidgets);
-    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNotNull, reason: 'retry');
+    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNotNull, reason: 'one can be typed');
 
     translate
       ..fail = false
       ..hold = Completer<void>();
-    await tester.tap(find.byKey(GapReadScreen.translateKey));
-    await tester.pump();
-    expect(find.byKey(ReadCardView.translatingKey), findsWidgets);
+    await tester.tap(find.byKey(GapReadScreen.buttonKey));
+    // The spinner never settles: plain frames, the card measured.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byKey(ReadCardView.translatingKey), findsOneWidget);
     expect(find.text(ReadCardView.failedText), findsNothing);
-    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNull);
+    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNull, reason: 'off while it loads');
     translate.hold!.complete();
     await tester.pump();
     await tester.pump();
     expect(find.byKey(ReadCardView.translatingKey), findsNothing);
     final uk = find.byKey(ReadCardView.translationKey);
-    expect(uk, findsWidgets);
-    expect(tester.getRect(uk.first).top, greaterThan(tester.getRect(find.byKey(ReadCardView.sentenceKey)).bottom));
-    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNull);
+    expect(uk, findsOneWidget);
+    expect(find.text('uk: ${reads[1].sentence}'), findsOneWidget);
+    expectClearOfSquirrel(tester, c, id, uk);
+    expect(outlined(tester, GapReadScreen.translateKey).onPressed, isNotNull);
+  });
+
+  testWidgets('Edit translation: prefilled, saved for the session and on the words of that sentence',
+      (tester) async {
+    final (c, id) = await openExercise(tester);
+    final plan = c.read(gapReadProvider(id)).plan!;
+    final sentence = plan.reads[0].sentence;
+    final ids = {for (final s in plan.sentences) if (s.full == sentence) ...s.gaps.map((g) => g.rowId)};
+    await tester.tap(find.byKey(GapReadScreen.translateKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit translation'), findsWidgets);
+    final field = tester.widget<TextField>(find.byKey(TranslationDialogKeys.field));
+    expect(field.controller!.text, 'uk: $sentence', reason: 'prefilled');
+    await tester.enterText(find.byKey(TranslationDialogKeys.field), '   ');
+    await tester.pump();
+    expect(tester.widget<TextButton>(find.byKey(TranslationDialogKeys.save)).onPressed, isNull, reason: 'blank');
+    await tester.enterText(find.byKey(TranslationDialogKeys.field), ' Мій переклад ');
+    await tester.pump();
+    await tester.tap(find.byKey(TranslationDialogKeys.save));
+    await tester.pumpAndSettle();
+    expect(find.byKey(TranslationDialogKeys.field), findsNothing);
+    expect(c.read(gapReadProvider(id)).translations[sentence], 'Мій переклад');
+    expect(find.text('Мій переклад'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    }
+    final stored = (await tester.runAsync(() => store.byId(id)))!;
+    for (final w in stored.words) {
+      if (ids.contains(w.rowId)) {
+        expect([w.sentenceTranslation, w.sentenceTranslationOf], ['Мій переклад', sentence]);
+      } else {
+        expect(w.sentenceTranslation, isNull, reason: 'only the words of that sentence');
+      }
+    }
+
+  });
+
+  test('the next session shows a stored edit instead of Google\'s; Check asks Google for the others only', () async {
+    final (id, words) = await newCollection(contexts: true);
+    words[0]
+      ..sentenceTranslation = 'Мій переклад'
+      ..sentenceTranslationOf = shared;
+    final c = containerFor(id, _FakeFlow(setupOf(id, words)), _Api());
+    c.listen(gapReadProvider(id), (_, __) {}, fireImmediately: true);
+    await settle(c, id);
+    final notifier = c.read(gapReadProvider(id).notifier);
+    var s = c.read(gapReadProvider(id));
+    expect(s.translations, {shared: 'Мій переклад'});
+    for (final g in s.gaps) {
+      notifier.tapChip(s.plan!.bank.indexOf(g.answer));
+    }
+    notifier.check();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    s = c.read(gapReadProvider(id));
+    expect(translate.asked, isNot(contains(shared)), reason: 'no Google for an edited sentence');
+    expect(translate.asked, isNotEmpty);
+    expect(s.translations[shared], 'Мій переклад');
+  });
+
+  test('a stored edit of another sentence is not used: the context changed', () async {
+    final (id, words) = await newCollection(contexts: true);
+    words[0]
+      ..sentenceTranslation = 'Старий переклад'
+      ..sentenceTranslationOf = 'An old sentence about undermine.';
+    final c = containerFor(id, _FakeFlow(setupOf(id, words)), _Api());
+    c.listen(gapReadProvider(id), (_, __) {}, fireImmediately: true);
+    await settle(c, id);
+    expect(c.read(gapReadProvider(id)).translations, isEmpty);
+  });
+
+  test('WordPair keeps the edited sentence translation through JSON and copy', () {
+    final w = WordPair(word: 'a', rowId: 'x', sentenceTranslation: 'uk', sentenceTranslationOf: 'A a.');
+    for (final out in [WordPair.fromJson(w.toJson()), w.copy()]) {
+      expect([out.sentenceTranslation, out.sentenceTranslationOf], ['uk', 'A a.']);
+    }
+    expect(WordPair.fromJson(const {}).sentenceTranslation, isNull);
   });
 
   testWidgets('the sheet follows the finger; let go partway it springs back, still covering', (tester) async {

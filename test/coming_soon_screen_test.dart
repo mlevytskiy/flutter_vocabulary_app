@@ -38,7 +38,7 @@ void main() {
     addTearDown(container.dispose);
     await tester.runAsync(
         () => container.read(wordsProvider.future));
-    final router = GoRouter(initialLocation: '/words/table', routes: $appRoutes);
+    final router = GoRouter(navigatorKey: rootNavigatorKey, initialLocation: '/words/table', routes: $appRoutes);
     addTearDown(router.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,

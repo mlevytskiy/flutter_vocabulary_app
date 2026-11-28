@@ -63,6 +63,10 @@ class PdfPickedWord {
   final String translation;
   final String definition;
   final String context;
+
+  /// The word as [context] writes it, when the Worker knew it (gap-read
+  /// word forms, owner 2026-11-28).
+  final String? form;
   final bool highlight;
   final bool inCollection;
 
@@ -71,6 +75,7 @@ class PdfPickedWord {
     required this.translation,
     required this.definition,
     required this.context,
+    this.form,
     required this.highlight,
     required this.inCollection,
   });
@@ -157,6 +162,7 @@ class PdfWordsService {
               translation: item['translation'] as String,
               definition: item['definition'] as String,
               context: item['context'] as String,
+              form: item['form'] is String ? item['form'] as String : null,
               highlight: item['highlight'] as bool,
               inCollection: item['inCollection'] as bool,
             ),

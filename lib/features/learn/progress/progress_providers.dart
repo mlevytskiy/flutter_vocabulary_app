@@ -68,7 +68,7 @@ Future<Activity> learningActivity(Ref ref) async {
   final now = ref.watch(progressClockProvider)();
   try {
     final store = await ref.watch(collectionStoreProvider.future);
-    return buildActivity(await store.reviewTimesSince(activityStart(now)), now);
+    return buildActivity(await store.reviewWordsSince(activityStart(now)), now);
   } catch (_) {
     // No store (a widget test without one): an empty grid.
     return buildActivity(const [], now);

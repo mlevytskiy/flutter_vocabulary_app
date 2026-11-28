@@ -81,7 +81,8 @@ Future<void> runAiWordsImport({
     context,
     words: [
       for (final w in result.words)
-        PdfResultWord(word: w.word, translation: w.translation, definition: w.definition, context: w.context),
+        PdfResultWord(
+            word: w.word, translation: w.translation, definition: w.definition, context: w.context, form: w.form),
     ],
     pdfName: request.topic,
     infoLine: pdfInfoLine(
@@ -94,8 +95,8 @@ Future<void> runAiWordsImport({
   if (kept == null || kept.isEmpty || !context.mounted) return;
   final fresh = freshPdfWords(kept, collectionWords());
   if (fresh == null) return;
-  final (:words, contexts: examples) = fresh;
-  WordPair row(WordPair r) => aiWordRow(r, examples);
+  final (:words, contexts: examples, :forms) = fresh;
+  WordPair row(WordPair r) => aiWordRow(r, examples, forms);
   if (startedIn != null && currentCollectionId() != startedIn) {
     await addWordsTo?.call(startedIn, words, row);
   } else {
@@ -104,10 +105,13 @@ Future<void> runAiWordsImport({
 }
 
 /// [row] with its example from [examples] (keyed by the lower-case word) as
-/// a context the AI wrote; returns the same row.
-WordPair aiWordRow(WordPair row, Map<String, String> examples) {
-  final example = (examples[row.word.trim().toLowerCase()] ?? '').trim();
+/// a context the AI wrote, with the word's form there from [forms]; returns
+/// the same row.
+WordPair aiWordRow(WordPair row, Map<String, String> examples, [Map<String, String> forms = const {}]) {
+  final key = row.word.trim().toLowerCase();
+  final example = (examples[key] ?? '').trim();
   return row
     ..context = example
+    ..contextForm = example.isEmpty ? null : forms[key]
     ..contextKind = example.isEmpty ? ContextKind.none : ContextKind.ai;
 }

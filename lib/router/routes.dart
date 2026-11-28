@@ -209,6 +209,8 @@ class WordsTableRoute extends GoRouteData with $WordsTableRoute {
 /// the same optional [collectionId] as [WordsTableRoute]: none for the current
 /// session, an id for a History row, read-only either way (AC-13).
 class LearnRoute extends GoRouteData with $LearnRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const LearnRoute({this.collectionId, this.exercise});
 
   final String? collectionId;
@@ -225,6 +227,8 @@ class LearnRoute extends GoRouteData with $LearnRoute {
 /// on the Words screen: warm-up, cards and stories, the main dialog, results.
 /// Ids only (rule 1).
 class LearnFlowRoute extends GoRouteData with $LearnFlowRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const LearnFlowRoute({required this.collectionId});
 
   final String collectionId;
@@ -236,6 +240,8 @@ class LearnFlowRoute extends GoRouteData with $LearnFlowRoute {
 /// The Learn settings (learn-redesign SCR-05, AC-17..19), opened from the
 /// warm-up's gear. [collectionId] as on [LearnRoute], for "Try it".
 class LearnSettingsRoute extends GoRouteData with $LearnSettingsRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const LearnSettingsRoute({this.collectionId});
 
   final String? collectionId;
@@ -250,6 +256,8 @@ class LearnSettingsRoute extends GoRouteData with $LearnSettingsRoute {
 /// [LearnRoute], [split] as ticked on the sheet, [rowIds] the comma-joined
 /// rows of "Practise N shaky words" (none: the picker chooses).
 class LearningSessionRoute extends GoRouteData with $LearningSessionRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const LearningSessionRoute({this.collectionId, this.split = true, this.rowIds, this.skipGroup});
 
   final String? collectionId;
@@ -275,6 +283,8 @@ class LearningSessionRoute extends GoRouteData with $LearningSessionRoute {
 /// setup comes from `learnFlowDialogSetupProvider`, and it pops back to the
 /// flow when it ends.
 class TalkRoute extends GoRouteData with $TalkRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const TalkRoute({this.collectionId, this.split = true, this.learnFlow = false});
 
   final String? collectionId;
@@ -294,6 +304,8 @@ class TalkRoute extends GoRouteData with $TalkRoute {
 /// screen of [collectionId]; its words come from
 /// `learnFlowDialogSetupProvider`, and it pops back to the flow when done.
 class GapReadRoute extends GoRouteData with $GapReadRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const GapReadRoute({required this.collectionId});
 
   final String collectionId;
@@ -303,6 +315,8 @@ class GapReadRoute extends GoRouteData with $GapReadRoute {
 }
 
 class SessionResultsRoute extends GoRouteData with $SessionResultsRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const SessionResultsRoute({this.collectionId});
 
   final String? collectionId;
@@ -314,6 +328,8 @@ class SessionResultsRoute extends GoRouteData with $SessionResultsRoute {
 /// The app's placeholder for an exercise that is not built yet (learn-part-step-1),
 /// pushed from Start. Carries the exercise id, never the object (rule 1).
 class ComingSoonRoute extends GoRouteData with $ComingSoonRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const ComingSoonRoute({required this.exercise});
 
   final String exercise;
@@ -327,6 +343,8 @@ class ComingSoonRoute extends GoRouteData with $ComingSoonRoute {
 /// with Mnemonic story ticked. Ids only, never objects (rule 1): [collectionId] is
 /// as on [LearnRoute] (none is the current session), [groupId] the group.
 class StoryRoute extends GoRouteData with $StoryRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const StoryRoute({this.collectionId, required this.groupId});
 
   final String? collectionId;
@@ -341,6 +359,8 @@ class StoryRoute extends GoRouteData with $StoryRoute {
 /// [StoryRoute]. Ids only (rule 1): [collectionId] as on [LearnRoute], the
 /// frozen [exercise] id and the [groupId]. `exerciseScreen` picks the screen.
 class ExerciseRoute extends GoRouteData with $ExerciseRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const ExerciseRoute({this.collectionId, required this.exercise, required this.groupId});
 
   final String? collectionId;
@@ -355,6 +375,8 @@ class ExerciseRoute extends GoRouteData with $ExerciseRoute {
 /// "Dialogs from movie" for one dialogue group (get-words-from-subtitles-
 /// improvment, SCR-07), pushed from Start like [StoryRoute]. Ids only (rule 1).
 class DialogueRoute extends GoRouteData with $DialogueRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
   const DialogueRoute({this.collectionId, required this.groupId});
 
   final String? collectionId;
@@ -481,5 +503,13 @@ class CollectionsSettingsRoute extends GoRouteData
 /// before the first frame, as `appRouter` is built on first use.
 String appStartLocation = const CollectionsRoute().location;
 
-final appRouter =
-    GoRouter(initialLocation: appStartLocation, routes: $appRoutes);
+/// The root navigator. The Learn screens (the session, the flow and what
+/// they push) open on it, above the menu shell, so they can be pushed from
+/// a page outside the shell — a progress page — and pop back to it (a push
+/// into the Words branch from there broke the stack: a black screen).
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+final appRouter = GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: appStartLocation,
+    routes: $appRoutes);

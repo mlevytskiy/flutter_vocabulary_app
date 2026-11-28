@@ -36,11 +36,11 @@ List exactly ${count} different English words or phrases on the topic, useful fo
 ${level.toUpperCase()}: common words a learner of that level should know next, phrasal verbs and fixed expressions \
 kept as one entry. Never list a word from <collection_words>. If the topic is not in English, still list English words.
 
-For each entry give a Ukrainian translation, a short English definition, and "example": one short natural English \
-sentence using it.
+For each entry give a Ukrainian translation, a short English definition, "example": one short natural English \
+sentence using it, and "form": the entry as it stands in "example", copied character for character, in the form used there; for a phrase, from its first word to its last with any words standing between them (for "come up" it may be "came it up").
 
 Answer with ONLY a strict JSON array, no prose, no markdown code fences, in this exact shape:
-[{"word": "...", "translation": "...", "definition": "...", "example": "..."}]`;
+[{"word": "...", "translation": "...", "definition": "...", "example": "...", "form": "..."}]`;
 
   const user =
     `<topic>\n${unfenced(topic)}\n</topic>\n\n` +
@@ -86,6 +86,8 @@ export interface GeneratedWord {
   translation: string;
   definition: string;
   context: string;
+  /** The word as `context` writes it, when the model gave one found there (gap-read word forms). */
+  form?: string;
   highlight: false;
   inCollection: false;
 }
@@ -125,11 +127,14 @@ export function checkGenerateReply(raw: string, req: GenerateRequest): Generated
     if (word === "" || word.length > MAX_WORD_CHARS || translation === "") continue;
     if (seen.has(wordKey(word))) continue;
     seen.add(wordKey(word));
+    const context = str(e.example).slice(0, MAX_FIELD_CHARS);
+    const form = str(e.form);
     out.push({
       word,
       translation: translation.slice(0, MAX_FIELD_CHARS),
       definition: str(e.definition).slice(0, MAX_FIELD_CHARS),
-      context: str(e.example).slice(0, MAX_FIELD_CHARS),
+      context,
+      ...(form !== "" && form.length <= MAX_WORD_CHARS && context.includes(form) ? { form } : {}),
       highlight: false,
       inCollection: false,
     });

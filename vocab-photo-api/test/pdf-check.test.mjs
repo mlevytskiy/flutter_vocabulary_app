@@ -49,10 +49,10 @@ const kept = (result) => words(result).filter((w) => !w.highlight).map((w) => w.
 test("highlights come first in the order sent, with their own spelling and sentence, then AI words", () => {
   const result = checkPdfReply(reply([ai("road"), hl("bridge"), hl("osmosis", { context: "" })]), request());
   assert.deepEqual(words(result), [
-    { word: "osmosis", translation: "t-osmosis", definition: "d-osmosis", context: "Water moves by osmosis.", highlight: true, inCollection: false },
+    { word: "osmosis", translation: "t-osmosis", definition: "d-osmosis", context: "Water moves by osmosis.", form: "osmosis", highlight: true, inCollection: false },
     { word: "Bridge", translation: "t-bridge", definition: "d-bridge", context: "They walked across the bridge.", highlight: true, inCollection: false },
     // An AI word's context is the Worker's: the sentence around `seen` in the text, never the model's.
-    { word: "road", translation: "t-road", definition: "d-road", context: "Yesterday she took the long road home.", highlight: false, inCollection: false },
+    { word: "road", translation: "t-road", definition: "d-road", context: "Yesterday she took the long road home.", form: "road", highlight: false, inCollection: false },
   ]);
 });
 
@@ -249,9 +249,19 @@ test("definition and context may be empty or missing", () => {
     translation: "дорога",
     definition: "",
     context: "Yesterday she took the long road home.",
+    form: "road",
     highlight: false,
     inCollection: false,
   });
+});
+
+test("gap-read word forms: an AI word's form is the span it stands at; a highlight's is itself, when in its sentence", () => {
+  const list = words(checkPdfReply(reply([hl("osmosis"), hl("Bridge"), { word: "road", seen: "road", translation: "дорога" }]), request()));
+  assert.equal(list[0].form, "osmosis");
+  // "Bridge" is written "bridge" in its sentence: no form; the app's rules find it.
+  assert.equal(list[1].word, "Bridge");
+  assert.equal(list[1].form, undefined);
+  assert.equal(list[2].form, "road");
 });
 
 test("an essay or any prose reply is words_not_picked (AC-14)", () => {

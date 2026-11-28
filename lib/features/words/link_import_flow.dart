@@ -232,9 +232,9 @@ Future<void> _runPage({
   if (picked == null || !context.mounted) return;
   final fresh = freshPdfWords(picked.kept, collectionWords());
   if (fresh == null) return;
-  final (:words, :contexts) = fresh;
+  final (:words, :contexts, :forms) = fresh;
   final LinkPageSource source = (name: name, url: url.toString(), fullText: text);
-  WordPair row(WordPair r) => linkRow(r, pageName: name, contexts: contexts);
+  WordPair row(WordPair r) => linkRow(r, pageName: name, contexts: contexts, forms: forms);
 
   final startedIn = picked.startedIn;
   if (startedIn != null && currentCollectionId() != startedIn) {
@@ -293,7 +293,7 @@ Future<void> _runTable({
       ),
   ], collectionWords());
   if (fresh == null) return;
-  final (:words, :contexts) = fresh;
+  final (:words, :contexts, forms: _) = fresh;
   final LinkTableSource source = (name: table.name, url: table.keepUrl);
   WordPair row(WordPair r) => linkRow(r, pageName: table.name, contexts: contexts);
   if (startedIn != null && currentCollectionId() != startedIn) {
@@ -322,13 +322,16 @@ String linkChosenText(List<String> paragraphs, int from, int to) => [
 /// [row] with the link origin named [pageName] and, as its `source`
 /// context, the sentence the word came from in [contexts] (keyed by the
 /// lower-case word); returns the same row.
-WordPair linkRow(WordPair row, {required String pageName, required Map<String, String> contexts}) {
-  final sentence = (contexts[row.word.trim().toLowerCase()] ?? '').trim();
+WordPair linkRow(WordPair row,
+    {required String pageName, required Map<String, String> contexts, Map<String, String> forms = const {}}) {
+  final key = row.word.trim().toLowerCase();
+  final sentence = (contexts[key] ?? '').trim();
   return row
     ..origin = (WordOrigin()
       ..typeOfSource = SourceType.link
       ..movieName = pageName)
     ..context = sentence
+    ..contextForm = sentence.isEmpty ? null : forms[key]
     ..contextKind = sentence.isEmpty ? ContextKind.none : ContextKind.source;
 }
 

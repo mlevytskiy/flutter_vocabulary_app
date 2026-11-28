@@ -343,6 +343,11 @@ class WordsNotifier extends _$WordsNotifier {
       // A changed definition lets the backfill try again (AC-12).
       contextTried: current.contextTried &&
           (definition ?? current.definition) == current.definition,
+      // Kept: it holds only while its sentence is still the row's sentence.
+      sentenceTranslation: current.sentenceTranslation,
+      sentenceTranslationOf: current.sentenceTranslationOf,
+      // Kept with its sentence only; a new sentence's form is found on save.
+      contextForm: (context ?? current.context) == current.context ? current.contextForm : null,
     )..origin = (origin ?? current.origin).copy();
     if (translationOptions != null) {
       next.translationOptions = translationOptions;

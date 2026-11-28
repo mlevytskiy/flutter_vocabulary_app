@@ -23,11 +23,22 @@ class LearnApiException implements Exception {
 /// A word sent for exercise data: its translation fixes the sense (D-06).
 typedef LearnWord = ({String rowId, String word, String translation});
 
+/// A word to find in its [context], the learner's sentence (kind "locate").
+typedef LocateWord = ({String rowId, String word, String translation, String context});
+
+/// The longest context the Worker takes for "locate".
+const maxLocateContext = 600;
+
 // One record per data kind (S-13, S-15): what the Worker checked and returns.
 typedef SynonymData = ({String synonym});
 typedef DefinitionData = ({String definition});
 typedef CluesData = ({List<String> clues});
 typedef SentenceData = ({String sentence});
+
+/// A sentence with [form]: the word as the sentence writes it, whole
+/// ("came it up" for "come up"); null when the Worker sent none (gap-read
+/// word forms, owner 2026-11-28).
+typedef SentenceFormData = ({String sentence, String? form});
 typedef PatternData = ({String sentence, String pattern, String usage});
 typedef TranslateData = ({String source, String cue, String model});
 
@@ -52,6 +63,12 @@ CluesData? _clues(Map<String, dynamic> v) {
 SentenceData? _sentence(Map<String, dynamic> v) {
   final sentence = _text(v, 'sentence');
   return sentence == null ? null : (sentence: sentence);
+}
+
+SentenceFormData? _sentenceForm(Map<String, dynamic> v) {
+  final sentence = _text(v, 'sentence');
+  final form = _text(v, 'form');
+  return sentence == null ? null : (sentence: sentence, form: form == null || form.trim().isEmpty ? null : form);
 }
 
 PatternData? _pattern(Map<String, dynamic> v) {
@@ -80,6 +97,11 @@ final class LearnDataKind<T> {
   static const definition = LearnDataKind<DefinitionData>._('definition', _definition);
   static const clues = LearnDataKind<CluesData>._('clues', _clues);
   static const sentence = LearnDataKind<SentenceData>._('sentence', _sentence);
+
+  /// The same Worker kind as [sentence], read with the word's form too
+  /// (gap-read). The other exercises keep [sentence]: they check the
+  /// word's stored form themselves.
+  static const sentenceForm = LearnDataKind<SentenceFormData>._('sentence', _sentenceForm);
   static const pattern = LearnDataKind<PatternData>._('pattern', _pattern);
   static const translate = LearnDataKind<TranslateData>._('translate', _translate);
 
@@ -170,6 +192,33 @@ class LearnApiService {
       for (final r in results)
         if (r is Map<String, dynamic> && r['rowId'] is String)
           r['rowId'] as String: r['value'] is Map<String, dynamic> ? kind._parse(r['value'] as Map<String, dynamic>) : null,
+    };
+  }
+
+  /// POST /learn/data, kind "locate" (gap-read word forms, owner
+  /// 2026-11-28): each word as its [LocateWord.context] writes it ("came it
+  /// up" for "come up"), by rowId; null when the AI found it nowhere there.
+  /// The Worker checks that the form is a piece of the context.
+  Future<Map<String, String?>> locateForms(List<LocateWord> words) async {
+    final json = await _post(
+      '/learn/data',
+      {
+        'kind': 'locate',
+        'words': [
+          for (final w in words) {'rowId': w.rowId, 'word': w.word, 'translation': w.translation, 'context': w.context},
+        ],
+      },
+      _dataTimeout,
+    );
+    final results = json['results'];
+    if (results is! List) throw LearnApiException(LearnApiError.failed, 'unexpected answer: no results');
+    return {
+      for (final r in results)
+        if (r is Map<String, dynamic> && r['rowId'] is String)
+          r['rowId'] as String: switch (r['value']) {
+            {'form': final String form} when form.trim().isNotEmpty => form,
+            _ => null,
+          },
     };
   }
 

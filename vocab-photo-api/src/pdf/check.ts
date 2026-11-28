@@ -16,6 +16,8 @@ export interface PdfWord {
   translation: string;
   definition: string;
   context: string;
+  /** The word as `context` writes it, when known (gap-read word forms, owner 2026-11-28). */
+  form?: string;
   highlight: boolean;
   /** True only for a highlight already in the collection (AC-21): not counted, not added. */
   inCollection: boolean;
@@ -212,12 +214,15 @@ export function checkPdfReply(raw: string, request: PdfWordsRequest): PdfCheck {
     taken.add(key);
     const inCollection = collection.has(key);
     if (!inCollection) counted++;
+    // The app's sentence; the model's only when the app had none.
+    const context = highlight.sentence.trim() !== "" ? highlight.sentence : entry.context.trim().slice(0, MAX_CONTEXT_CHARS);
     words.push({
       word: highlight.text,
       translation: entry.translation.trim(),
       definition: entry.definition.trim().slice(0, MAX_DEFINITION_CHARS).trim(),
-      // The app's sentence; the model's only when the app had none.
-      context: highlight.sentence.trim() !== "" ? highlight.sentence : entry.context.trim().slice(0, MAX_CONTEXT_CHARS),
+      context,
+      // The highlight is the word as the sentence writes it.
+      ...(context.includes(highlight.text) ? { form: highlight.text } : {}),
       highlight: true,
       inCollection,
     });
@@ -254,11 +259,15 @@ export function checkPdfReply(raw: string, request: PdfWordsRequest): PdfCheck {
     taken.add(key);
     taken.add(wordKey(kept));
     added++;
+    const context = sentenceAround(request.text, place.start, place.end);
+    // The span the word stands at in the text is its form there.
+    const form = request.text.slice(place.start, place.end);
     words.push({
       word: kept,
       translation,
       definition,
-      context: sentenceAround(request.text, place.start, place.end),
+      context,
+      ...(form.trim() !== "" && context.includes(form) ? { form } : {}),
       highlight: false,
       inCollection: false,
     });

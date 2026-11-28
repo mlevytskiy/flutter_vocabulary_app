@@ -52,26 +52,32 @@ RouteBase get $menuShellRoute => StatefulShellRouteData.$route(
                     GoRouteData.$route(
                       path: 'learn',
                       hasOverriddenOnExit: false,
+                      parentNavigatorKey: LearnRoute.$parentNavigatorKey,
                       factory: $LearnRoute._fromState,
                       routes: [
                         GoRouteData.$route(
                           path: 'soon',
                           hasOverriddenOnExit: false,
+                          parentNavigatorKey:
+                              ComingSoonRoute.$parentNavigatorKey,
                           factory: $ComingSoonRoute._fromState,
                         ),
                         GoRouteData.$route(
                           path: 'story',
                           hasOverriddenOnExit: false,
+                          parentNavigatorKey: StoryRoute.$parentNavigatorKey,
                           factory: $StoryRoute._fromState,
                         ),
                         GoRouteData.$route(
                           path: 'exercise',
                           hasOverriddenOnExit: false,
+                          parentNavigatorKey: ExerciseRoute.$parentNavigatorKey,
                           factory: $ExerciseRoute._fromState,
                         ),
                         GoRouteData.$route(
                           path: 'dialogue',
                           hasOverriddenOnExit: false,
+                          parentNavigatorKey: DialogueRoute.$parentNavigatorKey,
                           factory: $DialogueRoute._fromState,
                         ),
                       ],
@@ -79,31 +85,40 @@ RouteBase get $menuShellRoute => StatefulShellRouteData.$route(
                     GoRouteData.$route(
                       path: 'flow',
                       hasOverriddenOnExit: false,
+                      parentNavigatorKey: LearnFlowRoute.$parentNavigatorKey,
                       factory: $LearnFlowRoute._fromState,
                     ),
                     GoRouteData.$route(
                       path: 'session',
                       hasOverriddenOnExit: false,
+                      parentNavigatorKey:
+                          LearningSessionRoute.$parentNavigatorKey,
                       factory: $LearningSessionRoute._fromState,
                     ),
                     GoRouteData.$route(
                       path: 'talk',
                       hasOverriddenOnExit: false,
+                      parentNavigatorKey: TalkRoute.$parentNavigatorKey,
                       factory: $TalkRoute._fromState,
                     ),
                     GoRouteData.$route(
                       path: 'gap-read',
                       hasOverriddenOnExit: false,
+                      parentNavigatorKey: GapReadRoute.$parentNavigatorKey,
                       factory: $GapReadRoute._fromState,
                     ),
                     GoRouteData.$route(
                       path: 'results',
                       hasOverriddenOnExit: false,
+                      parentNavigatorKey:
+                          SessionResultsRoute.$parentNavigatorKey,
                       factory: $SessionResultsRoute._fromState,
                     ),
                     GoRouteData.$route(
                       path: 'learn-settings',
                       hasOverriddenOnExit: false,
+                      parentNavigatorKey:
+                          LearnSettingsRoute.$parentNavigatorKey,
                       factory: $LearnSettingsRoute._fromState,
                     ),
                     GoRouteData.$route(

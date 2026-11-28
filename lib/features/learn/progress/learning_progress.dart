@@ -117,3 +117,13 @@ Set<String?> folderIdsUnder(String? folderId, List<CollectionFolder> folders) {
   }
   return out;
 }
+
+/// The "How good I know it" column's label for [status] (learning-progress more
+/// + status table, owner 2026-11-27).
+String statusLabel(WordStatus status) => switch (status) {
+      WordStatus.newWord => 'Not learned yet',
+      WordStatus.notLearned => 'Bad',
+      WordStatus.learned => 'Good',
+      WordStatus.fullyLearned => 'Very good',
+      WordStatus.mastered => 'Very good',
+    };

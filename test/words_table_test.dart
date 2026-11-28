@@ -112,6 +112,13 @@ void main() {
     expect(find.text('to ask for'), findsOneWidget);
   });
 
+  testWidgets('no How good I know it column on the Words table screen',
+      (tester) async {
+    await pumpTable(tester, WordDetailMode.both);
+    expect(headers(tester), isNot(contains('How good I know it')));
+    expect(find.text('How good I know it'), findsNothing);
+  });
+
   testWidgets('the Share button stops spinning once the link dialog is up',
       (tester) async {
     await pumpTable(tester, WordDetailMode.translation,

@@ -102,3 +102,16 @@ test("429 too_many_imports past 10 a window for one address, apart from PDF impo
   assert.equal((await stub()).count, before);
   assert.equal(d1("SELECT count(*) AS n FROM all_pdf_imports WHERE used > 0")[0].n, 0, "PDF imports untouched");
 });
+
+test("gap-read word forms: an entry's form is kept only as a piece of its example", async () => {
+  const { checkGenerateReply } = await import("../src/generate/prompt.ts");
+  const raw = JSON.stringify([
+    { word: "drive", translation: "їхати", definition: "d", example: "She drove home.", form: "drove" },
+    { word: "come up", translation: "з'являтися", definition: "d", example: "It came up.", form: "come up" },
+    { word: "wary", translation: "обережний", definition: "d", example: "Be wary." },
+  ]);
+  const out = checkGenerateReply(raw, { topic: "t", count: 5, level: "b1", collectionWords: [] });
+  assert.equal(out[0].form, "drove");
+  assert.equal("form" in out[1], false);
+  assert.equal("form" in out[2], false);
+});

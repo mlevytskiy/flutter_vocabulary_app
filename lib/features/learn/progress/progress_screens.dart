@@ -4,7 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers.dart';
 import '../../../router/routes.dart';
 import '../../collections/collection_icon.dart' show TileProgressLine;
+import '../../words_table/include_photos.dart' show filledPairs;
+import '../../words_table/widgets/words_data_table.dart';
 import '../flow/learn_flow_page.dart' show openLearnFlow;
+import '../session/leitner.dart' show boxOf;
+import '../srs/srs_review.dart' show statusOf;
 import 'learning_progress.dart';
 import 'progress_providers.dart';
 
@@ -71,19 +75,22 @@ class ProgressSummary extends StatelessWidget {
 }
 
 /// A collection's learning progress (learning-progress spec §2): the two
-/// sentences, the bar, the due line and Learn.
+/// sentences, the bar, the due line, the words table with each word's
+/// learning status (owner 2026-11-27) and Learn.
 class CollectionProgressScreen extends ConsumerWidget {
   const CollectionProgressScreen({super.key, required this.collectionId});
 
   final String collectionId;
 
   static const learnKey = Key('progress-learn');
+  static const tableKey = Key('progress-table');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(learningDataProvider).value;
     final collection = data?.collections.where((c) => c.collectionId == collectionId).firstOrNull;
     final progress = ref.watch(collectionProgressOfProvider(collectionId));
+    final words = filledPairs(collection);
     return Scaffold(
       appBar: AppBar(title: Text(collection?.name ?? '')),
       body: SafeArea(
@@ -92,14 +99,34 @@ class CollectionProgressScreen extends ConsumerWidget {
             ? const Center(child: CircularProgressIndicator())
             : collection == null || progress == null
                 ? const Center(child: Text('This collection is gone'))
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ProgressSummary(progress: progress),
-                        const Spacer(),
-                        SizedBox(
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                        child: ProgressSummary(progress: progress),
+                      ),
+                      // The Words table screen's table with a Learning
+                      // status column (owner 2026-11-27); its own 16 of
+                      // padding plus 8 lines it up with the text above.
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: WordsDataTable(
+                            key: tableKey,
+                            wordPairs: words,
+                            // Every column a word has a value for (owner
+                            // 2026-11-27), not only the word detail mode's.
+                            showTranslation: words.any((w) => w.translation.trim().isNotEmpty),
+                            showDefinition: words.any((w) => w.definition.trim().isNotEmpty),
+                            showContext: words.any((w) => w.context.trim().isNotEmpty),
+                            statusFor: (i) => statusLabel(statusOf(boxOf(collection.boxes, words[i]))),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                        child: SizedBox(
                           height: 52,
                           child: FilledButton(
                             key: learnKey,
@@ -107,8 +134,8 @@ class CollectionProgressScreen extends ConsumerWidget {
                             child: const Text('Learn'),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
       ),
     );

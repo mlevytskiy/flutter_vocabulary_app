@@ -10,12 +10,17 @@ class VocabWord {
   /// 'photo'.
   final String? contextSource;
 
+  /// The word as [context] writes it, when the Worker gave it (gap-read
+  /// word forms, owner 2026-11-28).
+  final String? contextForm;
+
   VocabWord({
     required this.word,
     this.context,
     this.translation,
     this.description,
     this.contextSource,
+    this.contextForm,
   });
 
   factory VocabWord.fromJson(Map<String, dynamic> json) {
@@ -29,6 +34,7 @@ class VocabWord {
       contextSource: hasContext
           ? (json['context_source'] as String? ?? 'photo')
           : null,
+      contextForm: hasContext && json['form'] is String ? json['form'] as String : null,
     );
   }
 }

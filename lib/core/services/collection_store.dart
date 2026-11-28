@@ -20,6 +20,7 @@ import '../models/tag_kind.dart';
 import '../models/word_origin.dart';
 import '../models/word_result.dart';
 import '../words/word_origin_rules.dart';
+import '../words/context_forms.dart';
 import '../../features/learn/srs/srs_review.dart' show importedLog, isLegacyBox, migrateBox;
 import 'collection_level.dart';
 import 'collection_search.dart' show CollectionSummary;
@@ -120,6 +121,7 @@ class CollectionStore {
     await store._backfillFiling();
     await store._backfillTypedTags();
     await store._backfillOrigins();
+    await store._moveContexts();
     await store._sortNameKinds();
     await store._moveBoxesToFsrs();
     return store;
@@ -356,6 +358,29 @@ class CollectionStore {
       c.words.where((w) => w.word.trim().isNotEmpty).length;
 
   // ---- One-time origin backfill (word-context T4, AC-03) ----
+
+  /// Moves every row's old flat context fields into its `WordContext`
+  /// (gap-read word forms, owner Maksym 2026-11-28) and fills the forms the
+  /// rules find, in one transaction; only changed collections are written. A
+  /// failure is logged and the next open retries; nothing throws.
+  Future<void> _moveContexts() async {
+    try {
+      await _isar.writeTxn(() async {
+        final changed = <WordCollection>[];
+        for (final c in await _isar.wordCollections.where().findAll()) {
+          var touched = false;
+          for (final w in c.words) {
+            if (w.moveLegacyContext()) touched = true;
+          }
+          if (fillContextForms(c.words)) touched = true;
+          if (touched) changed.add(c);
+        }
+        if (changed.isNotEmpty) await _isar.wordCollections.putAll(changed);
+      });
+    } catch (e) {
+      debugPrint('VOCAB: context move failed, retried on the next open: $e');
+    }
+  }
 
   /// Gives the rows stored before word-context the origin their source says
   /// ([originForRow]), in one transaction. A row reads back with the default
@@ -760,6 +785,7 @@ class CollectionStore {
           ..descriptionKind = descriptionKind
           ..originTags = originTags
           ..topicTags = topicTags;
+        fillContextForms(stored.words);
         await _isar.wordCollections.put(stored);
         for (final log in logs) {
           log.collectionId = collectionId;
@@ -836,6 +862,26 @@ class CollectionStore {
           .importedEqualTo(false)
           .findAll();
       return [for (final l in logs) l.reviewedAt];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Every answer since [start] (when, UTC, and the word's box key), in every
+  /// collection, for the activity grid, which counts each word once a day
+  /// (owner 2026-11-28). Imported logs are left out. Never throws: [].
+  Future<List<({DateTime at, String word})>> reviewWordsSince(
+      DateTime start) async {
+    try {
+      final logs = await _isar.reviewLogs
+          .filter()
+          .reviewedAtGreaterThan(start.toUtc(), include: true)
+          .importedEqualTo(false)
+          .findAll();
+      return [
+        for (final l in logs)
+          (at: l.reviewedAt, word: l.word.isEmpty ? l.rowId : l.word)
+      ];
     } catch (_) {
       return const [];
     }
@@ -929,6 +975,8 @@ class CollectionStore {
       for (final w in s.words) {
         if (!w.isEmpty && w.rowId.isEmpty) w.rowId = uuidV4();
       }
+      // On the caller's rows too, as the ids above (gap-read word forms).
+      fillContextForms(s.words);
       await _isar.writeTxn(() async {
         final existing = await _isar.wordCollections
             .filter()

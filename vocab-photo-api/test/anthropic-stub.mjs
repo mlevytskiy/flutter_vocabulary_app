@@ -160,6 +160,8 @@ const LEARN_VALUES = {
   sentence: (w) => ({ sentence: `We saw the ${w.word} today.` }),
   pattern: (w) => ({ sentence: `We saw the ${w.word} today.`, pattern: "We saw the [noun] today.", usage: "for things you saw" }),
   translate: (w) => ({ source: `Ми бачили ${w.translation || "щось"} сьогодні.`, cue: w.translation || "щось", model: `We saw the ${w.word} today.` }),
+  // The context's first two words stand for the word's form there.
+  locate: (w) => ({ form: w.context.split(" ").slice(0, 2).join(" ") }),
 };
 const LEARN_BROKEN = {
   synonym: (w) => ({ synonym: w.word }),
@@ -168,6 +170,7 @@ const LEARN_BROKEN = {
   sentence: () => ({ sentence: "There is no such word here." }),
   pattern: (w) => ({ sentence: `We saw the ${w.word} today.`, pattern: `We saw the ${w.word} [noun].`, usage: "u" }),
   translate: () => ({ source: "Ми бачили щось.", cue: "не тут", model: "We saw something." }),
+  locate: () => ({ form: "not in the context" }),
 };
 
 function learnDataAnswer(model, content) {

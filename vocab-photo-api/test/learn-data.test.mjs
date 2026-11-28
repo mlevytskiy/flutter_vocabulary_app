@@ -111,6 +111,64 @@ test("S-15, AC-25: each kind's value rule", () => {
   }
 });
 
+test("gap-read word forms: a sentence with another form of the word passes only with its form", () => {
+  const drive = { rowId: "d", word: "drive", translation: "їхати" };
+  const comeUp = { rowId: "c", word: "come up", translation: "з'являтися" };
+  // Another form, with the form: kept, the form too.
+  assert.deepEqual(checkValue("sentence", { sentence: "She drove home late.", form: "drove" }, drive), {
+    sentence: "She drove home late.",
+    form: "drove",
+  });
+  assert.deepEqual(checkValue("sentence", { sentence: "He came it up at once.", form: "came it up" }, comeUp), {
+    sentence: "He came it up at once.",
+    form: "came it up",
+  });
+  // Another form without a form, or a form not in the sentence, twice in it, or too long: dropped.
+  for (const value of [
+    { sentence: "She drove home late." },
+    { sentence: "She drove home late.", form: "driven" },
+    { sentence: "She drove home and drove back.", form: "drove" },
+    { sentence: "She drove home late.", form: "drove home late at" },
+    { sentence: "She drove home late.", form: "rove" },
+  ]) {
+    assert.equal(checkValue("sentence", value, drive), undefined, JSON.stringify(value));
+  }
+  // The word as written still passes without a form; a form not in it is left out.
+  assert.deepEqual(checkValue("sentence", { sentence: "I drive to work." }, drive), { sentence: "I drive to work." });
+  assert.deepEqual(checkValue("sentence", { sentence: "I drive to work.", form: "drove" }, drive), { sentence: "I drive to work." });
+});
+
+test("gap-read word forms: locate takes a context, keyed with it, and answers a piece of it", async () => {
+  const w = { rowId: "l", word: "come up", translation: "з'являтися", context: "Then he came it up again." };
+  assert.deepEqual(parseDataRequest({ kind: "locate", words: [w] }), { kind: "locate", words: [w] });
+  for (const context of [undefined, "", "x".repeat(601)]) {
+    assert.ok(parseDataRequest({ kind: "locate", words: [{ ...w, context }] }).error, String(context));
+  }
+  // Other kinds take no context, and their keys do not change.
+  assert.deepEqual(parseDataRequest({ kind: "synonym", words: [w] }).words, [{ rowId: "l", word: "come up", translation: "з'являтися" }]);
+  assert.equal(await cacheKey("sentence", "come up", "x"), await cacheKey("sentence", "come up", "x", "any"));
+  assert.notEqual(await cacheKey("locate", "come up", "x", "A."), await cacheKey("locate", "come up", "x", "B."));
+  assert.deepEqual(checkValue("locate", { form: "came it up" }, w), { form: "came it up" });
+  for (const form of ["came it down", "", "Then he came it up again now", 3]) {
+    assert.equal(checkValue("locate", { form }, w), undefined, String(form));
+  }
+});
+
+test("gap-read word forms: the locate route sends the context to the AI and checks the form against it", async () => {
+  const id = randomUUID();
+  const words = [
+    { rowId: "a", word: `w${id}`, translation: "t", context: `Came ${id} up later.` },
+    { rowId: "b", word: "STUB:broken", translation: id, context: "Nothing here." },
+  ];
+  const res = await post({ kind: "locate", words });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.results[0].value, { form: `Came ${id}` });
+  assert.equal(body.results[1].value, null);
+  const sent = JSON.parse((await stubCalls()).last.messages[0].content);
+  assert.equal(sent.words[0].context, words[0].context);
+});
+
 test("S-17: the reply is a JSON object with items, a fenced block allowed", () => {
   assert.deepEqual(parseDataReply('{"items": [{"rowId": "a", "none": true}]}'), [{ rowId: "a", none: true }]);
   assert.deepEqual(parseDataReply('```json\n{"items": []}\n```'), []);

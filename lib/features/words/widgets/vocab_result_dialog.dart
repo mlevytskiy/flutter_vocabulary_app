@@ -147,6 +147,9 @@ class PdfResultWord {
   final String translation;
   final String definition;
   final String context;
+
+  /// The word as [context] writes it, when known (gap-read word forms).
+  final String? form;
   final bool highlight;
   final bool inCollection;
 
@@ -155,6 +158,7 @@ class PdfResultWord {
     this.translation = '',
     this.definition = '',
     this.context = '',
+    this.form,
     this.highlight = false,
     this.inCollection = false,
   });

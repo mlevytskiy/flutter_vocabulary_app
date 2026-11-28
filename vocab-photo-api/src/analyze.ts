@@ -16,6 +16,8 @@ export interface VocabularyWord {
   context?: string;
   /** With `context=true`: "photo" when `context` is quoted from the photo, "ai" when the AI wrote it. */
   context_source?: ContextSource;
+  /** With `context=true`: the word as `context` writes it (gap-read word forms, owner 2026-11-28); left out when not in it. */
+  form?: string;
   translation?: string;
   description?: string;
 }
@@ -41,11 +43,15 @@ export function buildSystemPrompt(options: Options): string {
   if (options.context) {
     fields.push('"context": "<the sentence or phrase from the photo where this word appears>"');
     fields.push('"context_source": "<photo or ai>"');
+    fields.push('"form": "<the word exactly as it stands in context>"');
     instructions.push(
       "- context: quote the exact sentence or phrase the word appears in within the photo, and set " +
         'context_source to "photo". Only when the photo has no real sentence with the word (an exercise sheet, ' +
         "a word list, a glossary or a label), write one short natural English sentence yourself that uses the " +
         'word in the meaning it has in the photo, and set context_source to "ai".'
+    );
+    instructions.push(
+      '- form: the word as it stands in context, copied character for character, in the form used there; for a phrase, from its first word to its last with any words standing between them (for "come up" it may be "came it up").'
     );
   }
   const shortifyLine = options.shortifyDefinition
@@ -167,6 +173,11 @@ export function parseAnalyzeAnswer(text: string, options: Options): AnalyzeAnswe
   if (!isVocabularyWordArray(words, options)) return null;
   return {
     full_text: typeof fullText === "string" ? fullText.trim() : "",
-    words: words.map((word) => ({ ...word, context_source: word.context_source === "ai" ? "ai" : "photo" })),
+    words: words.map((word) => {
+      const { form, ...rest } = word;
+      // The form is kept only as a piece of the context (gap-read word forms).
+      const kept = typeof form === "string" && form.trim() !== "" && typeof word.context === "string" && word.context.includes(form.trim());
+      return { ...rest, ...(kept ? { form: form.trim() } : {}), context_source: word.context_source === "ai" ? "ai" : "photo" };
+    }),
   };
 }

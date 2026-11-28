@@ -8,7 +8,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../core/dialogues/dialogue_match.dart';
+import '../../../core/words/word_forms.dart';
 
 /// At most this many practice words, and so sentences.
 const gapReadWords = 3;
@@ -21,8 +21,10 @@ const gapReadDistractors = 3;
 const minCover = 0.35;
 const maxCover = 0.60;
 
-/// One practice word and the sentence it is learned in.
-typedef GapTarget = ({String rowId, String word, String sentence});
+/// One practice word and the sentence it is learned in. [form] is the word
+/// as the sentence writes it ("came it up" for "come up"), when known: the
+/// gap goes there; else where [wordPlace] finds a form of [word].
+typedef GapTarget = ({String rowId, String word, String sentence, String? form});
 
 /// A piece of a gap sentence: plain text, or a gap.
 @immutable
@@ -97,9 +99,8 @@ class GapReadPlan {
 
 final _sentenceEnd = RegExp('[.!?…]+["\'”’»)\\]]*(?=\\s|\$)');
 
-/// The sentence of [text] that holds [word] (the first one), trimmed; null
-/// when no sentence holds it.
-String? sentenceWith(String text, String word) {
+/// The sentences of [text], trimmed, inner spaces collapsed.
+List<String> _sentencesOf(String text) {
   final parts = <String>[];
   var at = 0;
   for (final m in _sentenceEnd.allMatches(text)) {
@@ -107,12 +108,31 @@ String? sentenceWith(String text, String word) {
     at = m.end;
   }
   if (at < text.length) parts.add(text.substring(at));
-  for (final p in parts) {
-    final s = p.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (s.isNotEmpty && appears(s, word)) return s;
+  return [
+    for (final p in parts)
+      if (p.trim().replaceAll(RegExp(r'\s+'), ' ') case final s when s.isNotEmpty) s,
+  ];
+}
+
+/// The sentence of [text] that holds [word] in any of its forms (the first
+/// one; [form], the word as the context writes it, first), trimmed, and the
+/// word as that sentence writes it; null when no sentence holds it.
+({String sentence, String form})? sentenceWithForm(String text, String word, {String? form}) {
+  final sentences = _sentencesOf(text);
+  if (form != null && formUsable(form, word)) {
+    for (final s in sentences) {
+      if (placesOf(s, form).firstOrNull case final p?) return (sentence: s, form: s.substring(p.start, p.end));
+    }
+  }
+  for (final s in sentences) {
+    if (formPlaces(s, word).firstOrNull case final p?) return (sentence: s, form: s.substring(p.start, p.end));
   }
   return null;
 }
+
+/// The sentence of [text] that holds [word] in any of its forms (the first
+/// one), trimmed; null when no sentence holds it.
+String? sentenceWith(String text, String word) => sentenceWithForm(text, word)?.sentence;
 
 /// Builds the plan for [targets] (at most [gapReadWords] are used, in order).
 /// A sentence holding more than one target gets a gap for each of them, and
@@ -120,7 +140,8 @@ String? sentenceWith(String text, String word) {
 /// sentences than targets. [others] are the collection's other words: up to
 /// [gapReadDistractors] of them, none equal to an answer, join the bank.
 GapReadPlan buildGapReadPlan(List<GapTarget> targets, List<String> others, Random random) {
-  final used = targets.where((t) => appears(t.sentence, t.word)).take(gapReadWords).toList();
+  FormPlace? placeIn(String text, GapTarget t) => wordPlace(text, t.word, form: t.form);
+  final used = targets.where((t) => placeIn(t.sentence, t) != null).take(gapReadWords).toList();
   final placed = <String>{};
   final sentences = <GapSentence>[];
   var nextId = 0;
@@ -132,7 +153,12 @@ GapReadPlan buildGapReadPlan(List<GapTarget> targets, List<String> others, Rando
     final gaps = <({int start, int end, GapTarget target})>[];
     for (final other in used) {
       if (placed.contains(other.rowId)) continue;
-      for (final p in matchPlaces(text, other.word)) {
+      // The target's own form first, then any other form of it.
+      final places = [
+        if (other.form case final f? when formUsable(f, other.word)) ...placesOf(text, f),
+        ...formPlaces(text, other.word),
+      ];
+      for (final p in places) {
         if (gaps.any((g) => p.start < g.end && g.start < p.end)) continue;
         gaps.add((start: p.start, end: p.end, target: other));
         break;

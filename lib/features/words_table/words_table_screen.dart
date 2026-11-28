@@ -27,6 +27,7 @@ import 'include_photos.dart';
 import 'safe_file_name.dart';
 import 'share_formats.dart';
 import 'widgets/learn_share_bar.dart';
+import 'widgets/words_data_table.dart';
 
 class WordsTableScreen extends ConsumerStatefulWidget {
   const WordsTableScreen({super.key, this.collectionId});
@@ -591,10 +592,12 @@ class _WordsTableScreenState extends ConsumerState<WordsTableScreen>
                     onTap: photoPanel.isOpen ? photoPanel.close : null,
                     onHorizontalDragStart:
                         photoPanel.isOpen ? (_) => photoPanel.close() : null,
-                    child: _table(
-                      wordPairs,
+                    child: WordsDataTable(
+                      wordPairs: wordPairs,
                       showTranslation: showTranslation,
                       showDefinition: showDefinition,
+                      scrollController: _tableScroll,
+                      firstCellKey: _firstCellKey,
                       highlightFor: (index) => highlightedRows.contains(index)
                           ? highlightColor
                           : null,
@@ -645,87 +648,6 @@ class _WordsTableScreenState extends ConsumerState<WordsTableScreen>
           ],
         ),
     ];
-  }
-
-  Widget _table(
-    List<WordPair> wordPairs, {
-    required bool showTranslation,
-    required bool showDefinition,
-    required Color? Function(int index) highlightFor,
-  }) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SingleChildScrollView(
-        controller: _tableScroll,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: DataTable(
-            // Wrapped definitions need taller rows; translation mode
-            // keeps the table's default fixed row height.
-            dataRowMaxHeight: showDefinition ? double.infinity : null,
-            headingRowColor: WidgetStateProperty.all(
-              Theme.of(context).colorScheme.primaryContainer,
-            ),
-            border: TableBorder.all(
-              color: AppDecor.of(context).placeholder,
-              width: 1,
-            ),
-            columns: [
-              const DataColumn(
-                label: Text(
-                  '#',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-              const DataColumn(
-                label: Text(
-                  'Word',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-              if (showTranslation)
-                const DataColumn(
-                  label: Text(
-                    'Translation',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              if (showDefinition)
-                const DataColumn(
-                  label: Text(
-                    'Definition',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-            ],
-            rows: List<DataRow>.generate(
-              wordPairs.length,
-              (index) => DataRow(
-                // words-photo-panel: the selected source's rows.
-                color: switch (highlightFor(index)) {
-                  final color? => WidgetStatePropertyAll(color),
-                  null => null,
-                },
-                cells: [
-                  DataCell(Text('${index + 1}',
-                      key: index == 0 ? _firstCellKey : null)),
-                  DataCell(Text(wordPairs[index].word)),
-                  if (showTranslation)
-                    DataCell(Text(wordPairs[index].translation)),
-                  if (showDefinition)
-                    // Definitions run long: wrap within a column
-                    // instead of stretching the table sideways.
-                    DataCell(ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 280),
-                      child: Text(wordPairs[index].definition),
-                    )),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

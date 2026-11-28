@@ -15,13 +15,15 @@ import { matchPlaces } from "../story/word-check.ts";
 import { takeLearnData } from "./allowance.ts";
 import { dataPrompt } from "./prompts.ts";
 
-export const LEARN_DATA_KINDS = ["synonym", "definition", "clues", "sentence", "pattern", "translate"] as const;
+export const LEARN_DATA_KINDS = ["synonym", "definition", "clues", "sentence", "pattern", "translate", "locate"] as const;
 export type LearnDataKind = (typeof LEARN_DATA_KINDS)[number];
 
 export interface LearnDataWord {
   rowId: string;
   word: string;
   translation: string;
+  /** Kind "locate" only: the learner's sentence to find the word in (gap-read word forms, owner 2026-11-28). */
+  context?: string;
 }
 
 /** The largest word group (S-14). */
@@ -29,6 +31,7 @@ export const MAX_DATA_WORDS = 30;
 const MAX_ID_LENGTH = 100;
 const MAX_WORD_LENGTH = 100;
 const MAX_TRANSLATION_LENGTH = 200;
+export const MAX_CONTEXT_LENGTH = 600;
 /** One AI call: output limit and time limit (S-17); the app gives up at 30 s. */
 const DATA_MAX_OUTPUT_TOKENS = 4500;
 const DATA_TIMEOUT_MS = 25_000;
@@ -54,14 +57,26 @@ export function parseDataRequest(body: unknown): { kind: LearnDataKind; words: L
     if (typeof translation !== "string" || translation.length > MAX_TRANSLATION_LENGTH) {
       return { error: `a translation may hold at most ${MAX_TRANSLATION_LENGTH} characters` };
     }
-    words.push({ rowId, word, translation });
+    if (body.kind === "locate") {
+      const { context } = item;
+      if (typeof context !== "string" || context.trim() === "" || context.length > MAX_CONTEXT_LENGTH) {
+        return { error: `each locate word needs a context of 1-${MAX_CONTEXT_LENGTH} characters` };
+      }
+      words.push({ rowId, word, translation, context });
+    } else {
+      words.push({ rowId, word, translation });
+    }
   }
   return { kind: body.kind as LearnDataKind, words };
 }
 
-/** S-16: `learn:v1:<kind>:<sha256 of lower(trim(word)) | lower(trim(translation))>`. Bump v1 when a prompt or shape changes. */
-export async function cacheKey(kind: LearnDataKind, word: string, translation: string): Promise<string> {
-  const text = `${word.trim().toLowerCase()}|${translation.trim().toLowerCase()}`;
+/**
+ * S-16: `learn:v1:<kind>:<sha256 of lower(trim(word)) | lower(trim(translation))>`; kind "locate" adds
+ * `| context` as written (the answer is a piece of it). Bump v1 when a prompt or shape changes.
+ */
+export async function cacheKey(kind: LearnDataKind, word: string, translation: string, context?: string): Promise<string> {
+  const base = `${word.trim().toLowerCase()}|${translation.trim().toLowerCase()}`;
+  const text = kind === "locate" ? `${base}|${context ?? ""}` : base;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   return `learn:v1:${kind}:${hex}`;
@@ -80,6 +95,18 @@ const SLOTS = new Set(["noun", "verb", "adjective", "sentence", "verb in Past Si
 function sentenceOf(value: unknown, word: string): string | undefined {
   const sentence = str(value, 120);
   return sentence && wordCount(sentence) <= 15 && holdsOnce(sentence, word) ? sentence : undefined;
+}
+
+/** A word's form: at most 60 characters and as many words as the word plus 3 inside a phrase. */
+function formOf(value: unknown, word: string): string | undefined {
+  const form = str(value, 60)?.trim();
+  return form && wordCount(form) <= wordCount(word) + 3 ? form : undefined;
+}
+
+/** Whether [form] stands in [text] exactly once, as whole words. */
+function once(text: string, form: string): boolean {
+  const escaped = form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return (text.match(new RegExp(`(?<![\\p{L}\\p{N}'’])${escaped}(?![\\p{L}\\p{N}'’])`, "gu")) ?? []).length === 1;
 }
 
 function patternOf(value: unknown, word: string): string | undefined {
@@ -110,14 +137,26 @@ export function checkValue(kind: LearnDataKind, value: unknown, w: LearnDataWord
       return checked.every((c) => c !== undefined) ? { clues: checked } : undefined;
     }
     case "sentence": {
-      const sentence = sentenceOf(value.sentence, w.word);
-      return sentence ? { sentence } : undefined;
+      // gap-read word forms (owner 2026-11-28): "form" is the word as the sentence writes it. A
+      // sentence holding the word as written keeps passing; one holding another form of it
+      // ("drove" for "drive", "came it up" for "come up") passes only with its form, which the
+      // app checks against the word itself. The other exercises re-check the stored form.
+      const form = formOf(value.form, w.word);
+      const exact = sentenceOf(value.sentence, w.word);
+      if (exact) return form && exact.includes(form) ? { sentence: exact, form } : { sentence: exact };
+      const sentence = str(value.sentence, 120);
+      return sentence && form && wordCount(sentence) <= 15 && once(sentence, form) ? { sentence, form } : undefined;
     }
     case "pattern": {
       const sentence = sentenceOf(value.sentence, w.word);
       const pattern = patternOf(value.pattern, w.word);
       const usage = str(value.usage, 60);
       return sentence && pattern && usage ? { sentence, pattern, usage } : undefined;
+    }
+    case "locate": {
+      // The word as the learner's context writes it: a piece of it, as given.
+      const form = formOf(value.form, w.word);
+      return form && w.context !== undefined && w.context.includes(form) ? { form } : undefined;
     }
     case "translate": {
       const source = str(value.source, 200);
@@ -173,7 +212,7 @@ async function handleLearnData({ request, env }: RouteContext): Promise<Response
   const kv = env.LEARN_DATA;
   if (!kv) return jsonResponse({ error: "Exercise data is not available", code: "no_storage" }, 503);
 
-  const keys = await Promise.all(words.map((w) => cacheKey(kind, w.word, w.translation)));
+  const keys = await Promise.all(words.map((w) => cacheKey(kind, w.word, w.translation, w.context)));
   const cached = await Promise.all(keys.map((key) => readCached(kv, key)));
   const values = new Map<string, Value>();
   const misses: LearnDataWord[] = [];

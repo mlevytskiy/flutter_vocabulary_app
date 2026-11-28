@@ -390,4 +390,4 @@ final class LearningActivityProvider extends $FunctionalProvider<
   }
 }
 
-String _$learningActivityHash() => r'6d4140403bfc68b7eb034cd79b9d343276061d01';
+String _$learningActivityHash() => r'6daeb443f3e25d133773c23a2779f47cc85369ad';

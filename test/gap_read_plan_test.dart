@@ -9,9 +9,9 @@ void main() {
   const shared = "The new law will undermine workers' rights and reduce their wages.";
   const own = 'She felt a deep sense of accomplishment after the race.';
   final targets = <GapTarget>[
-    (rowId: 'r1', word: 'undermine', sentence: shared),
-    (rowId: 'r2', word: 'reduce', sentence: 'Try to reduce the noise.'),
-    (rowId: 'r3', word: 'accomplishment', sentence: own),
+    (rowId: 'r1', word: 'undermine', sentence: shared, form: null),
+    (rowId: 'r2', word: 'reduce', sentence: 'Try to reduce the noise.', form: null),
+    (rowId: 'r3', word: 'accomplishment', sentence: own, form: null),
   ];
   const others = ['hesitate', 'abundant', 'reluctant', 'table', 'Reduce'];
 
@@ -46,7 +46,7 @@ void main() {
 
   test('the gap hides the form the sentence uses', () {
     final plan = buildGapReadPlan(const [
-      (rowId: 'r1', word: 'undermine', sentence: 'Gossip undermines trust at work.'),
+      (rowId: 'r1', word: 'undermine', sentence: 'Gossip undermines trust at work.', form: null),
     ], const [], Random(4));
     expect(plan.gaps.single.answer, 'undermines');
     expect(plan.bank, ['undermines']);
@@ -54,9 +54,9 @@ void main() {
 
   test('a word its sentence does not hold is left out; at most three words', () {
     final plan = buildGapReadPlan([
-      (rowId: 'x', word: 'missing', sentence: 'Nothing to see here.'),
+      (rowId: 'x', word: 'missing', sentence: 'Nothing to see here.', form: null),
       ...targets,
-      (rowId: 'r4', word: 'table', sentence: 'Put it on the table.'),
+      (rowId: 'r4', word: 'table', sentence: 'Put it on the table.', form: null),
     ], const [], Random(5));
     expect(plan.gaps.map((g) => g.rowId), ['r1', 'r2', 'r3']);
   });
@@ -81,9 +81,9 @@ void main() {
   test('the read cards of one plan never repeat a side + pose or a cover band (owner 2026-11-25)', () {
     const band = (maxCover - minCover) / gapReadWords;
     final threeSentences = [
-      (rowId: 'a', word: 'alpha', sentence: 'The alpha test starts today.'),
-      (rowId: 'b', word: 'beta', sentence: 'A beta version is ready.'),
-      (rowId: 'c', word: 'gamma', sentence: 'Gamma rays are dangerous.'),
+      (rowId: 'a', word: 'alpha', sentence: 'The alpha test starts today.', form: null),
+      (rowId: 'b', word: 'beta', sentence: 'A beta version is ready.', form: null),
+      (rowId: 'c', word: 'gamma', sentence: 'Gamma rays are dangerous.', form: null),
     ];
     final firstLooks = <(CoverSide, bool)>{};
     for (var seed = 0; seed < 60; seed++) {

@@ -45,6 +45,7 @@ void main() {
       overrides: [wordsProvider.overrideWith(() => input)],
       child: MaterialApp.router(
         routerConfig: GoRouter(
+          navigatorKey: rootNavigatorKey,
           routes: $appRoutes,
           initialLocation: const CollectionsSettingsRoute().location,
         ),

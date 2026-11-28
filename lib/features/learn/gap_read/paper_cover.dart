@@ -81,6 +81,8 @@ class PaperCover extends StatefulWidget {
     this.hidden = false,
     this.areaKey,
     this.onDragAway,
+    this.note,
+    this.cardKey,
   });
 
   final ReadCard card;
@@ -93,6 +95,20 @@ class PaperCover extends StatefulWidget {
   /// The widget whose box the sheet and the squirrel stay in (the space
   /// between the app bar and the buttons); none: the whole screen.
   final GlobalKey? areaKey;
+
+  /// Shown on the side of the card away from the squirrel, past the card
+  /// ([cardKey]'s box) and the sheet at rest, so the squirrel never covers it
+  /// and it takes none of the squirrel's space (squirrel edit translation,
+  /// owner 2026-11-27): the read card's translation. It stays when the
+  /// squirrel has gone.
+  final Widget? note;
+  final GlobalKey? cardKey;
+
+  /// Between [note] and the card or the sheet.
+  static const noteGap = 10.0;
+
+  /// [note]'s inset from the card's sides: in line with the sentence.
+  static const noteInset = 24.0;
 
   static const coverKey = Key('gap-read-cover');
 
@@ -214,6 +230,9 @@ class _PaperCoverState extends State<PaperCover> with TickerProviderStateMixin {
   /// off the app bar and the buttons.
   Rect? _area;
 
+  /// [PaperCover.cardKey]'s box.
+  Rect? _card;
+
   @override
   void initState() {
     super.initState();
@@ -297,10 +316,13 @@ class _PaperCoverState extends State<PaperCover> with TickerProviderStateMixin {
       final rect = box.localToGlobal(Offset.zero) & box.size;
       final holder = widget.areaKey?.currentContext?.findRenderObject() as RenderBox?;
       final area = holder == null || !holder.hasSize ? null : holder.localToGlobal(Offset.zero) & holder.size;
-      if (rect != _sentence || area != _area) {
+      final cardBox = widget.cardKey?.currentContext?.findRenderObject() as RenderBox?;
+      final card = cardBox == null || !cardBox.hasSize ? null : cardBox.localToGlobal(Offset.zero) & cardBox.size;
+      if (rect != _sentence || area != _area || card != _card) {
         setState(() {
           _sentence = rect;
           _area = area;
+          _card = card;
         });
       }
     });
@@ -337,6 +359,7 @@ class _PaperCoverState extends State<PaperCover> with TickerProviderStateMixin {
         ? null
         : Rect.fromLTRB(-1e5, min(area.top, rest.top), 1e5, max(area.bottom, rest.bottom));
     final draggable = !widget.hidden && !_thrown;
+    final note = _note(geometry, sentence, screen);
     // The overlay is the screen: the follower's origin is put on the
     // screen's, so the geometry's screen coordinates draw as they are while
     // the sentence's box stays the anchor.
@@ -349,48 +372,76 @@ class _PaperCoverState extends State<PaperCover> with TickerProviderStateMixin {
         link: _link,
         showWhenUnlinked: false,
         offset: -sentence.topLeft,
-        child: IgnorePointer(
-          ignoring: !draggable,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_hide, _dx, _dy]),
-            builder: (context, _) {
-              if (_hide.value >= 1) return const SizedBox.shrink();
-              final offset = _offset;
-              final painted = CustomPaint(
-                key: PaperCover.coverKey,
-                size: screen,
-                painter: _CoverPainter(
-                  geometry: geometry,
-                  card: widget.card,
-                  hide: _hide.value,
-                  offset: offset,
-                  lean: PaperDrag.leanOf(offset, screen.width),
-                  paper: scheme.surfaceContainerLowest,
-                  paperLine: scheme.outlineVariant,
-                  shadow: scheme.shadow,
-                  decor: decor,
-                ),
-              );
-              // Only the sheet and the squirrel take the finger
-              // ([_CoverPainter.hitTest]); a touch anywhere else goes on.
-              final dragged = GestureDetector(
-                behavior: HitTestBehavior.deferToChild,
-                dragStartBehavior: DragStartBehavior.down,
-                onPanDown: _onPanDown,
-                onPanUpdate: _onPanUpdate,
-                onPanEnd: _onPanEnd,
-                onPanCancel: () => _onPanEnd(DragEndDetails()),
-                child: painted,
-              );
-              // Always the same tree, so a drag is never lost on its way.
-              return ClipRect(
-                clipper: _RectClipper(clip == null || offset == Offset.zero ? Rect.largest : clip),
-                child: dragged,
-              );
-            },
+        child: Stack(children: [
+          if (note != null) note,
+          IgnorePointer(
+            ignoring: !draggable,
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_hide, _dx, _dy]),
+              builder: (context, _) {
+                if (_hide.value >= 1) return const SizedBox.shrink();
+                final offset = _offset;
+                final painted = CustomPaint(
+                  key: PaperCover.coverKey,
+                  size: screen,
+                  painter: _CoverPainter(
+                    geometry: geometry,
+                    card: widget.card,
+                    hide: _hide.value,
+                    offset: offset,
+                    lean: PaperDrag.leanOf(offset, screen.width),
+                    paper: scheme.surfaceContainerLowest,
+                    paperLine: scheme.outlineVariant,
+                    shadow: scheme.shadow,
+                    decor: decor,
+                  ),
+                );
+                // Only the sheet and the squirrel take the finger
+                // ([_CoverPainter.hitTest]); a touch anywhere else goes on.
+                final dragged = GestureDetector(
+                  behavior: HitTestBehavior.deferToChild,
+                  dragStartBehavior: DragStartBehavior.down,
+                  onPanDown: _onPanDown,
+                  onPanUpdate: _onPanUpdate,
+                  onPanEnd: _onPanEnd,
+                  onPanCancel: () => _onPanEnd(DragEndDetails()),
+                  child: painted,
+                );
+                // Always the same tree, so a drag is never lost on its way.
+                return ClipRect(
+                  clipper: _RectClipper(clip == null || offset == Offset.zero ? Rect.largest : clip),
+                  child: dragged,
+                );
+              },
+            ),
           ),
-        ),
+        ]),
       ),
+    );
+  }
+
+  /// [PaperCover.note] in screen coordinates: under the card when the
+  /// squirrel sits above it, else above the card; past the sheet at rest too.
+  Widget? _note(CoverGeometry g, Rect sentence, Size screen) {
+    final child = widget.note;
+    if (child == null) return null;
+    final card = _card ?? sentence.inflate(PaperCover.noteInset);
+    final sheet = g.sheetBounds;
+    final left = card.left + PaperCover.noteInset, width = card.width - 2 * PaperCover.noteInset;
+    final content = IgnorePointer(child: child);
+    if (g.high) {
+      return Positioned(
+        left: left,
+        width: width,
+        top: max(card.bottom, sheet.bottom) + PaperCover.noteGap,
+        child: content,
+      );
+    }
+    return Positioned(
+      left: left,
+      width: width,
+      bottom: screen.height - (min(card.top, sheet.top) - PaperCover.noteGap),
+      child: content,
     );
   }
 }

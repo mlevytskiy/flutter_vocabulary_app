@@ -206,6 +206,7 @@ const WordCollectionSchema = CollectionSchema(
   embeddedSchemas: {
     r'WordPair': WordPairSchema,
     r'WordOrigin': WordOriginSchema,
+    r'WordContext': WordContextSchema,
     r'SourcePhoto': SessionSourceSchema,
     r'WordGroup': WordGroupSchema,
     r'FilmDialogue': FilmDialogueSchema,

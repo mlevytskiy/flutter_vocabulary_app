@@ -22,7 +22,7 @@ const WordPairSchema = Schema(
       id: 1,
       name: r'contextKind',
       type: IsarType.string,
-      enumMap: _WordPaircontextKindEnumValueMap,
+      enumMap: _WordPairlegacyContextKindEnumValueMap,
     ),
     r'contextTried': PropertySchema(
       id: 2,
@@ -60,33 +60,49 @@ const WordPairSchema = Schema(
       name: r'rowId',
       type: IsarType.string,
     ),
-    r'sourceId': PropertySchema(
+    r'sentenceTranslation': PropertySchema(
       id: 9,
+      name: r'sentenceTranslation',
+      type: IsarType.string,
+    ),
+    r'sentenceTranslationOf': PropertySchema(
+      id: 10,
+      name: r'sentenceTranslationOf',
+      type: IsarType.string,
+    ),
+    r'sourceId': PropertySchema(
+      id: 11,
       name: r'sourceId',
       type: IsarType.string,
     ),
     r'translation': PropertySchema(
-      id: 10,
+      id: 12,
       name: r'translation',
       type: IsarType.string,
     ),
     r'translationMarkedFilled': PropertySchema(
-      id: 11,
+      id: 13,
       name: r'translationMarkedFilled',
       type: IsarType.bool,
     ),
     r'translationOptionsJson': PropertySchema(
-      id: 12,
+      id: 14,
       name: r'translationOptionsJson',
       type: IsarType.string,
     ),
     r'word': PropertySchema(
-      id: 13,
+      id: 15,
       name: r'word',
       type: IsarType.string,
     ),
+    r'wordContext': PropertySchema(
+      id: 16,
+      name: r'wordContext',
+      type: IsarType.object,
+      target: r'WordContext',
+    ),
     r'wordMarkedFilled': PropertySchema(
-      id: 14,
+      id: 17,
       name: r'wordMarkedFilled',
       type: IsarType.bool,
     )
@@ -103,8 +119,8 @@ int _wordPairEstimateSize(
   Map<Type, List<int>> allOffsets,
 ) {
   var bytesCount = offsets.last;
-  bytesCount += 3 + object.context.length * 3;
-  bytesCount += 3 + object.contextKind.name.length * 3;
+  bytesCount += 3 + object.legacyContext.length * 3;
+  bytesCount += 3 + object.legacyContextKind.name.length * 3;
   bytesCount += 3 + object.definition.length * 3;
   {
     final value = object.definitionOptionsJson;
@@ -116,6 +132,18 @@ int _wordPairEstimateSize(
       WordOriginSchema.estimateSize(
           object.origin, allOffsets[WordOrigin]!, allOffsets);
   bytesCount += 3 + object.rowId.length * 3;
+  {
+    final value = object.legacySentenceTranslation;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.legacySentenceTranslationOf;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   {
     final value = object.sourceId;
     if (value != null) {
@@ -130,6 +158,9 @@ int _wordPairEstimateSize(
     }
   }
   bytesCount += 3 + object.word.length * 3;
+  bytesCount += 3 +
+      WordContextSchema.estimateSize(
+          object.wordContext, allOffsets[WordContext]!, allOffsets);
   return bytesCount;
 }
 
@@ -139,9 +170,9 @@ void _wordPairSerialize(
   List<int> offsets,
   Map<Type, List<int>> allOffsets,
 ) {
-  writer.writeString(offsets[0], object.context);
-  writer.writeString(offsets[1], object.contextKind.name);
-  writer.writeBool(offsets[2], object.contextTried);
+  writer.writeString(offsets[0], object.legacyContext);
+  writer.writeString(offsets[1], object.legacyContextKind.name);
+  writer.writeBool(offsets[2], object.legacyContextTried);
   writer.writeString(offsets[3], object.definition);
   writer.writeBool(offsets[4], object.definitionMarkedFilled);
   writer.writeString(offsets[5], object.definitionOptionsJson);
@@ -153,12 +184,20 @@ void _wordPairSerialize(
     object.origin,
   );
   writer.writeString(offsets[8], object.rowId);
-  writer.writeString(offsets[9], object.sourceId);
-  writer.writeString(offsets[10], object.translation);
-  writer.writeBool(offsets[11], object.translationMarkedFilled);
-  writer.writeString(offsets[12], object.translationOptionsJson);
-  writer.writeString(offsets[13], object.word);
-  writer.writeBool(offsets[14], object.wordMarkedFilled);
+  writer.writeString(offsets[9], object.legacySentenceTranslation);
+  writer.writeString(offsets[10], object.legacySentenceTranslationOf);
+  writer.writeString(offsets[11], object.sourceId);
+  writer.writeString(offsets[12], object.translation);
+  writer.writeBool(offsets[13], object.translationMarkedFilled);
+  writer.writeString(offsets[14], object.translationOptionsJson);
+  writer.writeString(offsets[15], object.word);
+  writer.writeObject<WordContext>(
+    offsets[16],
+    allOffsets,
+    WordContextSchema.serialize,
+    object.wordContext,
+  );
+  writer.writeBool(offsets[17], object.wordMarkedFilled);
 }
 
 WordPair _wordPairDeserialize(
@@ -168,29 +207,37 @@ WordPair _wordPairDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = WordPair(
-    context: reader.readStringOrNull(offsets[0]) ?? '',
-    contextKind:
-        _WordPaircontextKindValueEnumMap[reader.readStringOrNull(offsets[1])] ??
-            ContextKind.none,
-    contextTried: reader.readBoolOrNull(offsets[2]) ?? false,
     definition: reader.readStringOrNull(offsets[3]) ?? '',
     definitionMarkedFilled: reader.readBoolOrNull(offsets[4]) ?? false,
     definitionOptionsJson: reader.readStringOrNull(offsets[5]),
     hasTranslationOptions: reader.readBoolOrNull(offsets[6]) ?? false,
     rowId: reader.readStringOrNull(offsets[8]) ?? '',
-    sourceId: reader.readStringOrNull(offsets[9]),
-    translation: reader.readStringOrNull(offsets[10]) ?? '',
-    translationMarkedFilled: reader.readBoolOrNull(offsets[11]) ?? false,
-    translationOptionsJson: reader.readStringOrNull(offsets[12]),
-    word: reader.readStringOrNull(offsets[13]) ?? '',
-    wordMarkedFilled: reader.readBoolOrNull(offsets[14]) ?? false,
+    sourceId: reader.readStringOrNull(offsets[11]),
+    translation: reader.readStringOrNull(offsets[12]) ?? '',
+    translationMarkedFilled: reader.readBoolOrNull(offsets[13]) ?? false,
+    translationOptionsJson: reader.readStringOrNull(offsets[14]),
+    word: reader.readStringOrNull(offsets[15]) ?? '',
+    wordMarkedFilled: reader.readBoolOrNull(offsets[17]) ?? false,
   );
+  object.legacyContext = reader.readString(offsets[0]);
+  object.legacyContextKind = _WordPairlegacyContextKindValueEnumMap[
+          reader.readStringOrNull(offsets[1])] ??
+      ContextKind.none;
+  object.legacyContextTried = reader.readBool(offsets[2]);
   object.origin = reader.readObjectOrNull<WordOrigin>(
         offsets[7],
         WordOriginSchema.deserialize,
         allOffsets,
       ) ??
       WordOrigin();
+  object.legacySentenceTranslation = reader.readStringOrNull(offsets[9]);
+  object.legacySentenceTranslationOf = reader.readStringOrNull(offsets[10]);
+  object.wordContext = reader.readObjectOrNull<WordContext>(
+        offsets[16],
+        WordContextSchema.deserialize,
+        allOffsets,
+      ) ??
+      WordContext();
   return object;
 }
 
@@ -202,13 +249,13 @@ P _wordPairDeserializeProp<P>(
 ) {
   switch (propertyId) {
     case 0:
-      return (reader.readStringOrNull(offset) ?? '') as P;
+      return (reader.readString(offset)) as P;
     case 1:
-      return (_WordPaircontextKindValueEnumMap[
+      return (_WordPairlegacyContextKindValueEnumMap[
               reader.readStringOrNull(offset)] ??
           ContextKind.none) as P;
     case 2:
-      return (reader.readBoolOrNull(offset) ?? false) as P;
+      return (reader.readBool(offset)) as P;
     case 3:
       return (reader.readStringOrNull(offset) ?? '') as P;
     case 4:
@@ -229,26 +276,37 @@ P _wordPairDeserializeProp<P>(
     case 9:
       return (reader.readStringOrNull(offset)) as P;
     case 10:
-      return (reader.readStringOrNull(offset) ?? '') as P;
-    case 11:
-      return (reader.readBoolOrNull(offset) ?? false) as P;
-    case 12:
       return (reader.readStringOrNull(offset)) as P;
-    case 13:
+    case 11:
+      return (reader.readStringOrNull(offset)) as P;
+    case 12:
       return (reader.readStringOrNull(offset) ?? '') as P;
+    case 13:
+      return (reader.readBoolOrNull(offset) ?? false) as P;
     case 14:
+      return (reader.readStringOrNull(offset)) as P;
+    case 15:
+      return (reader.readStringOrNull(offset) ?? '') as P;
+    case 16:
+      return (reader.readObjectOrNull<WordContext>(
+            offset,
+            WordContextSchema.deserialize,
+            allOffsets,
+          ) ??
+          WordContext()) as P;
+    case 17:
       return (reader.readBoolOrNull(offset) ?? false) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
 }
 
-const _WordPaircontextKindEnumValueMap = {
+const _WordPairlegacyContextKindEnumValueMap = {
   r'none': r'none',
   r'source': r'source',
   r'ai': r'ai',
 };
-const _WordPaircontextKindValueEnumMap = {
+const _WordPairlegacyContextKindValueEnumMap = {
   r'none': ContextKind.none,
   r'source': ContextKind.source,
   r'ai': ContextKind.ai,
@@ -256,7 +314,7 @@ const _WordPaircontextKindValueEnumMap = {
 
 extension WordPairQueryFilter
     on QueryBuilder<WordPair, WordPair, QFilterCondition> {
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextEqualTo(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> legacyContextEqualTo(
     String value, {
     bool caseSensitive = true,
   }) {
@@ -269,7 +327,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextGreaterThan(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextGreaterThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
@@ -284,7 +343,7 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextLessThan(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> legacyContextLessThan(
     String value, {
     bool include = false,
     bool caseSensitive = true,
@@ -299,7 +358,7 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextBetween(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> legacyContextBetween(
     String lower,
     String upper, {
     bool includeLower = true,
@@ -318,7 +377,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextStartsWith(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextStartsWith(
     String value, {
     bool caseSensitive = true,
   }) {
@@ -331,7 +391,7 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextEndsWith(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> legacyContextEndsWith(
     String value, {
     bool caseSensitive = true,
   }) {
@@ -344,7 +404,7 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextContains(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> legacyContextContains(
       String value,
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -356,7 +416,7 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextMatches(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> legacyContextMatches(
       String pattern,
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -368,7 +428,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextIsEmpty() {
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextIsEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
         property: r'context',
@@ -377,7 +438,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextIsNotEmpty() {
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'context',
@@ -386,7 +448,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindEqualTo(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindEqualTo(
     ContextKind value, {
     bool caseSensitive = true,
   }) {
@@ -400,7 +463,7 @@ extension WordPairQueryFilter
   }
 
   QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
-      contextKindGreaterThan(
+      legacyContextKindGreaterThan(
     ContextKind value, {
     bool include = false,
     bool caseSensitive = true,
@@ -415,7 +478,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindLessThan(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindLessThan(
     ContextKind value, {
     bool include = false,
     bool caseSensitive = true,
@@ -430,7 +494,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindBetween(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindBetween(
     ContextKind lower,
     ContextKind upper, {
     bool includeLower = true,
@@ -449,7 +514,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindStartsWith(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindStartsWith(
     String value, {
     bool caseSensitive = true,
   }) {
@@ -462,7 +528,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindEndsWith(
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindEndsWith(
     String value, {
     bool caseSensitive = true,
   }) {
@@ -475,9 +542,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindContains(
-      String value,
-      {bool caseSensitive = true}) {
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindContains(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.contains(
         property: r'contextKind',
@@ -487,9 +553,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindMatches(
-      String pattern,
-      {bool caseSensitive = true}) {
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindMatches(String pattern, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.matches(
         property: r'contextKind',
@@ -499,7 +564,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextKindIsEmpty() {
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextKindIsEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
         property: r'contextKind',
@@ -509,7 +575,7 @@ extension WordPairQueryFilter
   }
 
   QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
-      contextKindIsNotEmpty() {
+      legacyContextKindIsNotEmpty() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'contextKind',
@@ -518,8 +584,8 @@ extension WordPairQueryFilter
     });
   }
 
-  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> contextTriedEqualTo(
-      bool value) {
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacyContextTriedEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
         property: r'contextTried',
@@ -959,6 +1025,318 @@ extension WordPairQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'rowId',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'sentenceTranslation',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'sentenceTranslation',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'sentenceTranslation',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'sentenceTranslation',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'sentenceTranslation',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'sentenceTranslation',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'sentenceTranslation',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'sentenceTranslation',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationContains(String value,
+          {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'sentenceTranslation',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationMatches(String pattern,
+          {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'sentenceTranslation',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'sentenceTranslation',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'sentenceTranslation',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'sentenceTranslationOf',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'sentenceTranslationOf',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'sentenceTranslationOf',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'sentenceTranslationOf',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'sentenceTranslationOf',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'sentenceTranslationOf',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'sentenceTranslationOf',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'sentenceTranslationOf',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfContains(String value,
+          {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'sentenceTranslationOf',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfMatches(String pattern,
+          {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'sentenceTranslationOf',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'sentenceTranslationOf',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition>
+      legacySentenceTranslationOfIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'sentenceTranslationOf',
         value: '',
       ));
     });
@@ -1555,6 +1933,13 @@ extension WordPairQueryObject
       FilterQuery<WordOrigin> q) {
     return QueryBuilder.apply(this, (query) {
       return query.object(q, r'origin');
+    });
+  }
+
+  QueryBuilder<WordPair, WordPair, QAfterFilterCondition> wordContext(
+      FilterQuery<WordContext> q) {
+    return QueryBuilder.apply(this, (query) {
+      return query.object(q, r'wordContext');
     });
   }
 }

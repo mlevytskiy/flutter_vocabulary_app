@@ -95,6 +95,7 @@ WordPair wordPairFromPhotoAnalysis(VocabWord w, {String? sourceId}) {
   final context = (w.context ?? '').trim();
   pair.origin.typeOfSource = SourceType.image;
   pair.context = context;
+  pair.contextForm = context.isEmpty ? null : w.contextForm;
   pair.contextKind = context.isEmpty
       ? ContextKind.none
       : w.contextSource == 'ai'

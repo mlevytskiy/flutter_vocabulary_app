@@ -85,6 +85,7 @@ class AiWordsService {
               translation: item['translation'] as String,
               definition: item['definition'] as String,
               context: item['context'] as String,
+              form: item['form'] is String ? item['form'] as String : null,
               highlight: false,
               inCollection: false,
             ),

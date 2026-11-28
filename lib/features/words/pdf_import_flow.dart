@@ -288,8 +288,8 @@ Future<void> _run({
   }
   final fresh = freshPdfWords(kept, collectionWords());
   if (fresh == null) return;
-  final (:words, :contexts) = fresh;
-  WordPair row(WordPair r) => pdfRow(r, pdfName: pdfName, contexts: contexts);
+  final (:words, :contexts, :forms) = fresh;
+  WordPair row(WordPair r) => pdfRow(r, pdfName: pdfName, contexts: contexts, forms: forms);
   final pictureFileName = picture?.fileName ?? '';
 
   final PdfAdded added;
@@ -370,6 +370,7 @@ Future<({List<PdfResultWord> kept, String? startedIn})?> pickPdfWords({
           translation: w.translation,
           definition: w.definition,
           context: w.context,
+          form: w.form,
           highlight: w.highlight,
           inCollection: w.inCollection,
         ),
@@ -387,8 +388,9 @@ Future<({List<PdfResultWord> kept, String? startedIn})?> pickPdfWords({
 }
 
 /// The [kept] words the collection does not hold yet (AC-21) as rows to add,
-/// with each one's sentence keyed by the lower-case word; null when none.
-({List<VocabWord> words, Map<String, String> contexts})? freshPdfWords(
+/// with each one's sentence and the word's form there (when known), keyed by
+/// the lower-case word; null when none.
+({List<VocabWord> words, Map<String, String> contexts, Map<String, String> forms})? freshPdfWords(
     List<PdfResultWord> kept, List<String> collectionWords) {
   // AC-21: a word the collection already holds is never added twice.
   final held = {for (final w in collectionWords) w.trim().toLowerCase()};
@@ -404,7 +406,11 @@ Future<({List<PdfResultWord> kept, String? startedIn})?> pickPdfWords({
       ),
   ];
   final contexts = {for (final w in fresh) w.word.trim().toLowerCase(): w.context};
-  return (words: words, contexts: contexts);
+  final forms = {
+    for (final w in fresh)
+      if (w.form case final f? when f.trim().isNotEmpty) w.word.trim().toLowerCase(): f,
+  };
+  return (words: words, contexts: contexts, forms: forms);
 }
 
 /// The private-use ligatures of every page of [pdf] ([resolvePdfLigatures]).
@@ -516,15 +522,18 @@ String pdfNameOf(String fileName) {
 }
 
 /// [row] with the PDF origin named [pdfName] and, as its `source` context,
-/// the sentence the word came from in [contexts] (keyed by the lower-case
-/// word); returns the same row.
-WordPair pdfRow(WordPair row, {required String pdfName, required Map<String, String> contexts}) {
-  final sentence = (contexts[row.word.trim().toLowerCase()] ?? '').trim();
+/// the sentence the word came from in [contexts] with the word's form there
+/// from [forms] (both keyed by the lower-case word); returns the same row.
+WordPair pdfRow(WordPair row,
+    {required String pdfName, required Map<String, String> contexts, Map<String, String> forms = const {}}) {
+  final key = row.word.trim().toLowerCase();
+  final sentence = (contexts[key] ?? '').trim();
   return row
     ..origin = (WordOrigin()
       ..typeOfSource = SourceType.pdf
       ..movieName = pdfName)
     ..context = sentence
+    ..contextForm = sentence.isEmpty ? null : forms[key]
     ..contextKind = sentence.isEmpty ? ContextKind.none : ContextKind.source;
 }
 

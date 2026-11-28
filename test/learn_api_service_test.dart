@@ -39,6 +39,33 @@ void main() {
 
   LearnApiError? errorOf(Object e) => e is LearnApiException ? e.error : null;
 
+  test('locateForms posts kind locate with the contexts and reads each form; a broken one is null', () async {
+    final api = answering(200, {
+      'kind': 'locate',
+      'results': [
+        {'rowId': 'a', 'value': {'form': 'came it up'}},
+        {'rowId': 'b', 'value': null},
+        {'rowId': 'c', 'value': {'form': 3}},
+      ],
+    });
+    final forms = await api.locateForms(const [
+      (rowId: 'a', word: 'come up', translation: 'т', context: 'He came it up.'),
+      (rowId: 'b', word: 'run', translation: 'т', context: 'Nothing.'),
+      (rowId: 'c', word: 'go', translation: 'т', context: 'Went.'),
+    ]);
+    expect(forms, {'a': 'came it up', 'b': null, 'c': null});
+    final sent = jsonDecode(requests.single.body) as Map<String, dynamic>;
+    expect(sent['kind'], 'locate');
+    expect((sent['words'] as List).first, {'rowId': 'a', 'word': 'come up', 'translation': 'т', 'context': 'He came it up.'});
+    // SentenceForm reads the same Worker kind as sentence, with its form.
+    final s = await answering(200, {
+      'kind': 'sentence',
+      'results': [{'rowId': 'a', 'value': {'sentence': 'She drove home.', 'form': 'drove'}}],
+    }).fetchData(LearnDataKind.sentenceForm, words.sublist(0, 1));
+    expect(s['a'], (sentence: 'She drove home.', form: 'drove'));
+    expect(jsonDecode(requests.single.body)['kind'], 'sentence');
+  });
+
   group('fetchData', () {
     test('posts kind and words with the app secret and reads typed answers per row', () async {
       final api = answering(200, {

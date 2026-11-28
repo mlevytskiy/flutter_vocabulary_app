@@ -13,8 +13,9 @@ part of 'gap_read_notifier.dart';
 /// AI. Its words are the session words of the flow's main dialog setup, in
 /// their shuffled order. Part 1, never scored for a box: rounds of
 /// [gapReadWords] words, each a gap card and its read cards; each word is
-/// learned in its stored context, and the words without one get AI sentences
-/// in one request, stored as their contexts. Part 2: a recall card for each
+/// learned in its stored context (in any form of the word); the words the
+/// rules cannot place get theirs from the AI in the background
+/// ([GapReadPrep]) and join later rounds when slow. Part 2: a recall card for each
 /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
 /// through the flow.
 
@@ -26,8 +27,9 @@ final gapReadProvider = GapReadFamily._();
 /// AI. Its words are the session words of the flow's main dialog setup, in
 /// their shuffled order. Part 1, never scored for a box: rounds of
 /// [gapReadWords] words, each a gap card and its read cards; each word is
-/// learned in its stored context, and the words without one get AI sentences
-/// in one request, stored as their contexts. Part 2: a recall card for each
+/// learned in its stored context (in any form of the word); the words the
+/// rules cannot place get theirs from the AI in the background
+/// ([GapReadPrep]) and join later rounds when slow. Part 2: a recall card for each
 /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
 /// through the flow.
 final class GapReadProvider extends $NotifierProvider<GapRead, GapReadState> {
@@ -36,8 +38,9 @@ final class GapReadProvider extends $NotifierProvider<GapRead, GapReadState> {
   /// AI. Its words are the session words of the flow's main dialog setup, in
   /// their shuffled order. Part 1, never scored for a box: rounds of
   /// [gapReadWords] words, each a gap card and its read cards; each word is
-  /// learned in its stored context, and the words without one get AI sentences
-  /// in one request, stored as their contexts. Part 2: a recall card for each
+  /// learned in its stored context (in any form of the word); the words the
+  /// rules cannot place get theirs from the AI in the background
+  /// ([GapReadPrep]) and join later rounds when slow. Part 2: a recall card for each
   /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
   /// through the flow.
   GapReadProvider._(
@@ -83,15 +86,16 @@ final class GapReadProvider extends $NotifierProvider<GapRead, GapReadState> {
   }
 }
 
-String _$gapReadHash() => r'75ab3076eee20ad623ea2961f56525c813ee5628';
+String _$gapReadHash() => r'791da1ee33d89e7ca6863146a2436a54cb6ff25d';
 
 /// The exercises of the Learn flow of [collectionId] (gap-read, owner
 /// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
 /// AI. Its words are the session words of the flow's main dialog setup, in
 /// their shuffled order. Part 1, never scored for a box: rounds of
 /// [gapReadWords] words, each a gap card and its read cards; each word is
-/// learned in its stored context, and the words without one get AI sentences
-/// in one request, stored as their contexts. Part 2: a recall card for each
+/// learned in its stored context (in any form of the word); the words the
+/// rules cannot place get theirs from the AI in the background
+/// ([GapReadPrep]) and join later rounds when slow. Part 2: a recall card for each
 /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
 /// through the flow.
 
@@ -113,8 +117,9 @@ final class GapReadFamily extends $Family
   /// AI. Its words are the session words of the flow's main dialog setup, in
   /// their shuffled order. Part 1, never scored for a box: rounds of
   /// [gapReadWords] words, each a gap card and its read cards; each word is
-  /// learned in its stored context, and the words without one get AI sentences
-  /// in one request, stored as their contexts. Part 2: a recall card for each
+  /// learned in its stored context (in any form of the word); the words the
+  /// rules cannot place get theirs from the AI in the background
+  /// ([GapReadPrep]) and join later rounds when slow. Part 2: a recall card for each
   /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
   /// through the flow.
 
@@ -132,8 +137,9 @@ final class GapReadFamily extends $Family
 /// AI. Its words are the session words of the flow's main dialog setup, in
 /// their shuffled order. Part 1, never scored for a box: rounds of
 /// [gapReadWords] words, each a gap card and its read cards; each word is
-/// learned in its stored context, and the words without one get AI sentences
-/// in one request, stored as their contexts. Part 2: a recall card for each
+/// learned in its stored context (in any form of the word); the words the
+/// rules cannot place get theirs from the AI in the background
+/// ([GapReadPrep]) and join later rounds when slow. Part 2: a recall card for each
 /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
 /// through the flow.
 

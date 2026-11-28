@@ -5,14 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../core/dialogues/dialogue_match.dart';
-import '../../../core/models/word_origin.dart';
 import '../../../core/models/word_pair.dart';
 import '../../../core/providers.dart';
-import '../../../core/services/learn_api_service.dart';
 import '../flow/learn_flow_notifier.dart';
 import '../session/self_check.dart';
 import 'gap_read_plan.dart';
+import 'gap_read_prep.dart';
 import 'recall_queue.dart';
 
 part 'gap_read_notifier.g.dart';
@@ -107,18 +105,19 @@ class GapReadState {
   /// nothing is judged before all gaps are filled and checked).
   final bool checked;
 
-  /// The Ukrainian translation of each sentence, by its text, once Google
-  /// Translate answers: every sentence of the gap card after Check (owner
-  /// 2026-11-27; before, only those with a wrong gap), and a read card's
-  /// sentence on "Show translation". One cache for the session, so a
-  /// sentence is never fetched twice.
+  /// The Ukrainian translation of each sentence, by its text: the learner's
+  /// own one saved with "Edit translation" (squirrel edit translation, owner
+  /// 2026-11-27), else Google Translate's: every sentence of the gap card
+  /// after Check (owner 2026-11-27; before, only those with a wrong gap),
+  /// and each read card's sentence as it opens. One cache for the session,
+  /// so a sentence is never fetched twice.
   final Map<String, String> translations;
 
   /// The sentences (their text) whose translation is on its way.
   final Set<String> translating;
 
-  /// The sentences (their text) whose "Show translation" failed; it can be
-  /// pressed again.
+  /// The sentences (their text) whose translation failed; it is asked again
+  /// when their read card opens.
   final Set<String> translationFailed;
 
   final int readIndex;
@@ -180,13 +179,18 @@ class GapReadState {
       );
 }
 
+/// How long gap-read waits for the AI's words before it starts with the
+/// words it has (gap-read word forms, owner 2026-11-28).
+final gapReadQuickWaitProvider = Provider<Duration>((ref) => const Duration(milliseconds: 1500));
+
 /// The exercises of the Learn flow of [collectionId] (gap-read, owner
 /// 2026-11-25; learn-session, owner 2026-11-26), run in place of Talk with
 /// AI. Its words are the session words of the flow's main dialog setup, in
 /// their shuffled order. Part 1, never scored for a box: rounds of
 /// [gapReadWords] words, each a gap card and its read cards; each word is
-/// learned in its stored context, and the words without one get AI sentences
-/// in one request, stored as their contexts. Part 2: a recall card for each
+/// learned in its stored context (in any form of the word); the words the
+/// rules cannot place get theirs from the AI in the background
+/// ([GapReadPrep]) and join later rounds when slow. Part 2: a recall card for each
 /// word of part 1 ([RecallQueue]); the first rating of a word moves its box
 /// through the flow.
 @riverpod
@@ -214,23 +218,59 @@ class GapRead extends _$GapRead {
     final store = await ref.read(collectionStoreProvider.future);
     final collection = await store.byId(collectionId);
     if (_gone) return;
+    _others = collection?.words ?? const <WordPair>[];
     final words = setup?.words ?? const <WordPair>[];
     final picked = words.where((w) => w.word.trim().isNotEmpty).toList();
     _byId = {for (final w in picked) w.rowId: w};
-    final sentences = <String, String>{
+    // Each word's sentence and its form there: the stored form first
+    // (contextForm), else any form of the word by the rules (gap-read word
+    // forms). The rest wait for the AI, in the background (GapReadPrep).
+    final found = <String, PreparedSentence>{
       for (final w in picked)
-        if (sentenceWith(w.context, w.word) case final s?) w.rowId: s,
+        if (sentenceWithForm(w.context, w.word, form: w.contextForm) case final f?) w.rowId: f,
     };
-    final missing = [for (final w in picked) if (!sentences.containsKey(w.rowId)) w];
-    if (missing.isNotEmpty) {
-      final made = await _aiSentences(missing);
+    final from = ref.read(learnFlowProvider(collectionId)).reviewFrom;
+    final pending = [
+      for (final w in picked)
+        if (!found.containsKey(w.rowId)) (row: w, home: from[w.rowId]?.collectionId ?? collectionId),
+    ];
+    var job = pending.isEmpty ? null : ref.read(gapReadPrepProvider.notifier).prepare(pending);
+    // A quick answer (the Worker's cache, a prefetch done) still joins the
+    // first rounds; a slow one joins later rounds. Only with nothing to
+    // start with does the learner wait for it all.
+    if (job != null) {
+      try {
+        found.addAll(await (found.isEmpty ? job : job.timeout(ref.read(gapReadQuickWaitProvider))));
+        job = null;
+      } on TimeoutException {
+        // The rest joins later ([_addRounds]).
+      }
       if (_gone) return;
-      sentences.addAll(made);
-      if (made.isNotEmpty) unawaited(_storeContexts(made));
     }
+    final rounds = _roundsOf(picked, found);
+    if (rounds.isEmpty) {
+      state = const GapReadState(phase: GapReadPhase.failed);
+      return;
+    }
+    state = GapReadState(
+      phase: GapReadPhase.gaps,
+      plan: rounds.first,
+      rounds: rounds,
+      selected: rounds.first.gaps.first.id,
+      translations: _ownTranslations(picked, found),
+    );
+    if (job != null) unawaited(job.then(_addRounds));
+  }
+
+  /// The collection's words, for the bank's other words.
+  List<WordPair> _others = const [];
+
+  /// Rounds of [gapReadWords] of [picked] (in their order) that [found]
+  /// has a sentence for.
+  List<GapReadPlan> _roundsOf(List<WordPair> picked, Map<String, PreparedSentence> found) {
     final targets = <GapTarget>[
       for (final w in picked)
-        if (sentences[w.rowId] case final s?) (rowId: w.rowId, word: w.word.trim(), sentence: s),
+        if (found[w.rowId] case final f?) (rowId: w.rowId, word: w.word.trim(), sentence: f.sentence, form: f.form),
     ];
     final random = ref.read(gapReadRandomProvider);
     final rounds = <GapReadPlan>[];
@@ -238,54 +278,44 @@ class GapRead extends _$GapRead {
       final chunk = targets.sublist(at, (at + gapReadWords).clamp(0, targets.length));
       final inRound = {for (final t in chunk) t.rowId};
       final others = [
-        for (final w in collection?.words ?? const <WordPair>[])
+        for (final w in _others)
           if (!inRound.contains(w.rowId)) w.word,
       ];
       final plan = buildGapReadPlan(chunk, others, random);
       if (plan.sentences.isNotEmpty) rounds.add(plan);
     }
-    if (rounds.isEmpty) {
-      state = const GapReadState(phase: GapReadPhase.failed);
-      return;
-    }
-    state = GapReadState(phase: GapReadPhase.gaps, plan: rounds.first, rounds: rounds, selected: rounds.first.gaps.first.id);
+    return rounds;
   }
 
-  /// The AI's sentence for each of [words] that it answered; none on failure.
-  Future<Map<String, String>> _aiSentences(List<WordPair> words) async {
-    try {
-      final data = await ref.read(learnApiServiceProvider).fetchData(LearnDataKind.sentence, [
-        for (final w in words) (rowId: w.rowId, word: w.word.trim(), translation: w.translation.trim()),
-      ]);
-      return {
-        for (final w in words)
-          if (data[w.rowId]?.sentence case final s? when appears(s, w.word)) w.rowId: s,
+  /// The learner's own translations, where their sentence is still the
+  /// word's sentence: no Google for those.
+  static Map<String, String> _ownTranslations(List<WordPair> picked, Map<String, PreparedSentence> found) => {
+        for (final w in picked)
+          if ((w.sentenceTranslation?.trim() ?? '') case final uk when uk.isNotEmpty)
+            if (found[w.rowId]?.sentence case final s? when s == w.sentenceTranslationOf) s: uk,
       };
-    } catch (e) {
-      debugPrint('gap-read: no AI sentences ($e)');
-      return const {};
-    }
-  }
 
-  /// The AI sentences become the words' contexts (kind ai), where a word
-  /// still has none.
-  Future<void> _storeContexts(Map<String, String> made) async {
-    final store = await ref.read(collectionStoreProvider.future);
-    // A review word's context goes into its own collection (learning-progress).
-    final from = ref.read(learnFlowProvider(collectionId)).reviewFrom;
-    final homes = {for (final id in made.keys) from[id]?.collectionId ?? collectionId};
-    for (final home in homes) {
-      await store.update(home, (c) {
-        for (final w in c.words) {
-          final s = made[w.rowId];
-          if (s == null || w.context.trim().isNotEmpty) continue;
-          w
-            ..context = s
-            ..contextKind = ContextKind.ai
-            ..contextTried = true;
-        }
-      });
-    }
+  /// The words the AI prepared while the learner was on the first rounds
+  /// join part 1 as more rounds, if part 1 is still on; else they keep only
+  /// their recall cards ([_startRecall]), and their sentences wait, stored,
+  /// for the next session.
+  void _addRounds(Map<String, PreparedSentence> prepared) {
+    if (_gone || prepared.isEmpty) return;
+    if (state.phase != GapReadPhase.gaps && state.phase != GapReadPhase.reading) return;
+    final inPlay = {
+      for (final r in state.rounds)
+        for (final g in r.gaps) g.rowId
+    };
+    final picked = [
+      for (final w in _byId.values)
+        if (!inPlay.contains(w.rowId)) w
+    ];
+    final more = _roundsOf(picked, prepared);
+    if (more.isEmpty) return;
+    state = state.copyWith(
+      rounds: [...state.rounds, ...more],
+      translations: {..._ownTranslations(picked, prepared), ...state.translations},
+    );
   }
 
   /// A tap on gap [id] before Check: a filled gap gives its word back and
@@ -323,17 +353,55 @@ class GapRead extends _$GapRead {
     }
   }
 
-  /// "Show translation" on the current read card (squirrel drag, owner
-  /// 2026-11-27): the sentence's translation from the cache, else asked.
-  Future<void> translateRead() async {
+  /// The current read card's sentence translated as it opens (squirrel edit
+  /// translation, owner 2026-11-27): from the cache, else asked (again after
+  /// a failure).
+  void _translateRead() {
     if (state.phase != GapReadPhase.reading) return;
-    await _translate(state.plan!.reads[state.readIndex].sentence, fromReadCard: true);
+    unawaited(_translate(state.plan!.reads[state.readIndex].sentence));
   }
 
-  /// Never throws: no answer leaves the sentence without a translation, and
-  /// asked [fromReadCard] marks it [GapReadState.translationFailed]. A cached
-  /// or already asked sentence is not asked again.
-  Future<void> _translate(String text, {bool fromReadCard = false}) async {
+  /// "Edit translation" saved on the current read card (squirrel edit
+  /// translation, owner 2026-11-27): [text] becomes the sentence's
+  /// translation for the session and is stored, for good, on every word
+  /// learned in that sentence (in the word's own collection), so the next
+  /// session shows it instead of Google's. Blank text changes nothing.
+  Future<void> editTranslation(String text) async {
+    final uk = text.trim();
+    if (state.phase != GapReadPhase.reading || uk.isEmpty) return;
+    final sentence = state.plan!.reads[state.readIndex].sentence;
+    state = state.copyWith(
+      translations: {...state.translations, sentence: uk},
+      translationFailed: {...state.translationFailed}..remove(sentence),
+    );
+    final ids = {
+      for (final s in state.plan!.sentences)
+        if (s.full == sentence) ...s.gaps.map((g) => g.rowId),
+    };
+    for (final id in ids) {
+      _byId[id]
+        ?..sentenceTranslation = uk
+        ..sentenceTranslationOf = sentence;
+    }
+    final store = await ref.read(collectionStoreProvider.future);
+    final from = ref.read(learnFlowProvider(collectionId)).reviewFrom;
+    final homes = {for (final id in ids) from[id]?.collectionId ?? collectionId};
+    for (final home in homes) {
+      await store.update(home, (c) {
+        for (final w in c.words) {
+          if (!ids.contains(w.rowId)) continue;
+          w
+            ..sentenceTranslation = uk
+            ..sentenceTranslationOf = sentence;
+        }
+      });
+    }
+  }
+
+  /// Never throws: no answer leaves the sentence without a translation and
+  /// marks it [GapReadState.translationFailed]. A cached or already asked
+  /// sentence is not asked again.
+  Future<void> _translate(String text) async {
     if (state.translations.containsKey(text) || state.translating.contains(text)) return;
     state = state.copyWith(
       translating: {...state.translating, text},
@@ -351,7 +419,7 @@ class GapRead extends _$GapRead {
     state = state.copyWith(
       translations: done ? {...state.translations, text: uk} : null,
       translating: {...state.translating}..remove(text),
-      translationFailed: done || !fromReadCard ? null : {...state.translationFailed, text},
+      translationFailed: done ? null : {...state.translationFailed, text},
     );
   }
 
@@ -363,8 +431,10 @@ class GapRead extends _$GapRead {
       case GapReadPhase.gaps when state.checked:
         _gapResults.addAll(_roundResults());
         state = state.copyWith(phase: GapReadPhase.reading, readIndex: 0);
+        _translateRead();
       case GapReadPhase.reading when state.readIndex + 1 < state.plan!.reads.length:
         state = state.copyWith(readIndex: state.readIndex + 1);
+        _translateRead();
       case GapReadPhase.reading when state.round + 1 < state.rounds.length:
         final plan = state.rounds[state.round + 1];
         state = GapReadState(
@@ -383,11 +453,19 @@ class GapRead extends _$GapRead {
     }
   }
 
-  /// Part 2: a recall card for each word of part 1, in a new order.
+  /// Part 2: a recall card for each word of part 1, in a new order, and for
+  /// each session word part 1 had no sentence for (its AI sentence missing,
+  /// or holding another form of it: "drove" for "drive"), so every session
+  /// word shows on a card.
   void _startRecall() {
-    final ids = [
+    final gapped = {
       for (final plan in state.rounds)
         for (final g in plan.gaps) g.rowId,
+    };
+    final ids = [
+      ...gapped,
+      for (final id in _byId.keys)
+        if (!gapped.contains(id)) id,
     ];
     final queue = _queue = RecallQueue(ids, ref.read(gapReadRandomProvider));
     _showRecall(queue);
@@ -413,9 +491,7 @@ class GapRead extends _$GapRead {
     final row = state.recallWord;
     if (state.phase != GapReadPhase.recall || queue == null || row == null) return;
     if (queue.isFirst) {
-      unawaited(ref
-          .read(learnFlowProvider(collectionId).notifier)
-          .rateWord(row, rating, ref.read(recallSideProvider)));
+      unawaited(ref.read(learnFlowProvider(collectionId).notifier).rateWord(row, rating, ref.read(recallSideProvider)));
     }
     queue.rate(rating);
     _showRecall(queue);

@@ -25,8 +25,13 @@ import 'package:flutter_vocabulary_app/router/routes.dart';
 
 final now = DateTime(2026, 11, 27, 12); // a Friday
 
-List<DateTime> times(int day, int count, {int hour = 10}) =>
-    [for (var i = 0; i < count; i++) DateTime(2026, 11, day, hour, i)];
+/// [count] answers on [day], each a different word.
+List<ActivityAnswer> times(int day, int count, {int hour = 10}) => [
+      for (var i = 0; i < count; i++)
+        (at: DateTime(2026, 11, day, hour, i), word: 'w$day-$i')
+    ];
+
+ActivityAnswer at(DateTime t, [String word = 'x']) => (at: t, word: word);
 
 class FakeNotifications implements ReminderNotifications {
   @override
@@ -48,6 +53,16 @@ class _NoWords extends WordsNotifier {
   Future<WordCollection> build() async => _col('none');
 }
 
+/// Taps the "show more" / "show less" pill at the end of the streak line.
+Future<void> tapToggle(WidgetTester tester, String label) async {
+  expect(
+      find.descendant(of: find.byKey(ActivitySection.toggleKey), matching: find.text(label)),
+      findsOneWidget,
+      reason: 'no "$label" pill');
+  await tester.tap(find.byKey(ActivitySection.toggleKey));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('buildActivity', () {
     test(
@@ -55,13 +70,13 @@ void main() {
         () {
       final a = buildActivity([
         ...times(27, 3),
-        DateTime(2026, 11, 26, 3, 30), // learning day 25 Nov
-        DateTime(2026, 11, 26, 20),
+        at(DateTime(2026, 11, 26, 3, 30)), // learning day 25 Nov
+        at(DateTime(2026, 11, 26, 20)),
         ...times(24, 12),
       ], now);
       expect(a.days, hasLength(activityWeeks * 7));
       final byDate = {
-        for (final d in a.days.whereType<ActivityDay>()) d.date: d.cards
+        for (final d in a.days.whereType<ActivityDay>()) d.date: d.words
       };
       expect(byDate[DateTime(2026, 11, 27)], 3);
       expect(byDate[DateTime(2026, 11, 26)], 1);
@@ -105,23 +120,38 @@ void main() {
       expect(a.best, 1);
     });
 
+    test('a word answered several times a day counts once', () {
+      final a = buildActivity([
+        at(DateTime(2026, 11, 27, 9), 'cat'),
+        at(DateTime(2026, 11, 27, 10), 'cat'),
+        at(DateTime(2026, 11, 27, 11), 'dog'),
+        at(DateTime(2026, 11, 26, 11), 'cat'),
+      ], now);
+      final byDate = {
+        for (final d in a.days.whereType<ActivityDay>()) d.date: d.words
+      };
+      expect(byDate[DateTime(2026, 11, 27)], 2);
+      expect(byDate[DateTime(2026, 11, 26)], 1);
+    });
+
     test('answers outside the grid are ignored', () {
       final a =
-          buildActivity([DateTime(2025, 1, 1), DateTime(2026, 12, 1)], now);
+          buildActivity(
+          [at(DateTime(2025, 1, 1)), at(DateTime(2026, 12, 1))], now);
       expect(a.activeDays, 0);
     });
   });
 
-  test('colour steps: none, 1–9, 10–24, 25–49, 50+', () {
-    expect([0, 1, 9, 10, 24, 25, 49, 50, 300].map(activityLevel),
+  test('colour steps: none, 1–4, 5–12, 13–24, 25+', () {
+    expect([0, 1, 4, 5, 12, 13, 24, 25, 300].map(activityLevel),
         [0, 1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
   test('the tapped day line', () {
     expect(activityDayText(ActivityDay(DateTime(2026, 11, 26), 34)),
-        'Thu, 26 Nov: 34 cards');
+        'Thu, 26 Nov: 34 words');
     expect(activityDayText(ActivityDay(DateTime(2026, 11, 26), 1)),
-        'Thu, 26 Nov: 1 card');
+        'Thu, 26 Nov: 1 word');
     expect(activityDayText(ActivityDay(DateTime(2026, 11, 22), 0)),
         'Sun, 22 Nov: no learning');
   });
@@ -161,6 +191,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump();
     }
+    await tapToggle(tester, 'more');
     final sentence = tester.widget<RichText>(find
         .descendant(
             of: find.byKey(ActivitySection.sentenceKey),
@@ -174,7 +205,7 @@ void main() {
     // A tap on a day shows it.
     await tester.tap(find.byKey(ActivitySection.dayKey(25 * 7 + 3)));
     await tester.pump();
-    expect(find.text('Thu, 26 Nov: 34 cards'), findsOneWidget);
+    expect(find.text('Thu, 26 Nov: 34 words'), findsOneWidget);
 
     await tester.tap(find.text('Folder f'));
     for (var i = 0; i < 3; i++) {
@@ -203,10 +234,80 @@ void main() {
       child: MaterialApp.router(routerConfig: router),
     ));
     await tester.pumpAndSettle();
+    await tapToggle(tester, 'more');
     await tester.tap(find.byKey(ActivitySection.bellKey));
     await tester.pumpAndSettle();
     expect(find.byType(ReminderScreen), findsOneWidget);
     expect(find.text('How long do you want to learn a day?'), findsOneWidget);
     expect(const LearningReminderRoute().location, '/reminder');
+  });
+
+  testWidgets('collapsed by default: streak and show more; toggles',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        learningActivityProvider
+            .overrideWith((ref) async => buildActivity(const [], now)),
+        reminderNotificationsProvider.overrideWithValue(FakeNotifications()),
+      ],
+      child: const MaterialApp(home: Scaffold(body: ActivitySection())),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Streak now: ', findRichText: true),
+        findsOneWidget);
+    expect(
+        find.textContaining('more', findRichText: true), findsOneWidget);
+    expect(find.byKey(ActivitySection.sentenceKey), findsNothing);
+    expect(find.byKey(ActivitySection.bellKey), findsNothing);
+    expect(find.byKey(ActivitySection.dayLineKey), findsNothing);
+    expect(find.byKey(ActivitySection.dayKey(25 * 7 + 3)), findsNothing);
+
+    await tapToggle(tester, 'more');
+    expect(find.byKey(ActivitySection.sentenceKey), findsOneWidget);
+    expect(find.byKey(ActivitySection.bellKey), findsOneWidget);
+    expect(find.byKey(ActivitySection.dayLineKey), findsOneWidget);
+    expect(
+        find.textContaining('less', findRichText: true), findsOneWidget);
+
+    await tapToggle(tester, 'less');
+    expect(find.byKey(ActivitySection.sentenceKey), findsNothing);
+    expect(find.byKey(ActivitySection.bellKey), findsNothing);
+    expect(
+        find.textContaining('more', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('How many words you try to learn per day opens and closes the colour key',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        learningActivityProvider
+            .overrideWith((ref) async => buildActivity(const [], now)),
+        reminderNotificationsProvider.overrideWithValue(FakeNotifications()),
+      ],
+      child: const MaterialApp(home: Scaffold(body: ActivitySection())),
+    ));
+    await tester.pumpAndSettle();
+    await tapToggle(tester, 'more');
+    expect(find.text('How many words\nyou try to learn per day'), findsOneWidget);
+    expect(find.byKey(ActivitySection.keyKey), findsNothing);
+
+    await tester.tap(find.byKey(ActivitySection.keyLinkKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ActivitySection.keyKey), findsOneWidget);
+    for (final r in ['0', '1–4', '5–12', '13–24', '25+']) {
+      expect(find.text(r), findsOneWidget, reason: r);
+    }
+
+    await tester.tap(find.byKey(ActivitySection.keyLinkKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ActivitySection.keyKey), findsNothing);
   });
 }

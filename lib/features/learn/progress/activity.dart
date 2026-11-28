@@ -3,34 +3,41 @@ import '../srs/srs_status.dart';
 
 /// The pure rules of the activity grid on the root of Learning progress
 /// (learning-reminders, owner 2026-11-27, variant A): one box per learning
-/// day (a day starts at [SrsConfig.dayStartHour]), coloured by the cards
-/// answered that day. Nothing here reads the store.
+/// day (a day starts at [SrsConfig.dayStartHour]), coloured by the words
+/// tried that day (each word once a day, owner 2026-11-28; were answers). Nothing here reads the store.
 
 /// Weeks the grid shows: about 6 months.
 const activityWeeks = 26;
 
-/// One learning day of the grid: its calendar date (local midnight) and the
-/// cards answered in it.
+/// One answer for the grid: when it was given and the word's box key.
+typedef ActivityAnswer = ({DateTime at, String word});
+
+/// One learning day of the grid: its calendar date (local midnight) and how
+/// many different words were tried in it (a word answered twice counts once).
 class ActivityDay {
-  const ActivityDay(this.date, this.cards);
+  const ActivityDay(this.date, this.words);
 
   final DateTime date;
-  final int cards;
+  final int words;
 
-  /// The colour step, 0 (none) to 4: 1–9 cards, 10–24, 25–49, 50 and more.
-  int get level => activityLevel(cards);
+  /// The colour step, 0 (none) to 4: 1–4 words, 5–12, 13–24, 25 and more
+  /// (full primary; halved steps, owner 2026-11-28).
+  int get level => activityLevel(words);
 }
 
-/// The colour step for [cards] answered in one day (see [ActivityDay.level]).
-int activityLevel(int cards) => cards <= 0
+/// The colour step for [words] tried in one day (see [ActivityDay.level]).
+int activityLevel(int words) => words <= 0
     ? 0
-    : cards < 10
+    : words < 5
         ? 1
-        : cards < 25
+        : words < 13
             ? 2
-            : cards < 50
+            : words < 25
                 ? 3
                 : 4;
+
+/// The words per day of each colour step, for the key under the legend.
+const activityLevelRanges = ['0', '1–4', '5–12', '13–24', '25+'];
 
 /// The grid: [weeks] columns of 7 days, Monday first, the last column holding
 /// today; days after today are null.
@@ -81,15 +88,15 @@ DateTime activityStart(DateTime now,
   return DateTime(first.year, first.month, first.day, config.dayStartHour);
 }
 
-/// The grid for [now] from the times of the answers in [reviewTimes] (any
-/// order, UTC or local; times outside the grid are ignored).
-Activity buildActivity(Iterable<DateTime> reviewTimes, DateTime now,
+/// The grid for [now] from the [answers] (any order, UTC or local; times
+/// outside the grid are ignored): each day counts its different words.
+Activity buildActivity(Iterable<ActivityAnswer> answers, DateTime now,
     {int weeks = activityWeeks, SrsConfig config = const SrsConfig()}) {
-  final counts = <DateTime, int>{};
-  for (final t in reviewTimes) {
-    final d = learningDate(t, config);
-    counts[d] = (counts[d] ?? 0) + 1;
+  final words = <DateTime, Set<String>>{};
+  for (final a in answers) {
+    (words[learningDate(a.at, config)] ??= {}).add(a.word);
   }
+  final counts = {for (final e in words.entries) e.key: e.value.length};
   final today = learningDate(now, config);
   final first = activityFirstDate(now, weeks: weeks, config: config);
   final days = <ActivityDay?>[];
@@ -130,15 +137,15 @@ const activityMonths = [
   'Dec',
 ];
 
-/// The line under the grid for a tapped day: "Thu, 26 Nov: 34 cards".
+/// The line under the grid for a tapped day: "Thu, 26 Nov: 34 words".
 String activityDayText(ActivityDay day) {
   final d = day.date;
   final head =
       '${_weekdays[d.weekday - 1]}, ${d.day} ${activityMonths[d.month - 1]}';
-  return switch (day.cards) {
+  return switch (day.words) {
     0 => '$head: no learning',
-    1 => '$head: 1 card',
-    final n => '$head: $n cards',
+    1 => '$head: 1 word',
+    final n => '$head: $n words',
   };
 }
 

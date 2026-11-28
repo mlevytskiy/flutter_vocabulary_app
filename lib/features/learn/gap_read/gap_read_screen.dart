@@ -6,6 +6,7 @@ import 'gap_card.dart';
 import 'gap_read_notifier.dart';
 import 'read_card.dart';
 import 'recall_view.dart';
+import 'translation_dialog.dart';
 import 'word_bank.dart';
 
 /// The gap-read exercises of the Learn flow (gap-read, owner 2026-11-25),
@@ -25,7 +26,7 @@ class GapReadScreen extends ConsumerStatefulWidget {
   static const buttonKey = Key('gap-read-button');
   static const forgotLabel = 'Please show full sentence';
   static const forgotKey = Key('gap-read-forgot');
-  static const translateLabel = 'Show translation';
+  static const translateLabel = 'Edit translation';
   static const translateKey = Key('gap-read-translate');
   static const recallTitle = 'Recall';
 
@@ -37,6 +38,16 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
   /// The space between the app bar and the buttons: the squirrel and its
   /// sheet stay inside it.
   final _readArea = GlobalKey();
+
+  /// The read card's box: its translation shows off it ([PaperCover.note]).
+  final _readCard = GlobalKey();
+
+  /// "Edit translation" (squirrel edit translation, owner 2026-11-27).
+  Future<void> _editTranslation(String sentence, String current) async {
+    final text = await showTranslationDialog(context, sentence: sentence, initial: current);
+    if (text == null || !mounted) return;
+    await ref.read(gapReadProvider(widget.collectionId).notifier).editTranslation(text);
+  }
 
   Future<void> _confirmLeave() async {
     final leave = await confirmLeaveSession(context);
@@ -113,23 +124,28 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
                     forgotten: s.forgotten.contains(s.readIndex),
                     areaKey: _readArea,
                     onDragAway: notifier.forget,
-                    translation: s.translations[readSentence],
-                    translating: s.translating.contains(readSentence),
-                    translationFailed: s.translationFailed.contains(readSentence),
+                    cardKey: _readCard,
+                    // Off the card, away from the squirrel (owner 2026-11-27).
+                    note: ReadTranslation(
+                      translation: s.translations[readSentence],
+                      translating: s.translating.contains(readSentence),
+                      failed: s.translationFailed.contains(readSentence),
+                    ),
                   ),
                 ),
               ),
             ),
             // The squirrel hides with its sheet (owner 2026-11-25); the
-            // translation goes under the sentence (owner 2026-11-27). Side
+            // translation is edited by hand (owner 2026-11-27). Side
             // by side, stacked when the two labels do not fit.
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: _ReadButtons(
                 onForgot: s.forgotten.contains(s.readIndex) ? null : notifier.forget,
-                onTranslate: s.translations.containsKey(readSentence) || s.translating.contains(readSentence)
+                // Off while Google's is on its way; with none, one can be typed.
+                onTranslate: s.translating.contains(readSentence)
                     ? null
-                    : notifier.translateRead,
+                    : () => _editTranslation(readSentence!, s.translations[readSentence] ?? ''),
               ),
             ),
             _BottomButton(
@@ -173,7 +189,7 @@ class _GapReadScreenState extends ConsumerState<GapReadScreen> {
   }
 }
 
-/// "Please show full sentence" and "Show translation": two outlined buttons
+/// "Please show full sentence" and "Edit translation": two outlined buttons
 /// of one size side by side, one above the other on a narrow phone.
 class _ReadButtons extends StatelessWidget {
   const _ReadButtons({required this.onForgot, required this.onTranslate});

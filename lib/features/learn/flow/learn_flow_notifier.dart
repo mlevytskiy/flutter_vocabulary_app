@@ -16,6 +16,7 @@ import '../../../core/services/learner_profile_store.dart';
 import '../../../core/story/story_run_tracker.dart';
 import '../../../core/story/word_grouping.dart' show wordsToLearn;
 import '../../words/words_notifier.dart';
+import '../gap_read/gap_read_prep.dart';
 import '../session/leitner.dart';
 import '../session/self_check.dart';
 import '../srs/srs_config.dart';
@@ -475,6 +476,10 @@ class LearnFlow extends _$LearnFlow {
         mode: FlowMode.hard,
         poolSize: words.length,
       ));
+      // The AI side of the gap-read words starts now, in the background, so
+      // the exercises seldom wait for it (gap-read word forms, owner
+      // 2026-11-28).
+      _prefetchGapRead(collection, words, now);
       // A small collection is learned in full; a bigger one asks how much
       // first (learn-session, owner 2026-11-26).
       final size = collectionSize(words.length);
@@ -704,6 +709,38 @@ class LearnFlow extends _$LearnFlow {
   }
 
   // --- exercises (learn-session, owner 2026-11-26) -------------------------
+
+  /// Starts [GapReadPrep] for the words of [pool] the session will most
+  /// likely take (the due ones, soonest first; then the new ones; then the
+  /// rest, as [pickSessionWords] orders them) whose context the rules cannot
+  /// read, at most one request's worth.
+  void _prefetchGapRead(WordCollection collection, List<WordPair> pool, DateTime now) {
+    final due = <(WordPair, WordBox)>[];
+    final fresh = <WordPair>[];
+    final later = <(WordPair, WordBox)>[];
+    for (final w in pool) {
+      final box = boxOf(collection.boxes, w);
+      if (box == null) {
+        fresh.add(w);
+      } else if (isDue(box, now)) {
+        due.add((w, box));
+      } else {
+        later.add((w, box));
+      }
+    }
+    int byDue((WordPair, WordBox) a, (WordPair, WordBox) b) => a.$2.dueAt.compareTo(b.$2.dueAt);
+    due.sort(byDue);
+    later.sort(byDue);
+    final need = [
+      for (final d in due) d.$1,
+      ...fresh,
+      for (final l in later) l.$1,
+    ].where(GapReadPrep.needsAi).take(30).toList();
+    if (need.isEmpty) return;
+    unawaited(ref
+        .read(gapReadPrepProvider.notifier)
+        .prepare([for (final w in need) (row: w.copy(), home: collectionId)]));
+  }
 
   static int _snapShare(int share) =>
       ((share / shareStep).round() * shareStep).clamp(minShare, maxShare);

@@ -57,6 +57,22 @@ test("T6: an exercise sheet — empty full text and AI-written contexts marked a
   assert.deepEqual(answer.words.map((w) => w.context_source), ["ai", "ai"]);
 });
 
+test("gap-read word forms: the prompt asks for form; a form kept only as a piece of its context", () => {
+  assert.match(buildSystemPrompt(withContext), /"form": "<the word exactly as it stands in context>"/);
+  const text = JSON.stringify({
+    full_text: "",
+    words: [
+      { word: "drive", context: "She drove home.", context_source: "photo", form: "drove", translation: "т", description: "d" },
+      { word: "come up", context: "It came it up.", context_source: "photo", form: "come up", translation: "т", description: "d" },
+      { word: "wary", context: "Be wary.", context_source: "ai", translation: "т", description: "d" },
+    ],
+  });
+  const words = parseAnalyzeAnswer(text, withContext).words;
+  assert.equal(words[0].form, "drove");
+  assert.equal("form" in words[1], false, "not in its context");
+  assert.equal("form" in words[2], false);
+});
+
 test("T6: an old-shape answer (bare array, no full_text, no context_source) is accepted", () => {
   const old = [{ word: "fog", context: "Fog on the hills.", translation: "туман", description: "Thick mist." }];
   const fromArray = parseAnalyzeAnswer(JSON.stringify(old), withContext);

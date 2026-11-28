@@ -12,6 +12,7 @@ import '../../collections/collections_view.dart';
 import '../../words/words_notifier.dart';
 import 'activity_section.dart';
 import 'learning_progress.dart';
+import 'more_pill.dart';
 import 'progress_providers.dart';
 
 /// "Learning now" (learning-progress, owner 2026-11-27), a side-menu screen
@@ -28,6 +29,7 @@ class LearningNowScreen extends ConsumerStatefulWidget {
   static const allTitle = 'All Collections:';
   static const currentKey = Key('learning-now-current');
   static const folderKey = Key('learning-now-folder');
+  static const moreKey = Key('learning-now-more');
 
   static Key checkboxKey(String id) => Key('learning-now-$id');
 
@@ -222,8 +224,9 @@ class _LearningNowScreenState extends ConsumerState<LearningNowScreen> {
   }
 }
 
-/// The page's first part: a title and the thin progress bar under it; a tap
-/// opens the progress page.
+/// The page's first part: a title and under it the thin progress bar with a
+/// "more" pill at its end; a tap on the part or the pill opens the progress
+/// page.
 class _TopPart extends StatelessWidget {
   const _TopPart(
       {super.key,
@@ -251,7 +254,27 @@ class _TopPart extends StatelessWidget {
                       .titleMedium
                       ?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              TileProgressLine(value: share, height: 8),
+              // The bar takes the width the "more" pill leaves (owner
+              // 2026-11-27); the pill opens the same page as the part.
+              Row(
+                children: [
+                  Expanded(child: TileProgressLine(value: share, height: 8)),
+                  const SizedBox(width: 12),
+                  Semantics(
+                    button: true,
+                    child: MorePill(
+                      inkKey: LearningNowScreen.moreKey,
+                      label: 'more',
+                      onTap: onTap,
+                      trailing: Icon(Icons.chevron_right,
+                          size: 18,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSecondaryContainer),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

@@ -30,6 +30,8 @@ lib/
                                 word_pair.dart (+.g) — Isar @embedded row: the two strings plus the
                                 dots/lightning extras that make a restored row look untouched;
                                 sourceId links a recognised row to its photo (good-looking-web)
+                                word_context.dart (+.g) — Isar @embedded WordContext, the row's context:
+                                text, kind, tried, form, translation(Of) (gap-read word forms, 2026-11-29)
                                 word_collection.dart (+.g) — Isar @collection: a set of words with an
                                 identity and timestamps (task-03); its sources (photos taken, in
                                 order) and the publishedId + editToken a republish overwrites
@@ -197,6 +199,10 @@ lib/
                                 story_run_tracker.dart (+.g) (starts runs, polls the Worker every 5 s,
                                 collects stories and pictures onto the phone; read once in app.dart;
                                 startScene for a dialogue group's scene picture)
+    words/                      context_backfill.dart, word_origin_rules.dart; word_forms.dart (pure:
+                                the word's place in any form, split phrases), irregular_verbs.dart,
+                                context_forms.dart (fills WordContext.form on every store write;
+                                gap-read word forms, 2026-11-28)
     dialogues/                  film dialogues (get-words-from-subtitles-improvment), shared by
                                 words, learn, dialogue and words_table:
                                 dialogue_match.dart (pure AC-05 rule: does a word appear, and where;
@@ -321,7 +327,9 @@ lib/
                                       a republish replaces the partner's edits (good-looking-web);
                                       a History session that is not current gets a red Edit FAB →
                                       "Do you want to edit…?" → switchTo + WordInputRoute().go
-                                      (edit-session-from-history)
+                                      (edit-session-from-history); widgets/words_data_table.dart:
+                                      WordsDataTable, the table itself (moved out of the screen), also
+                                      under a collection's progress page with a Learning status column
     reminders/                        (learning-reminders, owner 2026-11-27) reminder_settings.dart
                                       (ReminderSettings + ReminderStore, shared_preferences learning_reminder),
                                       reminder_schedule.dart (pure: planReminders, repeats, 60 cap),
@@ -380,6 +388,9 @@ lib/
                                       recordDialog(byExercises)), gap_read_screen.dart (GapReadRoute), gap_card.dart,
                                       word_bank.dart, read_card.dart, paper_cover.dart (OverlayPortal sheet + helper),
                                       paper_drag.dart (pure: drag physics of the sheet, squirrel drag 2026-11-27);
+                                      translation_dialog.dart (Edit translation, 2026-11-27);
+                                      gap_read_prep.dart (GapReadPrep, keepAlive: the AI's locate / sentence
+                                      for the words the rules cannot place, in the background, 2026-11-28);
                                       the choice: entry/learn_practice_section.dart, learnPracticeProvider
                                       learn-session (owner 2026-11-26): rounds of 3 words, then recall cards;
                                       recall_queue.dart (pure: forgotten back 3 cards later, Hard once at the end),
@@ -405,7 +416,9 @@ lib/
                                       collections: LearnFlow._reviewWords + LearnFlowState.reviewFrom
                                       activity.dart (pure: the 26-week activity grid from review times, streak,
                                       best, colour steps; learning-reminders), activity_section.dart (the grid at
-                                      the root of Learning progress with the reminder bell; learningActivityProvider)
+                                      the root of Learning progress with the reminder bell; learningActivityProvider),
+                                      more_pill.dart (MorePill: the tonal "more" pill of the activity toggle and of
+                                      Learning progress's top part)
       talk/                           (learn-redesign) talk_rules.dart (used words by matchPlaces, hints, scoring),
                                       talk_notifier.dart, talk_screen.dart (TalkRoute; hold-to-talk via
                                       speechInputProvider, replies spoken by PronunciationService)
