@@ -362,13 +362,16 @@ ADR files live under `docs/features/clone-shared-collection/adr/NNNN-<title>.md`
 
 ## 12. Glossary
 
-<!-- 🎯 Why: ⭐ the DOMAIN GLOSSARY that ends arguments a year later («checkpoint — weekly or
-     biweekly? quarter — calendar or fiscal?»).
-     📋 Write: a term / meaning table. Business + technical terms mixed.
-     📌 e.g. «Lesson | a unit inside a course made of blocks (text, video)». -->
-
 | Term | Meaning |
 |---|---|
-| <e.g. domain object A> | <its meaning in this domain> |
-| <e.g. domain object B> | <its meaning> |
-| <e.g. domain invariant name> | <the rule, in plain language> |
+| cloned collection | a collection the learner added from a shared page they scanned: a copy of what the page showed, with no learning progress, that remembers its original page (CONTEXT.md) |
+| original page | the shared page a cloned collection was copied from, watched while the clone is current and the app is open (CONTEXT.md) |
+| shared page | the public web page of a published collection, opened through its link; anyone holding the link can read and edit it (CONTEXT.md) |
+| current collection | the one collection the main screen is editing; only the current clone is watched (CONTEXT.md) |
+| filing | where a collection sits on the Collections screen; the Add sheet sets a clone's first place (CONTEXT.md) |
+| learner / partner | the phone owner who collects words / a person who opens a shared link (CONTEXT.md) |
+| learning session | one run of Learn → Exercises; a scan or a snackbar that arrives during one waits (CONTEXT.md) |
+| page revision (rev) | the Worker's counter of a shared page, raised by every write; the clone remembers the last one it read |
+| change feed | the Worker's public answer "everything of this page after revision N"; without N it is the full read of the page |
+| page base | what the clone stores of its original page: the page as it was when copied or last updated, and the page as last read; the three-way merge compares it with the clone's words. Not yet in CONTEXT.md, add with `/sdd:glossary` |
+| pending scan | the page id a link or a scan handed to the app, waiting to be opened over the current screen. Not yet in CONTEXT.md, add with `/sdd:glossary` |
