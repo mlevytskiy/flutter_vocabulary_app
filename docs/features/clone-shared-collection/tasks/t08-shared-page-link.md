@@ -7,7 +7,7 @@ acs: ["AC-04", "AC-08", "AC-24"]
 files_hint: ["lib/core/clone/shared_page_link.dart", "test/shared_page_link_test.dart"]
 owner: "Maksym"
 estimate: "S"
-status: "todo"
+status: "done"
 ---
 
 # T08 — Accept only this app's shared page links and take the page id
