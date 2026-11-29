@@ -11,6 +11,7 @@ List<RouteBase> get $appRoutes => [
       $collectionProgressRoute,
       $folderProgressRoute,
       $learningReminderRoute,
+      $scanQrRoute,
       $pendingScanRoute,
     ];
 
@@ -980,6 +981,34 @@ mixin $LearningReminderRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
         '/reminder',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $scanQrRoute => GoRouteData.$route(
+      path: '/scan-qr',
+      hasOverriddenOnExit: false,
+      factory: $ScanQrRoute._fromState,
+    );
+
+mixin $ScanQrRoute on GoRouteData {
+  static ScanQrRoute _fromState(GoRouterState state) => const ScanQrRoute();
+
+  @override
+  String get location => GoRouteData.$location(
+        '/scan-qr',
       );
 
   @override

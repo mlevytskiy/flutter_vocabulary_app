@@ -27,6 +27,7 @@ class AppDrawer extends StatefulWidget {
   static const wordsKey = Key('drawer-words');
   static const learningNowKey = Key('drawer-learning-now');
   static const appSettingsKey = Key('drawer-app-settings');
+  static const scanQrKey = Key('drawer-scan-qr');
 
   @override
   State<AppDrawer> createState() => _AppDrawerState();
@@ -35,6 +36,7 @@ class AppDrawer extends StatefulWidget {
 class _AppDrawerState extends State<AppDrawer> {
   /// The screen to show once the drawer has closed.
   String? _pendingLocation;
+  bool _pushScan = false;
   GoRouter? _router;
 
   /// The Scaffold drops the drawer from the tree once it is fully closed.
@@ -44,6 +46,10 @@ class _AppDrawerState extends State<AppDrawer> {
     final router = _router;
     if (location != null && router != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => router.go(location));
+    }
+    if (_pushScan && router != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+          (_) => router.push(const ScanQrRoute().location));
     }
     super.dispose();
   }
@@ -90,6 +96,18 @@ class _AppDrawerState extends State<AppDrawer> {
         item(AppMenuItem.learningNow, AppDrawer.learningNowKey,
             Icons.school_outlined, 'Learning progress',
             const LearningNowRoute().location),
+        // clone-shared-collection (owner 2026-11-29): the scanner opens over
+        // the current screen, so Back returns to it.
+        ListTile(
+          key: AppDrawer.scanQrKey,
+          leading: const Icon(Icons.qr_code_scanner),
+          title: const Text('Scan QR code'),
+          onTap: () {
+            _pushScan = true;
+            _router = GoRouter.of(context);
+            Navigator.pop(context);
+          },
+        ),
       ],
     );
     return Drawer(child: widget.wrap?.call(list) ?? list);

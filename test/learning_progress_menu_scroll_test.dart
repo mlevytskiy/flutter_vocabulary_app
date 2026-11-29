@@ -34,7 +34,7 @@ class _NoWords extends WordsNotifier {
 
 void main() {
   collectionsScreenTests();
-  testWidgets('the side menu ends with "Learning progress"', (tester) async {
+  testWidgets('the side menu ends with "Learning progress" and "Scan QR code"', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
           drawer: AppDrawer(current: AppMenuItem.words), body: SizedBox()),
@@ -44,8 +44,13 @@ void main() {
     await tester.pumpAndSettle();
     final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
     final titles = [for (final t in tiles) (t.title as Text).data];
-    expect(
-        titles, ['Collections', 'Words', 'App settings', 'Learning progress']);
+    expect(titles, [
+      'Collections',
+      'Words',
+      'App settings',
+      'Learning progress',
+      'Scan QR code'
+    ]);
     expect(find.text('Learning now'), findsNothing);
   });
 

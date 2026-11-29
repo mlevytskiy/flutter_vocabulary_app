@@ -7,7 +7,7 @@ acs: ["AC-06", "AC-07", "AC-08"]
 files_hint: ["pubspec.yaml", "lib/features/clone/scan_qr_screen.dart", "lib/features/app_menu/app_drawer.dart", "lib/router/routes.dart", "android/app/src/main/kotlin/com/unique/androidvocabularyapp/MainActivity.kt", "ios/Runner/AppDelegate.swift", "test/scan_qr_screen_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T15 — Add "Scan QR code" to the menu and build the scanner page
@@ -35,3 +35,5 @@ Add `mobile_scanner` at one exact version (approved in `docs/approved-changes.md
 ## Notes
 
 Tag the scanner test `@Tags(['smoke'])`: it is a new screen and route (docs/testing.md rule 7). Camera pixels are a device check.
+
+- Built with `mobile_scanner` 7.4.1 (exact pin). The `vocab/app_settings` channel already existed in `MainActivity` and `openAppSettings()` covers iOS (`app-settings:`), so no native file changed. The drawer item pushes `ScanQrRoute` over the current screen. Camera pixels are a device check.

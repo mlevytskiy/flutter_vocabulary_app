@@ -7,6 +7,7 @@ import '../features/app_settings/app_settings_screen.dart';
 import '../features/collections/collections_screen.dart';
 import '../features/collections/collections_settings_screen.dart';
 import '../features/collections/recycle_bin_screen.dart';
+import '../features/clone/scan_qr_screen.dart';
 import '../features/dialogue/dialogue_screen.dart';
 import '../features/learn/coming_soon_screen.dart';
 import '../features/learn/exercise_screens.dart';
@@ -169,6 +170,16 @@ class LearningReminderRoute extends GoRouteData with $LearningReminderRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const ReminderScreen();
+}
+
+/// "Scan QR code" (clone-shared-collection, SCR-05), pushed from the side
+/// menu; a shared page's code hands its id to the pending scan and closes it.
+@TypedGoRoute<ScanQrRoute>(path: '/scan-qr')
+class ScanQrRoute extends GoRouteData with $ScanQrRoute {
+  const ScanQrRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const ScanQrScreen();
 }
 
 /// The Collections screen (collections-screen): folders and collections as icons.
