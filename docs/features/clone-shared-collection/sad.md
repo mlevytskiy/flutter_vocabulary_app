@@ -317,29 +317,30 @@ ADR files live under `docs/features/clone-shared-collection/adr/NNNN-<title>.md`
 
 ## 10. Quality requirements
 
-<!-- 🎯 Why: the QUALITY TREE — take a goal from §1 and break it into concrete leaves: tests,
-     metrics, configs, drills. ⭐ Without §10, §1 is a manifesto. With §10 each declaration maps
-     to something PROVABLE.
-     📋 Write: per §1 goal — When / Then / How-verify. Numbers from spec §6 NFR VERBATIM (don't
-     round ≤250ms to ≤300ms — that's a critic F6 hit).
-     📌 e.g. «p95 ≤ 500 ms on a block update, verified by a 100 req/s load test». -->
+**QG-1. The learner's edits and progress are never overwritten without asking**
+- **When:** the page changed or deleted a word that the learner edited, deleted or studied in the clone, and the learner opens Update.
+- **Then:** that line starts unchecked (AC-20); a taken change keeps the word's box (AC-19); a declined change is not offered again unless the page changes it again. KPI target: 0 reports of a learner edit overwritten by an update, within 30 days (spec §7).
+- **How verify:** unit tests of `clone_merge.dart` over the full table of base × page × local cases (edited/changed, edited/deleted, studied/deleted, deleted/changed, deleted/deleted, learner-added); a store test that Take changes keeps the `WordBox` when the word's text changes.
 
-Each top-3 goal from §1 expanded into a full scenario:
+**QG-2. Watching costs almost nothing**
+- **When:** a cloned collection is the current collection.
+- **Then:** check interval 10 s ± 2 s while current and in the foreground; 0 checks in the background. Data per check with no change ≤ 2 KB.
+- **How verify:** Worker log of the page's change requests during a 5-minute device check; Worker log / response size in a test (a Worker test asserts the no-change feed answer's size); a widget test with a fake clock and lifecycle that counts checks while resumed, paused, with another collection current and with the clone binned.
 
-**QG-1. <quality attribute>**
-- **When:** <trigger condition>
-- **Then:** <expected behaviour with numbers from spec §6 NFR>
-- **How verify:** <test / chaos drill / load test / metric>
+**QG-3. Scan to words is quick**
+- **When:** the learner scans the QR code of a page with 100 words and taps Add.
+- **Then:** scan to sheet ≤ 3 s p95 for a page of 100 words on a mobile connection; adding the clone ≤ 2 s p95 from Add to the words shown, photos and pictures may arrive later.
+- **How verify:** manual device check on the owner's phone, 10 scans; manual device check, 10 adds.
 
-**QG-2. <quality attribute>**
-- **When:** <trigger>
-- **Then:** <expected>
-- **How verify:** <how>
+**QG-4. The QR code is readable**
+- **When:** a learner points the stock camera at the page's QR code.
+- **Then:** readable by the phone camera at 1 m from a laptop screen (large view) and at 30 cm (header corner).
+- **How verify:** manual device check with the stock camera on Android and iOS.
 
-**QG-3. <quality attribute>**
-- **When:** <trigger>
-- **Then:** <expected>
-- **How verify:** <how>
+**QG-5. Old pages show the QR code**
+- **When:** a page published before this feature is opened.
+- **Then:** 100% of unexpired pages show the QR code with no republish.
+- **How verify:** Worker test rendering a page stored without the new data.
 
 ## 11. Risks and technical debt
 
