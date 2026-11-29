@@ -1,0 +1,629 @@
+# clone-shared-collection — the delta to the Worker's publish routes, change feed and shared page.
+# DERIVED, not hand-written:
+#   fields + constraints  ← data-model.md (D1 sessions.description / tags_json, rows.context /
+#                           context_form / context_translation / origin_json; rows.id = WordPair.rowId),
+#                           staged migrations/01_add_page_details; app limits in
+#                           lib/features/collections/collection_details_sheet.dart (description ≤ 500)
+#                           and lib/core/services/tag_rules.dart (≤ 10 tags per kind, ≤ 30 characters)
+#   responses             ← sad.md §6 F3, F4, F6, F8 alt-branches (gone / reload / partner edits /
+#                           nothing new / first publish / republish / append)
+#   endpoints + shape     ← spec.md US-01, US-02, US-04, US-05, US-07, US-09; sad.md §4 choices 2, 3, 5;
+#                           ADR-0002, ADR-0003, ADR-0005, ADR-0006
+# Only what changes is described. Every other part of these routes, and every other route, is
+# unchanged; the full bodies are documented in src/session/handlers.ts and changes.ts. Wire
+# conventions are the Worker's own, as in collections-screen and words-from-subtitles:
+# `x-app-secret` on app routes, public pages, unversioned paths, `{error, code?}` JSON errors.
+# See api-sync-report.md "Deviations".
+openapi: 3.1.0
+
+info:
+  title: vocab-photo-api — clone a shared collection
+  version: 0.1.0
+  description: |
+    Two learners meet and one publishes a collection to a shared page. The other learner, who
+    also has the app, scans the page's QR code (or taps "Open in the mobile app" on the page)
+    and gets a cloned collection: a copy of everything the page shows, with no learning
+    progress. While the clone is the current collection and the app is open, the app checks
+    the page about every 10 seconds and offers what changed.
+
+    For that, the Worker (1) keeps each word's id from the publisher's phone (ADR-0002), so a
+    word keeps one identity from the publisher through the page to every clone; (2) stores the
+    collection's description and tags and each word's example sentence and film origin, and
+    shows them read-only on the page; (3) answers the existing change feed without a cursor
+    with the whole page, which the app uses to make the clone and after a republish
+    (ADR-0003); (4) draws a QR code of the page's own link on every page (ADR-0006); and
+    (5) serves the two files that let Android and iOS open page links in the app (ADR-0005).
+
+servers:
+  - url: https://vocab-photo-api.<account>.workers.dev
+    description: Production (the real host is in lib/config/vocab_api_config.dart, gitignored)
+  - url: http://localhost:8787
+    description: Local (`wrangler dev`)
+
+# The Worker has no bearer auth. App routes check the `x-app-secret` header (src/index.ts);
+# the shared page, its feed and the verification files are `public: true` and not rate-limited
+# (the link is the page's only credential; sad §1 ¶4 override on rate limiting).
+security: []
+
+tags:
+  - name: publish
+    description: The app's publish and append routes (src/session/handlers.ts)
+  - name: page
+    description: The shared page and its change feed (src/session/page.ts, changes.ts)
+  - name: links
+    description: App link verification files (src/links.ts)
+
+paths:
+  /sessions:
+    post:
+      summary: Publish or republish a collection, now with row ids, description, tags, sentences and origins
+      description: |
+        Unchanged apart from the new optional properties (sad §6 F8, spec AC-25).
+
+        - `entries[].rowId` — the phone's `WordPair.rowId`. It becomes the page row's id when it
+          matches `^[A-Za-z0-9-]{1,64}$` and no earlier entry of the same body used it;
+          otherwise the row gets a random id, as today. A bad or repeated `rowId` is never an
+          error (ADR-0002).
+        - `entries[].context`, `contextForm`, `contextTranslation`, `origin` — stored on the row
+          and shown read-only under the word. A value over its limit is dropped (stored NULL),
+          not refused, so a long sentence never blocks a publish.
+        - `description`, `tags` — stored on the session and shown under the title. These are
+          checked like `title`: a value that breaks its rule refuses the publish, because the
+          app checks the same rule before sending.
+
+        Sending none of them stores NULL, so an older app's publish looks as it did. A
+        republish (`publishedId` + matching `editToken`) replaces all of them with what this
+        body sends, raises the page's revision and records it as `replaced_rev`, so every
+        clone's next check gets `reload` and reads the whole page.
+      operationId: createSession
+      tags: [publish]
+      security:
+        - AppSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublishBody" }
+            examples:
+              firstPublish:
+                summary: First Share link with every new field
+                value:
+                  title: Speaking club 12
+                  description: Phrasal verbs from the film night
+                  tags: { origin: [film], topic: [phrasal verbs] }
+                  detail: translation
+                  entries:
+                    - rowId: 0b7c2f1e-5d1a-4f7e-9a40-2b1f3c4d5e6f
+                      word: get over
+                      translation: подолати
+                      context: It took her a year to get over it.
+                      contextForm: get over
+                      contextTranslation: Їй знадобився рік, щоб це подолати.
+                      origin: { film: Test Film, season: 1, episode: 2, time: "00:12:34" }
+              olderApp:
+                summary: A publish from an app before this feature (no new fields)
+                value:
+                  entries:
+                    - { word: "get over", translation: "подолати" }
+      responses:
+        "200":
+          description: Published. The response shape is unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublishResult" }
+              examples:
+                published:
+                  value:
+                    id: test-page-1
+                    url: https://vocab-photo-api.<account>.workers.dev/s/test-page-1
+                    expiresAt: "2026-12-29T10:30:00.000Z"
+                    editToken: <edit token>
+        "400":
+          description: |
+            The body is invalid. NEW: `description` or `tags` break their rule. Existing 400s
+            (entries, sources, dialogues, detail, title, republish fields) are unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkerError" }
+              examples:
+                descriptionInvalid:
+                  value: { error: "`description` must be at most 500 characters", code: description_invalid }
+                tagsInvalid:
+                  value: { error: "`tags` must hold at most 10 origin and 10 topic tags of 1 to 30 characters", code: tags_invalid }
+        "413":
+          description: |
+            The body is over the Worker's JSON limit. CHANGED: `MAX_SESSION_JSON_BYTES` rises from
+            256 KB to 1 MB (src/session/types.ts), so 500 entries with every new field at its limit
+            fit (owner, 2026-11-29; api-sync-report.md D3). Applies to the append body too.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkerError" }
+              examples:
+                tooLarge:
+                  value: { error: "Body is too large" }
+
+  /sessions/{id}/dialogues:
+    post:
+      summary: Append a film import's words to a live page, now with row ids and origins
+      description: |
+        Unchanged apart from `entries[].rowId`, `context`, `contextForm`, `contextTranslation`
+        and `origin`, with the same rules as in `POST /sessions` (sad §6 F8 "a film import later
+        adds words"). The rows are inserted at a new revision, so clones receive them through
+        the delta feed as added rows. Still requires `x-edit-token`.
+      operationId: appendDialogues
+      tags: [publish]
+      security:
+        - AppSecret: []
+      parameters:
+        - $ref: "#/components/parameters/PageId"
+        - name: x-edit-token
+          in: header
+          required: true
+          schema: { type: string }
+          description: Existing. The token the page was published with.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppendBody" }
+            examples:
+              append:
+                value:
+                  importId: <import id>
+                  entries:
+                    - rowId: 1c8d3e2f-6e2b-4a8f-8b51-3c2d4e5f6a7b
+                      word: come up
+                      translation: виникати
+                      context: Something came up at work.
+                      contextForm: came up
+                      origin: { film: Test Film, season: 1, episode: 3, time: "00:05:10" }
+                  dialogues: []
+      responses:
+        "200":
+          description: Existing response, unchanged.
+        "400":
+          description: Existing 400s, unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkerError" }
+              examples:
+                badBody:
+                  value: { error: "Body must be a JSON object with `importId` and `entries`" }
+        "404":
+          $ref: "#/components/responses/Gone"
+
+  /s/{id}/changes:
+    get:
+      summary: The page's change feed, now also the full read of the page
+      description: |
+        Public and not rate-limited, as today.
+
+        - **With `since`** (the page script and the clone's 10-second check, sad §6 F6): unchanged.
+          Everything above the revision; with nothing new it is the revision and four empty lists
+          (spec §6: ≤ 2 KB). A cursor from before a republish answers `{rev, reload: true}`.
+        - **Without `since`** (NEW, ADR-0003; F3 open, F4 make the clone, F6 after `reload`): the
+          whole live page as `FullPage`, read in one D1 batch, with the new fields. Today a missing
+          `since` is a 400; it becomes the full read. A malformed `since` stays a 400.
+
+        A page that has expired or was never there answers 404 `gone`. The app treats only that
+        answer as gone (sad §8); any other failure is retried.
+      operationId: readPageChanges
+      tags: [page]
+      parameters:
+        - $ref: "#/components/parameters/PageId"
+        - name: since
+          in: query
+          required: false
+          schema: { type: string, pattern: "^(0|[1-9][0-9]{0,15})$" }
+          description: The last revision the caller read. Absent = full read.
+      responses:
+        "200":
+          description: Changes after `since`, a reload signal, or the whole page.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Changes"
+                  - $ref: "#/components/schemas/Reload"
+                  - $ref: "#/components/schemas/FullPage"
+              examples:
+                nothingNew:
+                  summary: since = current revision (the common case)
+                  value: { rev: 42, cells: [], rows: [], deleted: [], sources: [] }
+                partnerEdit:
+                  summary: A partner changed one translation
+                  value:
+                    rev: 43
+                    cells: [{ rowId: 0b7c2f1e-5d1a-4f7e-9a40-2b1f3c4d5e6f, field: translation, value: оговтатися, rev: 43 }]
+                    rows: []
+                    deleted: []
+                    sources: []
+                republished:
+                  value: { rev: 50, reload: true }
+                fullRead:
+                  summary: No since — the whole page
+                  value:
+                    full: true
+                    rev: 50
+                    title: Speaking club 12
+                    description: Phrasal verbs from the film night
+                    tags: { origin: [film], topic: [phrasal verbs] }
+                    detail: translation
+                    rows:
+                      - rowId: 0b7c2f1e-5d1a-4f7e-9a40-2b1f3c4d5e6f
+                        position: 0
+                        sourceId: null
+                        word: get over
+                        translation: подолати
+                        definition: ""
+                        context: It took her a year to get over it.
+                        contextForm: get over
+                        contextTranslation: Їй знадобився рік, щоб це подолати.
+                        origin: { film: Test Film, season: 1, episode: 2, time: "00:12:34" }
+                    sources: [{ id: photo-1, ord: 0, kind: photo, arrived: true, mediaType: image/jpeg }]
+                    dialogues: []
+        "400":
+          description: Existing. `since` is present but not a revision.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkerError" }
+              examples:
+                badSince:
+                  value: { error: "since must be a revision (a whole number from 0).", code: bad_request }
+        "404":
+          $ref: "#/components/responses/Gone"
+
+  /s/{id}:
+    get:
+      summary: The shared page (HTML), now with the QR code, the new read-only fields and Open in the mobile app
+      description: |
+        Public HTML, unchanged route. NEW in the markup (spec AC-01–AC-03, AC-25, AC-28, AC-29;
+        docs/approved-changes.md "Clone shared collection"):
+        - an inline SVG QR code of the page's own link (`https://<host>/s/{id}`), in the header
+          corner on wide screens and behind a QR button in the actions row at phone width, with a
+          large view that closes with a close button, Escape or a tap outside; on every page,
+          old ones included;
+        - at phone width an "Open in the mobile app" button next to the QR button, linking to
+          `vocabapp://open/s/{id}` (Android: an `intent://` link whose browser fallback is this
+          page); if the page is still visible about 1.5 s later, a hint that the button needs the
+          app installed;
+        - the description under the title, the tags, each word's example sentence under the word
+          and a film word's origin, all as escaped text; none of them on a page published before
+          this feature.
+      operationId: showSessionPage
+      tags: [page]
+      parameters:
+        - $ref: "#/components/parameters/PageId"
+      responses:
+        "200":
+          description: The page.
+          content:
+            text/html: {}
+        "404":
+          description: Existing "gone" HTML page, unchanged.
+          content:
+            text/html: {}
+
+  /.well-known/assetlinks.json:
+    get:
+      summary: Android App Links verification (NEW)
+      description: |
+        Lets Android open `https://<host>/s/*` links in the app without asking (ADR-0005, AC-04).
+        Built from the `ANDROID_CERT_FINGERPRINTS` var in wrangler.jsonc (comma-separated
+        SHA-256, debug and release). Public, cacheable.
+      operationId: androidAssetLinks
+      tags: [links]
+      responses:
+        "200":
+          description: The Digital Asset Links statement.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetLinks" }
+              examples:
+                statement:
+                  value:
+                    - relation: [delegate_permission/common.handle_all_urls]
+                      target:
+                        namespace: android_app
+                        package_name: com.unique.androidvocabularyapp
+                        sha256_cert_fingerprints: ["<debug SHA-256>", "<release SHA-256>"]
+
+  /.well-known/apple-app-site-association:
+    get:
+      summary: iOS Universal Links verification (NEW)
+      description: |
+        Lets iOS open `https://<host>/s/*` links in the app (ADR-0005, AC-04). Built from the
+        `APPLE_APP_ID` var (`<team id>.com.levytskiy.vocabularyapp`). Served as
+        `application/json` with no file extension and no redirect, as Apple requires.
+      operationId: appleAppSiteAssociation
+      tags: [links]
+      responses:
+        "200":
+          description: The association file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppleAppSiteAssociation" }
+              examples:
+                file:
+                  value:
+                    applinks:
+                      details:
+                        - appIDs: ["<team id>.com.levytskiy.vocabularyapp"]
+                          components: [{ "/": "/s/*" }]
+
+components:
+  securitySchemes:
+    AppSecret:
+      type: apiKey
+      in: header
+      name: x-app-secret
+      description: The app's shared secret (lib/config/vocab_api_config.dart). Unchanged.
+
+  parameters:
+    PageId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$" }
+      description: The shared page's id (`sessions.id`, ID_PATTERN in src/session/types.ts).
+
+  responses:
+    Gone:
+      description: The page has expired or was never there. The only answer the app treats as gone.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/WorkerError" }
+          examples:
+            gone:
+              value: { error: "This word list is gone.", code: gone }
+
+  schemas:
+    RowId:
+      description: |
+        A page row's id. From the publisher's phone (`WordPair.rowId`) since this feature;
+        a Worker UUID for a row a partner added, a row from an older app, or a bad or repeated
+        sent id (data-model.md `rows.id`, ADR-0002). Unique within one page only.
+      type: string
+      pattern: "^[A-Za-z0-9-]{1,64}$"
+
+    Tags:
+      description: |
+        The collection's typed tags (data-model.md `sessions.tags_json` ← WordCollection.originTags /
+        topicTags). At most 10 per kind, each 1–30 characters (lib/core/services/tag_rules.dart).
+      type: object
+      required: [origin, topic]
+      properties:
+        origin:
+          type: array
+          maxItems: 10
+          items: { type: string, minLength: 1, maxLength: 30 }
+        topic:
+          type: array
+          maxItems: 10
+          items: { type: string, minLength: 1, maxLength: 30 }
+      additionalProperties: false
+
+    Description:
+      description: The collection's description (`sessions.description` ← WordCollection.description). At most 500 characters.
+      type: string
+      maxLength: 500
+
+    WordOrigin:
+      description: |
+        A film word's origin (`rows.origin_json` ← WordOrigin.movieName / season / episode / time).
+        Sent only for a film row. Over-long or malformed → the whole origin is dropped (NULL).
+      type: object
+      required: [film]
+      properties:
+        film: { type: string, minLength: 1, maxLength: 500 }
+        season: { type: [integer, "null"], minimum: 0, maximum: 999 }
+        episode: { type: [integer, "null"], minimum: 0, maximum: 9999 }
+        time: { type: string, pattern: "^$|^[0-9]{1,2}:[0-9]{2}:[0-9]{2}$" }
+      additionalProperties: false
+
+    EntryDetails:
+      description: The per-row fields this feature adds (data-model.md `rows`). Each is dropped (NULL) when over its limit.
+      type: object
+      properties:
+        rowId: { $ref: "#/components/schemas/RowId" }
+        context: { type: string, maxLength: 500, description: "WordContext.text → rows.context" }
+        contextForm: { type: string, maxLength: 500, description: "WordContext.form → rows.context_form" }
+        contextTranslation: { type: string, maxLength: 500, description: "WordContext.translation → rows.context_translation" }
+        origin: { $ref: "#/components/schemas/WordOrigin" }
+
+    PublishEntry:
+      description: The existing entry (word, translation, definition?, sourceId?) plus EntryDetails.
+      allOf:
+        - type: object
+          required: [word, translation]
+          properties:
+            word: { type: string, maxLength: 500 }
+            translation: { type: string, maxLength: 500 }
+            definition: { type: string, maxLength: 500 }
+            sourceId: { type: string }
+        - $ref: "#/components/schemas/EntryDetails"
+
+    PublishBody:
+      description: |
+        The existing publish body (src/session/handlers.ts `handleCreateSession`) plus
+        `description`, `tags` and the EntryDetails on each entry. Other properties keep their rules.
+      type: object
+      required: [entries]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 60 }
+        description: { $ref: "#/components/schemas/Description" }
+        tags: { $ref: "#/components/schemas/Tags" }
+        detail: { type: string, enum: [translation, definition, both] }
+        entries:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/PublishEntry" }
+        sources: { type: array, items: { type: object } }
+        dialogues: { type: array, items: { type: object } }
+        publishedId: { type: string }
+        editToken: { type: string }
+      additionalProperties: true
+
+    AppendBody:
+      description: The existing append body (`importId`, `entries`, `dialogues`); entries gain EntryDetails.
+      type: object
+      required: [importId, entries]
+      properties:
+        importId: { type: string }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/PublishEntry" }
+        dialogues: { type: array, items: { type: object } }
+      additionalProperties: true
+
+    PublishResult:
+      description: Unchanged.
+      type: object
+      required: [id, url, expiresAt, editToken]
+      properties:
+        id: { type: string }
+        url: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }
+        editToken: { type: string }
+
+    Changes:
+      description: Existing delta answer (src/session/changes.ts). Unchanged; never carries the new fields.
+      type: object
+      required: [rev, cells, rows, deleted, sources]
+      properties:
+        rev: { type: integer, minimum: 0 }
+        cells:
+          type: array
+          items:
+            type: object
+            required: [rowId, field, value, rev]
+            properties:
+              rowId: { $ref: "#/components/schemas/RowId" }
+              field: { type: string, enum: [word, translation, definition] }
+              value: { type: string }
+              rev: { type: integer }
+        rows: { type: array, items: { type: object }, description: "Existing whole-row shape (rowId, position, sourceId, word, translation, definition, revs)." }
+        deleted:
+          type: array
+          items:
+            type: object
+            required: [rowId, rev]
+            properties:
+              rowId: { $ref: "#/components/schemas/RowId" }
+              rev: { type: integer }
+        sources: { type: array, items: { type: object }, description: "Photo slots whose bytes arrived (id, ord, mediaType, rev)." }
+        dialogues: { type: array, items: { type: object }, description: "Present only when non-empty." }
+        removedDialogues: { type: array, items: { type: string }, description: "Present only when non-empty." }
+
+    Reload:
+      description: Existing. The cursor is from before a republish (`since < replaced_rev`) or above the revision.
+      type: object
+      required: [rev, reload]
+      properties:
+        rev: { type: integer }
+        reload: { const: true }
+
+    FullPage:
+      description: |
+        NEW. The whole live page in one consistent D1 read (ADR-0003): what the Add sheet shows
+        (name, word count), what the clone copies (AC-13), and what replaces the clone's
+        "page as last read" after `reload`. Deleted rows are left out. Every nullable field is
+        null on a page published before this feature.
+      type: object
+      required: [full, rev, title, description, tags, detail, rows, sources, dialogues]
+      properties:
+        full: { const: true }
+        rev: { type: integer, minimum: 0 }
+        title: { type: [string, "null"], maxLength: 60, description: "null → the app shows \"Vocabulary\" (AC-09)" }
+        description: { type: [string, "null"], maxLength: 500 }
+        tags:
+          oneOf:
+            - $ref: "#/components/schemas/Tags"
+            - type: "null"
+        detail: { type: string, enum: [translation, definition, both] }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/FullRow" }
+        sources:
+          type: array
+          items: { $ref: "#/components/schemas/FullSource" }
+        dialogues:
+          type: array
+          items: { type: object }
+          description: The existing dialogue shape of the page (src/session/dialogues.ts presentDialogue), live dialogues only.
+
+    FullRow:
+      description: One live row, in page order.
+      type: object
+      required: [rowId, position, sourceId, word, translation, definition, context, contextForm, contextTranslation, origin]
+      properties:
+        rowId: { $ref: "#/components/schemas/RowId" }
+        position: { type: integer, minimum: 0 }
+        sourceId: { type: [string, "null"] }
+        word: { type: string, maxLength: 500 }
+        translation: { type: string, maxLength: 500 }
+        definition: { type: string, maxLength: 500 }
+        context: { type: [string, "null"], maxLength: 500 }
+        contextForm: { type: [string, "null"], maxLength: 500 }
+        contextTranslation: { type: [string, "null"], maxLength: 500 }
+        origin:
+          oneOf:
+            - $ref: "#/components/schemas/WordOrigin"
+            - type: "null"
+
+    FullSource:
+      description: |
+        A published source. Sets are always arrived (name, url); a photo's bytes are fetched from
+        `GET /s/{id}/sources/{sourceId}` (existing) once `arrived` is true. Scene pictures come
+        from `GET /s/{id}/dialogues/{dialogueId}/picture` (existing). Missing ones are retried on
+        later checks (AC-27).
+      type: object
+      required: [id, ord, kind, arrived]
+      properties:
+        id: { type: string }
+        ord: { type: integer }
+        kind: { type: string, enum: [photo, set] }
+        name: { type: string, description: "set only" }
+        url: { type: string, format: uri, description: "set only" }
+        arrived: { type: boolean }
+        mediaType: { type: string, description: "photo only, when arrived" }
+
+    AssetLinks:
+      type: array
+      items:
+        type: object
+        required: [relation, target]
+        properties:
+          relation: { type: array, items: { type: string } }
+          target:
+            type: object
+            required: [namespace, package_name, sha256_cert_fingerprints]
+            properties:
+              namespace: { const: android_app }
+              package_name: { type: string }
+              sha256_cert_fingerprints: { type: array, minItems: 1, items: { type: string } }
+
+    AppleAppSiteAssociation:
+      type: object
+      required: [applinks]
+      properties:
+        applinks:
+          type: object
+          required: [details]
+          properties:
+            details:
+              type: array
+              items:
+                type: object
+                required: [appIDs, components]
+                properties:
+                  appIDs: { type: array, items: { type: string } }
+                  components: { type: array, items: { type: object } }
+
+    WorkerError:
+      description: The Worker's existing JSON error shape; `code` is present on newer errors.
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        code: { type: string, examples: [gone, bad_request, title_invalid, description_invalid, tags_invalid] }
