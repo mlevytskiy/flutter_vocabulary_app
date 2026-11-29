@@ -19,12 +19,14 @@ import {
 } from "./store";
 import {
   ID_PATTERN,
-  MAX_SESSION_JSON_BYTES,
+  MAX_PUBLISH_BODY_BYTES,
   isId,
+  parseDescription,
   parseDetail,
   parseEntries,
   parseRepublish,
   parseSources,
+  parseTags,
   parseTitle,
   toDocument,
 } from "./types";
@@ -40,7 +42,8 @@ function publicUrl(url: URL, sessionId: string): string {
 
 /**
  * POST /sessions -- secret-gated.
- * `{ detail?, entries: [{word, translation, definition?, sourceId?}], sources?: [{id, order, kind?, name?, url?}],
+ * `{ detail?, title?, description?, tags?: {origin, topic},
+ *    entries: [{word, translation, definition?, sourceId?, rowId?, context?, contextForm?, contextTranslation?, origin?}], sources?: [{id, order, kind?, name?, url?}],
  *    dialogues?: [{id, lines, entries: positions in `entries`, importId?, picture?: {mediaType}}],
  *    publishedId?, editToken? }` -> `{ id, url, expiresAt, editToken }`.
  * With a `publishedId` and the `editToken` it was published with, the same
@@ -49,11 +52,11 @@ function publicUrl(url: URL, sessionId: string): string {
  */
 async function handleCreateSession({ request, env, url }: RouteContext): Promise<Response> {
   const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > MAX_SESSION_JSON_BYTES) {
+  if (declared > MAX_PUBLISH_BODY_BYTES) {
     return jsonResponse({ error: "Payload is too large" }, 413);
   }
   const text = await request.text();
-  if (text.length > MAX_SESSION_JSON_BYTES) {
+  if (text.length > MAX_PUBLISH_BODY_BYTES) {
     return jsonResponse({ error: "Payload is too large" }, 413);
   }
 
@@ -91,6 +94,14 @@ async function handleCreateSession({ request, env, url }: RouteContext): Promise
   if (!title.ok) {
     return jsonResponse({ error: title.error, code: title.code }, 400);
   }
+  const description = parseDescription(record.description);
+  if (!description.ok) {
+    return jsonResponse({ error: description.error, code: description.code }, 400);
+  }
+  const tags = parseTags(record.tags);
+  if (!tags.ok) {
+    return jsonResponse({ error: tags.error, code: tags.code }, 400);
+  }
 
   const input = {
     entries: parsed.entries,
@@ -99,6 +110,8 @@ async function handleCreateSession({ request, env, url }: RouteContext): Promise
     detail: detail.detail,
     dialogues: dialogues.dialogues,
     title: title.title,
+    description: description.description,
+    tagsJson: tags.tagsJson,
   };
   const republished =
     republish.republish &&
@@ -166,7 +179,7 @@ function forbidden(): Response {
  */
 async function handleAppendDialogues({ request, env, url, params }: RouteContext): Promise<Response> {
   const text = await request.text();
-  if (text.length > MAX_SESSION_JSON_BYTES) {
+  if (text.length > MAX_PUBLISH_BODY_BYTES) {
     return pageError(413, "bad_request", "Payload is too large");
   }
   let body: unknown;

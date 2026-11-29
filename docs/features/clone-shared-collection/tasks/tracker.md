@@ -6,7 +6,7 @@
 | # | Task | Layer | Owner | Estimate | Blocked by | Status |
 |---|---|---|---|---|---|---|
 | T01 | [Promote the page-details migration as 0013](./t01-page-details-migration.md) | migration | Maksym | S | — | done |
-| T02 | [Keep the phone's row ids and store the new fields on publish, republish and append](./t02-worker-publish-row-ids-and-details.md) | ports | Maksym | M | T01 | todo |
+| T02 | [Keep the phone's row ids and store the new fields on publish, republish and append](./t02-worker-publish-row-ids-and-details.md) | ports | Maksym | M | T01 | done |
 | T03 | [Answer the change feed without a cursor with the whole page](./t03-worker-feed-full-read.md) | ports | Maksym | M | T01 | todo |
 | T04 | [Draw the QR code on the shared page and open the large QR view](./t04-page-qr-code.md) | ui | Maksym | M | — | todo |
 | T05 | [Show the description, tags, sentences and film origins on the shared page](./t05-page-read-only-details.md) | ui | Maksym | S | T01, T04 | todo |

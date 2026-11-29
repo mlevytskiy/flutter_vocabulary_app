@@ -16,9 +16,9 @@ import {
   SESSION_TTL_SECONDS,
   detailOf,
   type DeclaredSource,
+  type PublishEntry,
   type SessionDetail,
   type SessionDocument,
-  type SessionEntry,
   type StoredRow,
   type StoredSession,
   type StoredSource,
@@ -34,9 +34,11 @@ import {
 const kvKey = (sessionId: string) => `session:${sessionId}`;
 const r2Key = (sessionId: string, sourceId: string) => `sessions/${sessionId}/sources/${sourceId}`;
 
-const INSERT_SESSION = `INSERT INTO sessions (id, created_at, expires_at, detail, edit_token_hash, title) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`;
-const INSERT_ROW = `INSERT INTO rows (session_id, id, position, source_id, word, translation, definition)
-  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`;
+const INSERT_SESSION = `INSERT INTO sessions (id, created_at, expires_at, detail, edit_token_hash, title, description, tags_json)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`;
+const INSERT_ROW = `INSERT INTO rows (session_id, id, position, source_id, word, translation, definition,
+    context, context_form, context_translation, origin_json)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`;
 const INSERT_ROW_IF_ABSENT = `INSERT OR IGNORE INTO rows (session_id, id, position, word, translation, definition)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6)`;
 const INSERT_PENDING_SOURCE = `INSERT INTO sources (session_id, id, ord) VALUES (?1, ?2, ?3)`;
@@ -61,13 +63,17 @@ async function hashEditToken(token: string): Promise<string> {
 
 /** What a publish needs besides the session id: the rows and the photos they were recognised from. */
 export interface PublishInput {
-  entries: SessionEntry[];
+  entries: PublishEntry[];
   /** Where each kept entry stood in the list the app sent; dialogues point at those positions. */
   entryIndexes?: number[];
   sources: DeclaredSource[];
   detail: SessionDetail;
   /** The collection's name for the page's title; null when the app sent none (collections-screen). */
   title: string | null;
+  /** The collection's description; null when the app sent none (clone-shared-collection). */
+  description?: string | null;
+  /** The collection's typed tags as `{"origin": [..], "topic": [..]}`; null when the app sent none. */
+  tagsJson?: string | null;
   /** Film dialogues, stored with the rows (ADR-0005). Absent from older apps. */
   dialogues?: DeclaredDialogue[];
 }
@@ -79,13 +85,31 @@ export interface Published {
 }
 
 /**
- * Inserts the rows (a server id each: the app does not id its rows yet) and the
+ * The row id each entry is stored under: the phone's `rowId` when the parser kept it and
+ * `taken` does not hold it (ADR-0002), else a random UUID.
+ */
+function rowIdsFor(entries: readonly PublishEntry[], taken: ReadonlySet<string> = new Set()): string[] {
+  return entries.map((entry) => (entry.rowId !== undefined && !taken.has(entry.rowId) ? entry.rowId : crypto.randomUUID()));
+}
+
+/** The four detail columns of a row (context, context_form, context_translation, origin_json); NULL when not sent. */
+function detailColumns(entry: PublishEntry): (string | null)[] {
+  return [
+    entry.context ?? null,
+    entry.contextForm ?? null,
+    entry.contextTranslation ?? null,
+    entry.origin ? JSON.stringify(entry.origin) : null,
+  ];
+}
+
+/**
+ * Inserts the rows (under the phone's row ids, ADR-0002) and the
  * declared photos as pending slots. Every translation and definition received
  * is stored, whatever `detail` says (AC-27). Cells start at revision 0; a
  * republish then lifts them to the revision that replaced the list.
  */
 function insertContent(env: Env, sessionId: string, input: PublishInput): D1PreparedStatement[] {
-  const rowIds = input.entries.map(() => crypto.randomUUID());
+  const rowIds = rowIdsFor(input.entries);
   const rowIdByEntryIndex = new Map(rowIds.map((rowId, position) => [input.entryIndexes?.[position] ?? position, rowId]));
   return [
     ...input.entries.map((entry, position) =>
@@ -96,7 +120,8 @@ function insertContent(env: Env, sessionId: string, input: PublishInput): D1Prep
         entry.sourceId ?? null,
         entry.word,
         entry.translation,
-        entry.definition ?? ""
+        entry.definition ?? "",
+        ...detailColumns(entry)
       )
     ),
     ...input.sources.map((source) =>
@@ -123,7 +148,9 @@ export async function createSession(env: Env, input: PublishInput): Promise<Publ
       new Date(now + SESSION_TTL_SECONDS * 1000).toISOString(),
       input.detail,
       await hashEditToken(editToken),
-      input.title
+      input.title,
+      input.description ?? null,
+      input.tagsJson ?? null
     ),
     ...insertContent(env, id, input),
   ]);
@@ -161,8 +188,9 @@ export async function republishSession(
   // One batch is one transaction: pages never see the old rows mixed with the new.
   await env.DB.batch([
     env.DB.prepare(
-      `UPDATE sessions SET rev = rev + 1, replaced_rev = rev + 1, detail = ?2, title = ?3 WHERE id = ?1`
-    ).bind(publishedId, input.detail, input.title),
+      `UPDATE sessions SET rev = rev + 1, replaced_rev = rev + 1, detail = ?2, title = ?3,
+         description = ?4, tags_json = ?5 WHERE id = ?1`
+    ).bind(publishedId, input.detail, input.title, input.description ?? null, input.tagsJson ?? null),
     env.DB.prepare(`DELETE FROM rows WHERE session_id = ?1`).bind(publishedId),
     env.DB.prepare(`DELETE FROM sources WHERE session_id = ?1`).bind(publishedId),
     ...deleteDialogueStatements(env, publishedId),
@@ -484,7 +512,7 @@ async function authorizeEdit(env: Env, sessionId: string, editToken: string | nu
 /** What an import adds to a published session (ADR-0005): its rows and the dialogues about them. */
 export interface AppendInput {
   importId: string;
-  entries: SessionEntry[];
+  entries: PublishEntry[];
   entryIndexes: number[];
   dialogues: DeclaredDialogue[];
 }
@@ -494,10 +522,11 @@ export type Append =
   | { outcome: "appended" | "repeat"; rev: number };
 
 const APPEND_ROW = `INSERT INTO rows
-  (session_id, id, position, word, word_rev, translation, translation_rev, definition, definition_rev)
+  (session_id, id, position, word, word_rev, translation, translation_rev, definition, definition_rev,
+    context, context_form, context_translation, origin_json)
   VALUES (?1, ?2, (SELECT coalesce(max(position), -1) + 1 FROM rows WHERE session_id = ?1), ?3,
     (SELECT rev FROM sessions WHERE id = ?1), ?4, (SELECT rev FROM sessions WHERE id = ?1), ?5,
-    (SELECT rev FROM sessions WHERE id = ?1))`;
+    (SELECT rev FROM sessions WHERE id = ?1), ?6, ?7, ?8, ?9)`;
 
 /**
  * Adds an import's rows after the session's rows and its dialogues after its
@@ -547,14 +576,23 @@ export async function appendToSession(
     return { outcome: "list_full" };
   }
 
-  const rowIds = input.entries.map(() => crypto.randomUUID());
+  // A sent row id the page already holds (a live row or a tombstone) gets a random one instead.
+  const existing = await env.DB.prepare(`SELECT id FROM rows WHERE session_id = ?1`).bind(sessionId).all<{ id: string }>();
+  const rowIds = rowIdsFor(input.entries, new Set(existing.results.map((row) => row.id)));
   const rowIdByEntryIndex = new Map(rowIds.map((rowId, position) => [input.entryIndexes[position] ?? position, rowId]));
   try {
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO dialogue_imports (session_id, import_id) VALUES (?1, ?2)`).bind(sessionId, input.importId),
       env.DB.prepare(`UPDATE sessions SET rev = rev + 1 WHERE id = ?1`).bind(sessionId),
       ...input.entries.map((entry, position) =>
-        env.DB.prepare(APPEND_ROW).bind(sessionId, rowIds[position], entry.word, entry.translation, entry.definition ?? "")
+        env.DB.prepare(APPEND_ROW).bind(
+          sessionId,
+          rowIds[position],
+          entry.word,
+          entry.translation,
+          entry.definition ?? "",
+          ...detailColumns(entry)
+        )
       ),
       ...insertDialogueStatements(env, sessionId, input.dialogues, rowIdByEntryIndex, { afterExisting: true }),
     ]);

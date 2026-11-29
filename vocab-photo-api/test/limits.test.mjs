@@ -38,20 +38,23 @@ test("a published field holds 500 characters; 501 is refused, for a definition n
   assert.match(await errorOf(definition), /definition of "apple" is too long/);
 });
 
-test("a publish body over 256 KB is refused as too large", async () => {
-  // 500 rows of 3 × 180 characters: well inside the row and field limits, ~290 KB of JSON.
+test("a publish body over 1 MB is refused as too large", async () => {
+  // clone-shared-collection raised the body limit from 256 KB to 1 MB (contract 413); the
+  // 256 KB of cell text a session holds is unchanged (AC-38, below). 500 rows of 3 × 180
+  // characters, well inside the row and field limits, plus padding past 1 MB of JSON.
   const big = Array.from({ length: 500 }, (_, i) => ({
     word: `${i}`.padEnd(180, "w"),
     translation: `${i}`.padEnd(180, "t"),
     definition: `${i}`.padEnd(180, "d"),
   }));
-  assert.ok(JSON.stringify({ entries: big }).length > 256 * 1024);
-  const over = await publishRaw({ detail: "both", entries: big });
+  const body = { detail: "both", entries: big, padding: "p".repeat(800 * 1024) };
+  assert.ok(JSON.stringify(body).length > 1024 * 1024);
+  const over = await publishRaw(body);
   assert.equal(over.status, 413);
   assert.match(await errorOf(over), /too large/);
 });
 
-// AC-13b / ADR-0006: there is no source cap; the bound is the 500 rows and 256 KB.
+// AC-13b / ADR-0006: there is no source cap; the bound is the 500 rows and the 1 MB body.
 test("a publish declares more than 10 sources and keeps them all", async () => {
   const many = Array.from({ length: 25 }, (_, order) => ({ id: randomUUID(), order }));
   const { id } = await publish({ sources: many, entries: [{ word: "apple", translation: "яблуко", sourceId: many[24].id }] });

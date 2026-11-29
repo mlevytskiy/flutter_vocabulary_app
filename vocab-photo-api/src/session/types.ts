@@ -17,6 +17,32 @@ export interface SessionEntry {
   sourceId?: string;
 }
 
+/** A film word's origin (`rows.origin_json` ← WordOrigin), clone-shared-collection AC-25. */
+export interface WordOrigin {
+  film: string;
+  season: number | null;
+  episode: number | null;
+  /** `hh:mm:ss`, or "" when the film gave no time. */
+  time: string;
+}
+
+/**
+ * The per-row fields a publish or an append may carry beyond the cells (clone-shared-collection,
+ * contracts/openapi.yaml `EntryDetails`). Each is absent when not sent, malformed or over its
+ * limit -- never an error, so a long sentence never blocks a publish.
+ */
+export interface EntryDetails {
+  /** The phone's `WordPair.rowId`, kept as the page row id (ADR-0002); absent when bad or repeated. */
+  rowId?: string;
+  context?: string;
+  contextForm?: string;
+  contextTranslation?: string;
+  origin?: WordOrigin;
+}
+
+/** A row as a publish or an append sends it. */
+export type PublishEntry = SessionEntry & EntryDetails;
+
 /**
  * A source the app declares in its publish request (ADR-0006). A photo's bytes
  * follow under `id`; a set (import-from-quizlet, ADR-0006) carries its name and
@@ -159,8 +185,14 @@ export function toDocument(session: StoredSession): SessionDocument {
 /** D4 -- a published session and its sources live this long, then the store drops them. */
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
-/** Caps on the create payload. A read surface anyone can hit is fed only by a bounded write surface. */
+/**
+ * Caps on the create payload. A read surface anyone can hit is fed only by a bounded write surface.
+ * `MAX_SESSION_JSON_BYTES` is the most cell text a session holds (AC-38); a publish or append body
+ * may be larger, up to `MAX_PUBLISH_BODY_BYTES`, so 500 entries with every detail at its limit fit
+ * (clone-shared-collection contract, 413).
+ */
 export const MAX_SESSION_JSON_BYTES = 256 * 1024;
+export const MAX_PUBLISH_BODY_BYTES = 1024 * 1024;
 export const MAX_ENTRIES = 500;
 export const MAX_FIELD_CHARS = 500;
 
@@ -195,9 +227,20 @@ export function isRev(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-export type ParsedEntries = { ok: true; entries: SessionEntry[]; keptIndexes: number[] } | { ok: false; error: string };
+export type ParsedEntries = { ok: true; entries: PublishEntry[]; keptIndexes: number[] } | { ok: false; error: string };
 export type ParsedDetail = { ok: true; detail: SessionDetail } | { ok: false; error: string };
 export type ParsedTitle = { ok: true; title: string | null } | { ok: false; error: string; code: "title_invalid" };
+
+export type ParsedDescription =
+  | { ok: true; description: string | null }
+  | { ok: false; error: string; code: "description_invalid" };
+export type ParsedTags = { ok: true; tagsJson: string | null } | { ok: false; error: string; code: "tags_invalid" };
+
+/** A collection description: at most 500 characters (collection_details_sheet.dart). */
+export const MAX_DESCRIPTION_CHARS = 500;
+/** Typed tags: at most 10 per kind, each 1 to 30 characters (lib/core/services/tag_rules.dart). */
+export const MAX_TAGS_PER_KIND = 10;
+export const MAX_TAG_CHARS = 30;
 
 /** A collection name: 1 to 60 characters (code points, as the app counts runes), one line. */
 export const MAX_TITLE_CHARS = 60;
@@ -215,7 +258,7 @@ export type ParsedRepublish =
  * missing `kind` is a photo, a `set` also needs a `name` and a plain Quizlet
  * `url` (else `invalid_source`). The list comes back sorted by `order`, the
  * pager's order. There is no cap on the number: the bound is the 500 entries
- * and the 256 KB body (ADR-0006).
+ * and the 1 MB body (ADR-0006).
  */
 export function parseSources(value: unknown): ParsedSources {
   if (value === undefined || value === null) return { ok: true, sources: [] };
@@ -314,6 +357,88 @@ export function parseTitle(value: unknown): ParsedTitle {
 }
 
 /**
+ * `description` is optional (absent, null or "" stores NULL). Over 500 characters refuses the
+ * publish, as `title` does: the app checks the same rule before sending.
+ */
+export function parseDescription(value: unknown): ParsedDescription {
+  if (value === undefined || value === null || value === "") return { ok: true, description: null };
+  if (typeof value === "string" && [...value].length <= MAX_DESCRIPTION_CHARS) return { ok: true, description: value };
+  return {
+    ok: false,
+    error: `\`description\` must be at most ${MAX_DESCRIPTION_CHARS} characters`,
+    code: "description_invalid",
+  };
+}
+
+/**
+ * `tags` is optional (absent or null stores NULL); when sent it is `{origin: [..], topic: [..]}`
+ * with at most 10 tags of 1 to 30 characters per kind and nothing else. Stored as that JSON.
+ */
+export function parseTags(value: unknown): ParsedTags {
+  if (value === undefined || value === null) return { ok: true, tagsJson: null };
+  const invalid: ParsedTags = {
+    ok: false,
+    error: `\`tags\` must hold at most ${MAX_TAGS_PER_KIND} origin and ${MAX_TAGS_PER_KIND} topic tags of 1 to ${MAX_TAG_CHARS} characters`,
+    code: "tags_invalid",
+  };
+  if (typeof value !== "object" || Array.isArray(value)) return invalid;
+  const record = value as Record<string, unknown>;
+  if (Object.keys(record).some((key) => key !== "origin" && key !== "topic")) return invalid;
+  const kind = (list: unknown): list is string[] =>
+    Array.isArray(list) &&
+    list.length <= MAX_TAGS_PER_KIND &&
+    list.every((tag) => typeof tag === "string" && tag.length >= 1 && [...tag].length <= MAX_TAG_CHARS);
+  if (!kind(record.origin) || !kind(record.topic)) return invalid;
+  return { ok: true, tagsJson: JSON.stringify({ origin: record.origin, topic: record.topic }) };
+}
+
+/** A detail text: kept when it is a non-empty string within `MAX_FIELD_CHARS`, else dropped. */
+function detailText(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" && value.length <= MAX_FIELD_CHARS ? value : undefined;
+}
+
+const ORIGIN_KEYS = new Set(["film", "season", "episode", "time"]);
+const ORIGIN_TIME_RE = /^$|^[0-9]{1,2}:[0-9]{2}:[0-9]{2}$/;
+
+/** A film origin as the contract's `WordOrigin`; anything malformed or over-long drops the whole origin. */
+function parseOrigin(value: unknown): WordOrigin | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  if (Object.keys(record).some((key) => !ORIGIN_KEYS.has(key))) return undefined;
+  const film = detailText(record.film);
+  const counter = (n: unknown, max: number): number | null | undefined =>
+    n === undefined || n === null ? null : Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max ? (n as number) : undefined;
+  const season = counter(record.season, 999);
+  const episode = counter(record.episode, 9999);
+  const time = record.time ?? "";
+  if (film === undefined || season === undefined || episode === undefined) return undefined;
+  if (typeof time !== "string" || !ORIGIN_TIME_RE.test(time)) return undefined;
+  return { film, season, episode, time };
+}
+
+/**
+ * Reads an entry's `EntryDetails` (clone-shared-collection). Never refuses: a `rowId` that is not
+ * an id or that `usedRowIds` already holds is dropped (the store then gives a random id), and so is
+ * any value over its limit.
+ */
+function parseEntryDetails(record: Record<string, unknown>, usedRowIds: Set<string>): EntryDetails {
+  const details: EntryDetails = {};
+  if (isId(record.rowId) && !usedRowIds.has(record.rowId)) {
+    usedRowIds.add(record.rowId);
+    details.rowId = record.rowId;
+  }
+  const context = detailText(record.context);
+  if (context !== undefined) details.context = context;
+  const contextForm = detailText(record.contextForm);
+  if (contextForm !== undefined) details.contextForm = contextForm;
+  const contextTranslation = detailText(record.contextTranslation);
+  if (contextTranslation !== undefined) details.contextTranslation = contextTranslation;
+  const origin = parseOrigin(record.origin);
+  if (origin !== undefined) details.origin = origin;
+  return details;
+}
+
+/**
  * Validates the `entries` list of a create request. Blank rows (both fields
  * empty after trimming) are dropped rather than rejected -- the app keeps a
  * trailing empty row by design and must not be able to leak it onto the page.
@@ -327,8 +452,9 @@ export function parseEntries(value: unknown, declaredSourceIds: ReadonlySet<stri
   if (value.length > MAX_ENTRIES) {
     return { ok: false, error: `At most ${MAX_ENTRIES} entries per session` };
   }
-  const entries: SessionEntry[] = [];
+  const entries: PublishEntry[] = [];
   const keptIndexes: number[] = [];
+  const usedRowIds = new Set<string>();
   for (const [index, item] of value.entries()) {
     if (typeof item !== "object" || item === null) {
       return { ok: false, error: "Each entry must be an object with `word` and `translation` strings" };
@@ -356,10 +482,10 @@ export function parseEntries(value: unknown, declaredSourceIds: ReadonlySet<stri
     }
     // Blank only when all three are empty: a definition-only row is real content.
     if (word === "" && translation === "" && definition === "") continue;
-    const entry: SessionEntry = { word, translation };
+    const entry: PublishEntry = { word, translation };
     if (definition !== "") entry.definition = definition;
     if (sourceId !== undefined) entry.sourceId = sourceId;
-    entries.push(entry);
+    entries.push({ ...entry, ...parseEntryDetails(record, usedRowIds) });
     keptIndexes.push(index);
   }
   if (entries.length === 0) {
