@@ -36,6 +36,7 @@ void main() {
   late ProviderContainer container;
   CollectionDetails? result;
   var closed = false;
+  final launched = <Uri>[];
 
   // Real IO must run outside the widget tester's fake-async zone.
   Future<void> setUpStore(WidgetTester t) => t.runAsync(() async {
@@ -48,9 +49,14 @@ void main() {
           // no live Isar watches: they keep store.close() waiting
           tagLibraryProvider.overrideWith((ref) => Stream.value([])),
           collectionSummariesProvider.overrideWith((ref) => Stream.value([])),
+          originalPageOpenerProvider.overrideWithValue((u) async {
+            launched.add(u);
+            return true;
+          }),
         ]);
         result = null;
         closed = false;
+        launched.clear();
       });
 
   Future<void> tearDownStore(WidgetTester t) async {
@@ -69,6 +75,8 @@ void main() {
     CollectionDetails? initial,
     String? aiNameUntil,
     bool aiDescription = false,
+    String? originalPageId,
+    bool originalPageGone = false,
   }) async {
     await t.pumpWidget(UncontrolledProviderScope(
       container: container,
@@ -81,7 +89,9 @@ void main() {
                     mode: mode,
                     initial: initial,
                     aiNameUntil: aiNameUntil,
-                    aiDescription: aiDescription);
+                    aiDescription: aiDescription,
+                    originalPageId: originalPageId,
+                    originalPageGone: originalPageGone);
                 closed = true;
               },
               child: const Text('open'),
@@ -392,5 +402,47 @@ void main() {
       expect(now.topicTags, ['Food']);
       expect((await store.byId(seeded.collectionId))!.name, 'Dining room');
     });
+  });
+
+  // clone-shared-collection T20 (SCR-10, AC-16, AC-22)
+  testWidgets('clone: the original page row opens the link', (t) async {
+    await setUpStore(t);
+    addTearDown(() => tearDownStore(t));
+    await openSheet(t,
+        mode: DetailsMode.edit,
+        originalPageId: 'ab12cd');
+    final row = find.byKey(detailsOriginalPageKey);
+    await t.ensureVisible(row);
+    expect(find.text('Copied from a shared page'), findsOneWidget);
+    expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+    expect(find.textContaining('/s/ab12cd'), findsOneWidget);
+    await t.tap(row);
+    await t.pump();
+    expect(launched.single.path, '/s/ab12cd');
+  });
+
+  testWidgets('gone clone: "The page is gone", nothing on tap', (t) async {
+    await setUpStore(t);
+    addTearDown(() => tearDownStore(t));
+    await openSheet(t,
+        mode: DetailsMode.edit,
+        originalPageId: 'ab12cd',
+        originalPageGone: true);
+    final row = find.byKey(detailsOriginalPageKey);
+    await t.ensureVisible(row);
+    expect(find.text('The page is gone'), findsOneWidget);
+    expect(find.byIcon(Icons.link_off), findsOneWidget);
+    expect(find.byIcon(Icons.open_in_new), findsNothing);
+    await t.tap(row, warnIfMissed: false);
+    await t.pump();
+    expect(launched, isEmpty);
+  });
+
+  testWidgets('another collection shows no original page row', (t) async {
+    await setUpStore(t);
+    addTearDown(() => tearDownStore(t));
+    await openSheet(t, mode: DetailsMode.edit);
+    expect(find.byKey(detailsOriginalPageKey), findsNothing);
+    expect(find.text('Copied from a shared page'), findsNothing);
   });
 }

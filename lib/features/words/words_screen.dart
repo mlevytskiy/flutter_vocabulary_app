@@ -757,6 +757,8 @@ class _WordsScreenState extends ConsumerState<WordsScreen>
       aiNameUntil: aiName ? title : null,
       aiDescription: aiDescription,
       progressCollectionId: collection.collectionId,
+      originalPageId: collection.originalPageId,
+      originalPageGone: collection.originalPageGoneAt != null,
       initial: (
         name: aiName ? '' : title,
         description: description,

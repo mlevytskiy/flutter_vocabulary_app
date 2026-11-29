@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MaxLengthEnforcement;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../config/vocab_api_config.dart';
 
 import '../../core/models/collection_name.dart';
 import '../../core/models/name_kind.dart'
@@ -57,6 +60,8 @@ Future<CollectionDetails?> showCollectionDetailsSheet(
   String? aiNameUntil,
   bool aiDescription = false,
   String? progressCollectionId,
+  String? originalPageId,
+  bool originalPageGone = false,
 }) {
   return showModalBottomSheet<CollectionDetails>(
     context: context,
@@ -72,6 +77,8 @@ Future<CollectionDetails?> showCollectionDetailsSheet(
           : aiNameUntil,
       aiDescription: mode == DetailsMode.create || aiDescription,
       progressCollectionId: progressCollectionId,
+      originalPageId: originalPageId,
+      originalPageGone: originalPageGone,
     ),
   );
 }
@@ -80,6 +87,14 @@ Future<CollectionDetails?> showCollectionDetailsSheet(
 /// 2026-11-26).
 const detailsProgressKey = Key('details-progress');
 
+/// The "Copied from a shared page" row of a clone (clone-shared-collection
+/// SCR-10).
+const detailsOriginalPageKey = Key('details-original-page');
+
+/// Opens [url] in the browser; tests swap it.
+final originalPageOpenerProvider = Provider<Future<bool> Function(Uri)>(
+    (ref) => (url) => launchUrl(url, mode: LaunchMode.externalApplication));
+
 class _DetailsSheet extends ConsumerStatefulWidget {
   const _DetailsSheet({
     required this.mode,
@@ -87,7 +102,13 @@ class _DetailsSheet extends ConsumerStatefulWidget {
     this.aiNameUntil,
     this.aiDescription = false,
     this.progressCollectionId,
+    this.originalPageId,
+    this.originalPageGone = false,
   });
+
+  /// Set on a clone: the id of the shared page it came from.
+  final String? originalPageId;
+  final bool originalPageGone;
 
   /// Set in edit mode: a "Learning progress" row opens that collection's
   /// progress page over the sheet.
@@ -209,6 +230,23 @@ class _DetailsSheetState extends ConsumerState<_DetailsSheet> {
       ],
       fieldKey: ValueKey('details-${kind.name}-field'),
       startInEditMode: true,
+    );
+  }
+
+  Widget _originalPageRow(String pageId) {
+    final link = '${VocabApiConfig.baseUrl}/s/$pageId';
+    final gone = widget.originalPageGone;
+    return ListTile(
+      key: detailsOriginalPageKey,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(gone ? Icons.link_off : Icons.link),
+      title: const Text('Copied from a shared page'),
+      subtitle: Text(gone ? 'The page is gone' : link,
+          maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: gone ? null : const Icon(Icons.open_in_new),
+      onTap: gone
+          ? null
+          : () => ref.read(originalPageOpenerProvider)(Uri.parse(link)),
     );
   }
 
@@ -346,6 +384,8 @@ class _DetailsSheetState extends ConsumerState<_DetailsSheet> {
                             .push<void>(context),
                       ),
                     ],
+                    if (widget.originalPageId case final pageId?)
+                      _originalPageRow(pageId),
                   ],
                 ),
               ),

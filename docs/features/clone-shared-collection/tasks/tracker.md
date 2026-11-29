@@ -24,6 +24,6 @@
 | T17 | [Build the "Add to my collections" sheet with its folder choice](./t17-add-clone-sheet.md) | ui | Maksym | M | T10, T16 | done |
 | T18 | [Show the change snackbar and the page-gone notice on any screen](./t18-change-snackbar.md) | ui | Maksym | S | T13, T16, T19 | done |
 | T19 | [Build the Update list and Take changes](./t19-update-list.md) | ui | Maksym | M | T07, T12 | done |
-| T20 | [Show the original page in the collection details](./t20-details-original-page-row.md) | ui | Maksym | S | T07 | todo |
+| T20 | [Show the original page in the collection details](./t20-details-original-page-row.md) | ui | Maksym | S | T07 | done |
 
 **Total:** 20 tasks, ~16.5 person-days.

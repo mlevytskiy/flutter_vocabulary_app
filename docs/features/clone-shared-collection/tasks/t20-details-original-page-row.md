@@ -7,7 +7,7 @@ acs: ["AC-16", "AC-22"]
 files_hint: ["lib/features/collections/collection_details_sheet.dart", "test/collection_details_sheet_test.dart"]
 owner: "Maksym"
 estimate: "S"
-status: "todo"
+status: "done"
 ---
 
 # T20 — Show the original page in the collection details
@@ -34,3 +34,5 @@ For a clone, add a `ListTile` under Learning progress: "Copied from a shared pag
 ## Notes
 
 `url_launcher` is already in `pubspec.yaml`.
+
+Built: the link shown is the full `VocabApiConfig.baseUrl/s/<id>` (not shortened as in the wireframe). The sheet takes `originalPageId` and `originalPageGone`, passed from `words_screen.dart`; the opener is `originalPageOpenerProvider` (tests swap it). Tests are in `test/collection_details_sheet_test.dart`.
