@@ -17,7 +17,7 @@ feature_size: "M"
 
 ## 1. Context
 
-A learner meets a partner (a speaking club, a lesson) and one of them publishes a collection to a shared page. Today the other side can read, edit and download the page, but a second learner who also has the app cannot get those words into their own collections. The only ways are the AnkiDroid file or typing the words again. The shared page is a dead end for anyone with the app.
+Two learners meet (a speaking club, a lesson) and one of them publishes a collection to a shared page. Today anyone at the table can read, edit and download the page, like a partner does, but the second learner, who also has the app, cannot get those words into their own collections. The only ways are the AnkiDroid file or typing the words again. The shared page is a dead end for anyone with the app.
 
 Why now: the app is used in pairs, and the owner wants the other side of the table to end up with the same collection on their phone, filed where they want it, in a single scan.
 
@@ -111,7 +111,7 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 ### AC-04 (US-02) — happy path
 
-**Given** a learner with the app installed
+**Given** a learner with the app installed (Android; iPhone once the app's Apple team id is set, see §8)
 **When** they scan a shared page's QR code with the phone's camera and open the link
 **Then** the app opens, not the browser, and shows the "Add to my collections" sheet for that page
 
@@ -195,21 +195,21 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 ### AC-18 (US-07) — happy path
 
-**Given** a cloned collection is current and words were added, changed or deleted on its original page since the learner last took or dismissed changes
+**Given** a cloned collection is current and words were added, changed or deleted, or the name changed, on its original page since the learner last took or dismissed changes
 **When** the next check finds them
-**Then** the app shows a notice in the app, saying how many words were added, changed and deleted, with an Update button and a way to dismiss it; nothing in the clone changes yet
+**Then** the app shows a notice in the app, saying how many words were added, changed and deleted (and that the name changed, when it did), with an Update button and a way to dismiss it; nothing in the clone changes yet
 
 ### AC-19 (US-07) — happy path
 
 **Given** the change notice
 **When** the learner taps Update
-**Then** they see each change on its own line with a checkbox, all checked: an added word with its translation, a changed word with the old and the new value of the field that changed, and a deleted word. Taking the checked changes applies only those to the clone, and the unchecked ones are not offered again unless the page changes them again
+**Then** they see each change on its own line with a checkbox, checked except the lines of AC-20: an added word with its translation, a changed word with the old and the new value of the field that changed, and a deleted word. Taking the checked changes applies only those to the clone, and the unchecked ones are not offered again unless the page changes them again
 
 ### AC-20 (US-07) — domain invariant
 
 **Given** the learner changed or deleted a word in the clone that the page also changed
 **When** that change is listed after Update
-**Then** the line shows the learner's own value beside the page's value, and the learner's value stays unless they keep the line checked, because the app never overwrites the learner's edits without asking
+**Then** the line shows the learner's own value beside the page's value and starts unchecked, so the learner's value stays unless they check the line, because the app never overwrites the learner's edits without asking
 
 ### AC-21 (US-07) — error
 
@@ -261,9 +261,9 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 ## 7. Metrics / KPIs
 
-- **Scans that end in an added collection** — baseline: 0 (no feature). Target: ≥ 80% of sheets shown end in Add or Open it, over the first 30 days, counted on the owner's device checks and the Worker's page-read log.
+- **Scans that end in an added collection** — baseline: 0 (no feature). Target: ≥ 80% of sheets shown end in Add or Open it, over the first 30 days, counted on the owner's device checks.
 - **Clones made** — baseline: 0. Target: ≥ 5 cloned collections across the owner's pair sessions within 30 days of release.
-- **Change notices acted on** — baseline: 0. Target: ≥ 50% of change notices lead to Update within 30 days.
+- **Change notices acted on** — baseline: 0. Target: ≥ 50% of change notices lead to Update within 30 days, counted on the owner's device checks.
 - **Lost learner edits** — baseline: n/a. Target: 0 reports of a learner edit overwritten by an update, within 30 days.
 
 ## 8. Open questions
@@ -276,5 +276,6 @@ What the page holds is less than what the publisher's phone holds. Context sente
 - After Add, the cloned collection becomes the current collection and its words are shown (AC-09), which also starts the checks.
 - A scan that reaches the app while a learning session is running shows the sheet after the learner leaves the session. The session is not interrupted.
 - "Already in your collections" ignores clones in the recycle bin (AC-24).
-- Updating a clone never changes its name unless the learner keeps a "name changed" line checked. The name is listed like any other change.
+- Updating a clone never changes its name unless the learner keeps a "name changed" line checked. The name is listed like any other change and counts for the notice (AC-18).
+- A new folder made from the sheet is made in the root, not inside another folder (AC-10); deeper filing stays on the Collections screen.
 - The clone's sources (sets, photos, dialogue pictures) are listed as changes only when a word linked to them is added. Changes to a photo alone are out of scope.
