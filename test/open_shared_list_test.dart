@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -79,6 +80,7 @@ void main() {
           routeChanges: location,
           location: () => location.value,
           onAddCopy: (context, pageId, page) => added.add(pageId),
+          notices: const Stream.empty(),
           child: child!,
         ),
       ),

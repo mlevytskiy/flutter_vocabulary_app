@@ -7,7 +7,7 @@ acs: ["AC-18", "AC-22", "AC-23"]
 files_hint: ["lib/core/clone/app_notice_host.dart", "lib/app.dart", "test/clone_notice_test.dart"]
 owner: "Maksym"
 estimate: "S"
-status: "todo"
+status: "done"
 ---
 
 # T18 — Show the change snackbar and the page-gone notice on any screen
@@ -34,4 +34,8 @@ The learner hears about changes wherever they are, and decides when to take them
 
 ## Notes
 
-None.
+- `AppNoticeHost` got optional `notices`, `onOpenChanges` and `messengerKey` parameters (tests inject them). By default it reads `originalPageWatcherProvider` in `initState`, which starts the watcher at app start. `lib/app.dart` has a global `scaffoldMessengerKey` set on `MaterialApp.router`.
+- Held notices are queued and shown one after another (the changes one, then the gone one) when the router leaves a session route; a newer changes notice replaces a waiting older one for the same collection.
+- Gone is told once per collection per app run; the watcher also marks the collection gone, so it is not raised again after a restart.
+- `test/open_shared_list_test.dart` now passes `notices: const Stream.empty()` so it does not start the real watcher (its timers failed the test).
+- Not run: `tool/test.sh changed`, `worker_typecheck` (no Worker files changed).

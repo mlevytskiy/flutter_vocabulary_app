@@ -24,6 +24,10 @@ const pageTransitions = PageTransitionsTheme(builders: {
   TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
 });
 
+/// The root messenger: the change snackbar shows on it over any screen
+/// (clone-shared-collection ADR-0007).
+final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 class App extends ConsumerWidget {
   const App({super.key});
 
@@ -43,6 +47,7 @@ class App extends ConsumerWidget {
     // collection T14).
     pendingScanSink = (id) => ref.read(pendingScanProvider.notifier).set(id);
     return MaterialApp.router(
+      scaffoldMessengerKey: scaffoldMessengerKey,
       routerConfig: appRouter,
       title: 'English Vocabulary',
       debugShowCheckedModeBanner: false,
@@ -60,6 +65,7 @@ class App extends ConsumerWidget {
       builder: (context, child) => LayoutScale(
         child: AppNoticeHost(
           navigatorKey: rootNavigatorKey,
+          messengerKey: scaffoldMessengerKey,
           routeChanges: appRouter.routerDelegate,
           location: () => appRouter.routerDelegate.currentConfiguration.uri
               .toString(),

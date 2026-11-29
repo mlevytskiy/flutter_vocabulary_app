@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +8,8 @@ import '../../features/clone/open_shared_list_sheet.dart';
 import '../../router/routes.dart';
 import '../providers.dart';
 import 'clone_maker.dart';
+import 'clone_merge.dart';
+import 'original_page_watcher.dart';
 import 'page_snapshot.dart';
 import 'pending_scan.dart';
 
@@ -39,6 +43,9 @@ class AppNoticeHost extends ConsumerStatefulWidget {
     required this.location,
     this.onAddCopy,
     this.onOpened,
+    this.notices,
+    this.onOpenChanges,
+    this.messengerKey,
   });
 
   final Widget child;
@@ -52,16 +59,33 @@ class AppNoticeHost extends ConsumerStatefulWidget {
   /// After "Open it" made a copy current; by default shows Words.
   final VoidCallback? onOpened;
 
+  /// What the page watcher tells; by default the app's watcher, read here so
+  /// it starts with the app (T13).
+  final Stream<PageNotice>? notices;
+
+  /// "Update" on the change snackbar, with the collection id; by default
+  /// opens [CloneChangesRoute].
+  final void Function(String collectionId)? onOpenChanges;
+
+  /// The app's root messenger; by default the one above the navigator.
+  final GlobalKey<ScaffoldMessengerState>? messengerKey;
+
   @override
   ConsumerState<AppNoticeHost> createState() => _AppNoticeHostState();
 }
 
 class _AppNoticeHostState extends ConsumerState<AppNoticeHost> {
   bool _busy = false;
+  StreamSubscription<PageNotice>? _noticeSub;
+  final _held = <PageNotice>[];
+  final _toldGone = <String>{};
+  bool _showing = false;
 
   @override
   void initState() {
     super.initState();
+    _noticeSub = (widget.notices ?? ref.read(originalPageWatcherProvider).notices)
+        .listen(_onNotice);
     widget.routeChanges.addListener(_check);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
@@ -78,10 +102,60 @@ class _AppNoticeHostState extends ConsumerState<AppNoticeHost> {
   @override
   void dispose() {
     widget.routeChanges.removeListener(_check);
+    _noticeSub?.cancel();
     super.dispose();
   }
 
+  void _onNotice(PageNotice n) {
+    if (n is PageGoneNotice && !_toldGone.add(n.collectionId)) return;
+    // A newer changes notice for the same collection replaces an older one.
+    if (n is PageChangesNotice) {
+      _held.removeWhere(
+          (h) => h is PageChangesNotice && h.collectionId == n.collectionId);
+    }
+    _held.add(n);
+    _showNotices();
+  }
+
+  /// Shows what waits, unless a learning session is open (AC-18); the route
+  /// listener calls it again after the learner leaves.
+  void _showNotices() {
+    if (!mounted || _showing || _held.isEmpty) return;
+    if (inLearningSession(widget.location())) return;
+    final messenger = widget.messengerKey?.currentState ??
+        (widget.navigatorKey.currentContext == null
+            ? null
+            : ScaffoldMessenger.maybeOf(widget.navigatorKey.currentContext!));
+    if (messenger == null) return;
+    final n = _held.removeAt(0);
+    _showing = true;
+    final bar = switch (n) {
+      PageChangesNotice() => SnackBar(
+          content: Text(changeNoticeText(n.counts)),
+          duration: const Duration(days: 1),
+          showCloseIcon: true,
+          action: SnackBarAction(
+            label: 'Update',
+            onPressed: () => (widget.onOpenChanges ?? _openChanges)(n.collectionId),
+          ),
+        ),
+      PageGoneNotice() => const SnackBar(
+          content: Text('The original page is gone. Your copy stays.'),
+          duration: Duration(days: 1),
+          showCloseIcon: true,
+        ),
+    };
+    messenger.showSnackBar(bar).closed.whenComplete(() {
+      _showing = false;
+      if (mounted) _showNotices();
+    });
+  }
+
+  void _openChanges(String id) =>
+      appRouter.push(CloneChangesRoute(collectionId: id).location);
+
   void _check() {
+    _showNotices();
     if (!mounted || _busy) return;
     final id = ref.read(pendingScanProvider);
     if (id == null) return;
@@ -126,4 +200,16 @@ class _AppNoticeHostState extends ConsumerState<AppNoticeHost> {
     ref.listen(pendingScanProvider, (_, __) => _check());
     return widget.child;
   }
+}
+
+/// "2 added · 1 changed · 1 deleted · details changed"; zero counts are left
+/// out, and "Details changed" stands alone when only the details changed.
+String changeNoticeText(ChangeCounts c) {
+  final parts = [
+    if (c.added > 0) '${c.added} added',
+    if (c.changed > 0) '${c.changed} changed',
+    if (c.deleted > 0) '${c.deleted} deleted',
+  ];
+  if (c.details > 0) parts.add(parts.isEmpty ? 'Details changed' : 'details changed');
+  return parts.join(' · ');
 }
