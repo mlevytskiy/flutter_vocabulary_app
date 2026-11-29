@@ -4,7 +4,7 @@ owner: "Maksym (owner, Tech Lead)"
 reviewers: ["Tech Lead", "Security Lead"]
 updated_at: "2026-11-29"
 feature_size: "M"
-target_surfaces: []  # filled in §4 — subset of: backend-service | web-frontend | mobile-app | desktop-app | cli | worker | library-sdk. Read (never re-derived) by api/sequences/tasks/plan-tests/review → _shared/surfaces.md
+target_surfaces: [mobile-app, backend-service, web-frontend]  # filled in §4 — subset of: backend-service | web-frontend | mobile-app | desktop-app | cli | worker | library-sdk. Read (never re-derived) by api/sequences/tasks/plan-tests/review → _shared/surfaces.md
 ---
 
 # Software Architecture Document — clone-shared-collection
@@ -102,19 +102,19 @@ C4Context
 
 ## 4. Solution strategy
 
-<!-- 🎯 Why: the 3–4 STRATEGIC PILLARS every ADR grows from. Without §4 each ADR looks random —
-     there's no umbrella. ⭐ The densest section — the blast-radius gate fires almost always here
-     (decisions are irreversible + multi-module).
-     📋 Write: 3–4 choices; each a heading + 2–3 sentences of rationale.
-     📌 «Store content as a table of typed blocks» is a pillar — ADR-0001 grows from it. -->
-
 **Top strategic choices (the seeds for ADRs):**
 
-1. **<e.g. Module isolation through events>** — <2–3 sentences citing quality goals + constraints>.
-2. **<e.g. Single-store persistence>** — <2–3 sentences>.
-3. **<e.g. Server-rendered read side>** — <2–3 sentences>.
+1. **Build across three surfaces: the app, the Worker API and the shared page** (ADR-0001). `target_surfaces: [mobile-app, backend-service, web-frontend]`. The app scans, clones, watches and merges; the Worker carries the new fields, keeps row ids and serves the link verification files; the page draws the QR code, the new read-only fields and "Open in the app". Reading the page's HTML from the app was the alternative and was rejected: it breaks with every page change and cannot carry row ids.
+2. **A word keeps one id from the publisher's phone to every clone** (ADR-0002). A publish sends each word's `WordPair.rowId`; the Worker stores it as the page row's id (a random one only when it is missing, malformed or repeated). A clone copies the page's row ids into its own `rowId`, so every later change is matched to its word by id (quality goal 1).
+3. **Watch with the change feed; read the whole page only when it was republished** (ADR-0003). The clone remembers the last revision it read and asks the existing feed for changes after it, which is about 60 bytes when nothing changed (quality goal 2). The publisher rarely changes a page after publishing, so this is the common case. A republish answers `reload`; the clone then reads the whole page once (the feed without a cursor) and diffs it by row id.
+4. **Three-way merge against a stored page base** (ADR-0004). The clone keeps, on `WordCollection`, the page as it was when copied or last updated (the base) and the page as last read. A change is "page value ≠ base"; a learner edit is "local value ≠ base". Lines where both hold start unchecked; declining a change moves the base to the page's value and leaves the learner's value alone.
+5. **Open links with Flutter's built-in deep linking** (ADR-0005). Android App Links and iOS Universal Links on `https://<worker host>/s/<id>`, verified by files the Worker serves; the page's "Open in the app" uses the app's own scheme `vocabapp://open/s/<id>`. No links package.
 
-Each tactical decision in later sections should trace to one of these seeds. Tactical decisions that *contradict* a strategic choice are red flags — surface them in §11.
+**UI architecture per UI surface (inline: the alternatives are excluded by existing constraints).**
+- `mobile-app`: the existing cross-platform Flutter app; typed routes for the two new full pages (QR scanner page SCR-05, Update list SCR-12); the sheets (SCR-06, SCR-07, SCR-08) and the snackbar (SCR-11) are not routes, as `docs/architecture.md` rule 1 says. State in `@riverpod` notifiers.
+- `web-frontend`: the existing server-rendered shared page plus its page script. The QR code is drawn on the server as inline SVG (ADR-0006); the large QR view, Escape/close and "Open in the app" live in the page script.
+
+Each tactical decision in later sections traces to one of these seeds. Tactical decisions that *contradict* a strategic choice are red flags — surface them in §11.
 
 ## 5. Building block view
 
