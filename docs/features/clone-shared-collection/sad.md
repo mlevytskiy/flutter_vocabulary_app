@@ -61,37 +61,43 @@ target_surfaces: []  # filled in §4 — subset of: backend-service | web-fronte
 
 ## 3. Context and scope
 
-<!-- 🎯 Why: draws the SYSTEM BOUNDARY — who talks to it from outside, where the trust zone ends.
-     Without §3, §5 and §8 (authorization) blur — unclear what's «inside» vs «outside».
-     📋 Write: 2–3 sentences of business context + an external-systems table + a C4Context block.
-     📌 «External: none (deliberate, no third-party in v1)» is itself a decision worth stating.
-     Trust boundary — the line past which you don't trust data without checking it.
-     Never N/A — greenfield still draws the planned actors + external systems. -->
+Two learners sit at one table. One publishes a collection and shows its shared page. The other scans the page's QR code and gets the same words into their own collections. After that their phone keeps an eye on the page while they work in the copy. The system is the app on the learner's phone plus the Worker that stores and serves the shared page.
 
-<Business context in 2–3 sentences. What the system does for whom.>
-
-<!-- brownfield: <one-line scan summary> (or «N/A — greenfield repo» if no source existed) -->
+<!-- brownfield: Flutter app (go_router + Riverpod + Isar) and a Cloudflare Worker (D1 + R2) that already serves the shared page, its edits and a public change feed by revision; no deep links, no QR library, republish replaces every row with new random ids. -->
 
 **External systems (in / out):**
 
 | Actor or system | Type | Interaction |
 |---|---|---|
-| <author role> | Person | <what they do> |
-| <external service> | System (internal/external) | <interaction> |
-| <identity provider> | System (external) | <provides auth tokens> |
+| learner | Person | scans the QR code, adds the cloned collection, takes or declines changes, publishes their own collections |
+| partner | Person | opens the shared page in a browser, sees the QR code, edits words, translations and definitions |
+| Phone camera app | System (external) | reads the QR code and hands its https link to the phone, which opens the app or the browser |
+| Android / iOS link verification | System (external) | fetches `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` from the Worker's domain to let the app open the page's links |
+| Browser | System (external) | shows the shared page; on a phone it offers "Open in the app" through the app's own link scheme |
 
-**C4 Context (L1):** <!-- syntax → references/c4-mermaid-syntax.md. Real names, no <placeholder> stubs. -->
+Trust boundary: everything the page returns (words edited by partners included) is untrusted text. The app shows it as plain text only and accepts only links of its own shared pages.
+
+**C4 Context (L1):**
 
 ```mermaid
 C4Context
-    title <feature> — System Context
+    title clone-shared-collection — System Context
 
-    Person(actor, "<Actor role>", "<intent>")
-    System(app, "<Our system>", "<one-sentence description>")
-    System_Ext(ext, "<External system>", "<one-sentence description>")
+    Person(learner, "learner", "scans a shared page and learns its words in their own copy")
+    Person(partner, "partner", "opens the shared page, shows its QR code, edits words")
 
-    Rel(actor, app, "<interaction>", "<protocol>")
-    Rel(app, ext, "<interaction>", "<protocol>")
+    System(vocab, "Vocabulary app and its Worker", "app on the learner's phone plus the Cloudflare Worker that stores and serves shared pages")
+
+    System_Ext(camera, "Phone camera app", "reads the QR code and opens its link")
+    System_Ext(verify, "Android and iOS link verification", "checks the app may open the page's links")
+    System_Ext(browser, "Browser", "shows the shared page")
+
+    Rel(partner, browser, "opens the shared page, shows the QR code")
+    Rel(browser, vocab, "loads the page, sends partner edits", "HTTPS")
+    Rel(learner, camera, "scans the QR code")
+    Rel(camera, vocab, "opens the page link in the app", "App Links / Universal Links")
+    Rel(learner, vocab, "scans in the app, adds the clone, takes changes")
+    Rel(verify, vocab, "reads the link verification files", "HTTPS")
 ```
 
 ## 4. Solution strategy
