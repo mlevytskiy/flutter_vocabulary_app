@@ -270,13 +270,13 @@ async function handleUploadDialoguePicture({ request, env, url, params }: RouteC
 }
 
 /** GET /s/:id -- public. The page a person reads. */
-async function handleSessionPage({ env, params }: RouteContext): Promise<Response> {
+async function handleSessionPage({ env, params, url }: RouteContext): Promise<Response> {
   const session = await loadSession(env, params.id);
   if (!session) {
     return gonePage();
   }
   const { scriptPath } = await pageAssets();
-  return htmlResponse(renderSessionPage(session, scriptPath), 200, await pageHeaders());
+  return htmlResponse(renderSessionPage(session, scriptPath, publicUrl(url, session.id)), 200, await pageHeaders());
 }
 
 /**

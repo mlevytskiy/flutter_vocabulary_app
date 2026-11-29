@@ -119,9 +119,15 @@ test("a dialogue page has no control that edits the dialogue or draws a picture 
   }
 });
 
-/** The page with what differs per run (ids, dates, the style block, the script path) replaced. */
+/**
+ * The page with what differs per run (ids, dates, the style block, the script path) replaced, and
+ * the QR code that every page has since clone-shared-collection T04 (page-qr.test.mjs) left out.
+ */
 function normalised(page, session) {
   return page
+    .replace(/<button type="button" class="qr-corner".*?<\/button>/s, "")
+    .replace(/<button type="button" class="btn qr-button"[^>]*>QR<\/button>/, "")
+    .replace(/<dialog class="qr-dialog".*?<\/dialog>\n/s, "")
     .replaceAll(session.id, "SESSION")
     .replace(/data-row="[^"]+"/g, 'data-row="ROW"')
     .replace(/<style>.*?<\/style>/s, "<style>STYLE</style>")

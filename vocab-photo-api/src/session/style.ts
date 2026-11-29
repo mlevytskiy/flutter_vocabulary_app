@@ -175,6 +175,20 @@ export const STYLE = `
   html.dialog-open, html.dialog-open body { overflow: hidden; }
   @media (prefers-reduced-motion: reduce) { .dialog-strip { transition: none; } }
 
+  /* The page's QR code (clone-shared-collection SCR-01, SCR-02; ADR-0006): small in the title
+     row's corner on a wide screen, a QR button in the actions row at phone width; either opens
+     the large view, a centred panel with the photo dialog's bar. The SVG is dark on its own light
+     square in both colour schemes, so a camera reads it. */
+  .qr-code { display: block; width: 100%; height: auto; }
+  .qr-corner { margin-left: auto; align-self: center; flex: none; width: 56px; padding: 0; border: 0;
+               background: none; cursor: zoom-in; line-height: 0; }
+  .qr-button { display: none; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+  .qr-dialog { width: min(92vw, 26rem); padding: 0; border: 0; border-radius: 8px; background: #fff; color: #1b1b1b; }
+  .qr-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+  .qr-dialog .dialog-bar { justify-content: flex-end; }
+  .qr-large { padding: 0 16px; }
+  .qr-hint { margin: 0; padding: 12px 16px 16px; text-align: center; color: #666; font-size: 0.9rem; }
+
   /* The dialogue pages (get-words-from-subtitles-improvment, AC-20): after the table, one column,
      the same two layouts. Read-only text, the scene picture, the word list. */
   .dialogues { margin: 24px 0 0; display: flex; flex-direction: column; gap: 16px; }
@@ -232,6 +246,9 @@ export const STYLE = `
     .title h1 { margin: 0; }
     .meta-short { display: inline; }
     .meta { display: none; }
+    /* The QR code moves from the title row into the actions row as a button (SCR-01, AC-02). */
+    .qr-corner { display: none; }
+    .qr-button { display: inline-block; }
     /* With dialogue pages the page is no longer one screen tall: they follow the table below it. */
     main.has-dialogues { height: auto; }
     .has-dialogues .layout, .has-dialogues .table-area { flex: 0 0 auto; }
@@ -274,6 +291,8 @@ export const STYLE = `
     .dialogue-words { border-color: #2e2e2e; }
     .dw-definition { color: #9a9a9a; }
     .pager-nav button { background: #262626; color: #ececec; border-color: #555; }
+    .qr-dialog { background: #1c1c1c; color: #ececec; }
+    .qr-hint { color: #9a9a9a; }
   }
   @media (prefers-color-scheme: dark) and (min-width: 900px) {
     tr.from-photo td { background: #1c2a44; }

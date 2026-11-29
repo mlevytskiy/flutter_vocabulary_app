@@ -7,7 +7,7 @@ acs: ["AC-01", "AC-02", "AC-03"]
 files_hint: ["vocab-photo-api/src/session/qr.ts", "vocab-photo-api/src/session/page.ts", "vocab-photo-api/src/session/style.ts", "vocab-photo-api/src/session/client/page.js", "vocab-photo-api/src/session/client/page.d.ts", "vocab-photo-api/test/page-qr.test.mjs"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T04 — Draw the QR code on the shared page and open the large QR view
@@ -35,3 +35,11 @@ Vendor an MIT-licensed QR encoder into `qr.ts`, keeping its notice, and render i
 ## Notes
 
 Reuses `.actions .btn`, `header.title` and the photo dialog's `<dialog>`/`.dialog-bar`. NEW component: `qr-code` (screens §New components). Shares `page.ts` with T05 and T06, so those run after it.
+
+Built 2026-11-29. Feature tests: `vocab-photo-api/test/page-qr.test.mjs` (Worker + encoder) and
+`vocab-photo-api/test/page-client-qr.test.mjs` (page script, node:vm, no Worker). The reference
+matrix comes from python-qrcode (an independent encoder); with a fixed mask the vendored encoder
+matched it on versions 5–40 at every error correction level. `renderSessionPage` now takes the
+page's own link (`publicUrl` in handlers.ts). Every page now has a `<dialog>` (the QR view), so
+`page.test.mjs` checks for no *photo* dialog and the `page-dialogues.test.mjs` snapshot leaves the
+QR parts out. `page.d.ts` needed no change.

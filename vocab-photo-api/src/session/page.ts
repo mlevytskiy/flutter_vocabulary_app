@@ -1,4 +1,5 @@
 import type { DialogueView } from "./dialogues";
+import { qrSvg } from "./qr";
 import { STYLE } from "./style";
 import { MAX_ENTRIES, type StoredRow, type StoredSession, type StoredSource } from "./types";
 
@@ -246,21 +247,42 @@ ${session.dialogues.map((d) => renderDialogue(session.id, d)).join("\n")}
 `;
 }
 
-export function renderSessionPage(session: StoredSession, scriptPath: string): string {
+/** What a screen reader says for the code; the same in the header corner and the large view. */
+const QR_LABEL = "QR code of this page";
+
+/**
+ * The large QR view (SCR-02): a <dialog> like the photo dialog, with its close button in a
+ * `.dialog-bar`. The page script opens it from the header code or the actions-row button and
+ * closes it on the button, Escape or a tap outside (clone-shared-collection AC-01, AC-02).
+ */
+function renderQrDialog(code: string): string {
+  return `<dialog class="qr-dialog" aria-label="QR code of this page">
+<div class="dialog-bar"><button type="button" data-qr="close" aria-label="Close the QR code">×</button></div>
+<div class="qr-large">${code}</div>
+<p class="qr-hint">Scan with the phone camera</p>
+</dialog>`;
+}
+
+/**
+ * The page. `pageUrl` is the page's own public link, which its QR code holds (ADR-0006): drawn
+ * on every render, so a page published before the code existed shows it too (AC-03).
+ */
+export function renderSessionPage(session: StoredSession, scriptPath: string, pageUrl: string): string {
   const collapsed = collapsedColumns(session);
   const count = session.rows.length;
   const words = `${count} ${count === 1 ? "word" : "words"}`;
   // The collection's name (collections-screen, AC-29); a page published without one keeps "Vocabulary".
   const name = session.title ?? "Vocabulary";
   const photos = renderPhotos(session);
+  const code = qrSvg(pageUrl, QR_LABEL);
   const classes = [photos ? "has-photos" : "", session.dialogues.length > 0 ? "has-dialogues" : "", ...collapsed.map((field) => `no-${field}`)].filter((c) => c !== "");
   const head = (["word", "translation", "definition"] as Field[])
     .map((field) => renderHeader(field, collapsed.includes(field)))
     .join("");
   const body = `<main data-session="${escapeHtml(session.id)}" data-rev="${session.rev}" data-max-rows="${MAX_ENTRIES}"${classes.length > 0 ? ` class="${classes.join(" ")}"` : ""}>
-<header class="title${session.title === null ? "" : " named"}"><h1>${escapeHtml(name)}</h1><span class="meta-short">${words} · until ${escapeHtml(formatShortDate(session.expiresAt))}</span></header>
+<header class="title${session.title === null ? "" : " named"}"><h1>${escapeHtml(name)}</h1><span class="meta-short">${words} · until ${escapeHtml(formatShortDate(session.expiresAt))}</span><button type="button" class="qr-corner" aria-label="Show the QR code large">${code}</button></header>
 <p class="meta">${words} · published ${escapeHtml(formatDate(session.createdAt))} · available until ${escapeHtml(formatDate(session.expiresAt))}</p>
-<p class="actions"><a class="btn" href="/s/${encodeURIComponent(session.id)}/words.txt" download>Download for AnkiDroid</a><a class="btn learn" href="/s/${encodeURIComponent(session.id)}/learn">Learn</a>${renderPhotoButton(session)}</p>
+<p class="actions"><a class="btn" href="/s/${encodeURIComponent(session.id)}/words.txt" download>Download for AnkiDroid</a><a class="btn learn" href="/s/${encodeURIComponent(session.id)}/learn">Learn</a>${renderPhotoButton(session)}<button type="button" class="btn qr-button" aria-label="Show the QR code">QR</button></p>
 <div class="layout">
 <div class="table-area">
 <div class="table-scroll">
@@ -277,6 +299,7 @@ ${renderBlankRow()}
 </div>
 ${photos}
 </div>
+${renderQrDialog(code)}
 ${renderDialogues(session)}<div class="toasts" aria-live="polite"></div>
 </main>`;
   return shell(`${name} — ${words}`, body, scriptPath);

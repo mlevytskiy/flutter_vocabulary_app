@@ -1683,6 +1683,31 @@ function wireDialog(dialog, button) {
 }
 
 /**
+ * The large QR view (clone-shared-collection SCR-02, AC-01, AC-02): the header code (wide) and
+ * the actions-row QR button (phone) open it; its × button, Escape or a tap outside close it. A
+ * tap outside lands on the backdrop, which is the dialog element itself, not one of its children.
+ * @param {HTMLDialogElement} dialog
+ * @param {HTMLElement[]} openers
+ */
+function wireQrDialog(dialog, openers) {
+  for (const opener of openers) {
+    opener.addEventListener("click", () => {
+      dialog.showModal();
+      /** @type {HTMLElement | null} */ (dialog.querySelector('[data-qr="close"]'))?.focus();
+    });
+  }
+  dialog.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target === dialog || target?.closest('[data-qr="close"]')) dialog.close();
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    dialog.close();
+  });
+}
+
+/**
  * ADR-0008: the learner republished the list under this link, so its rows and
  * revisions are a new version. The page loads it at once when it holds nothing
  * unsaved; otherwise it says so and leaves the partner's text where it is.
@@ -1908,6 +1933,12 @@ function hasWordToLearn() {
 }
 
 if (main) {
+  const qrDialog = main.querySelector("dialog.qr-dialog");
+  if (qrDialog instanceof HTMLDialogElement) {
+    const openers = /** @type {HTMLElement[]} */ (Array.from(main.querySelectorAll(".qr-corner, .qr-button")));
+    wireQrDialog(qrDialog, openers);
+  }
+
   if (tbody) {
     for (const tr of tbody.querySelectorAll("tr[data-row]")) adoptRow(/** @type {HTMLTableRowElement} */ (tr));
     wireTable(tbody);

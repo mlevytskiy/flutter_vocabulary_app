@@ -8,7 +8,7 @@
 | T01 | [Promote the page-details migration as 0013](./t01-page-details-migration.md) | migration | Maksym | S | — | done |
 | T02 | [Keep the phone's row ids and store the new fields on publish, republish and append](./t02-worker-publish-row-ids-and-details.md) | ports | Maksym | M | T01 | done |
 | T03 | [Answer the change feed without a cursor with the whole page](./t03-worker-feed-full-read.md) | ports | Maksym | M | T01 | done |
-| T04 | [Draw the QR code on the shared page and open the large QR view](./t04-page-qr-code.md) | ui | Maksym | M | — | todo |
+| T04 | [Draw the QR code on the shared page and open the large QR view](./t04-page-qr-code.md) | ui | Maksym | M | — | done |
 | T05 | [Show the description, tags, sentences and film origins on the shared page](./t05-page-read-only-details.md) | ui | Maksym | S | T01, T04 | todo |
 | T06 | [Serve the app-link files and add "Open in the mobile app" to the page](./t06-app-links-and-open-in-app.md) | ports | Maksym | M | T04 | todo |
 | T07 | [Add the original-page fields to WordCollection and keep them on autosave](./t07-original-page-fields.md) | domain | Maksym | S | — | todo |

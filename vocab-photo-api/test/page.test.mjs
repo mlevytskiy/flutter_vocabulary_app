@@ -205,7 +205,7 @@ test("a page with photos has the pager arrows, a focusable track and the photo d
 
   const bare = await publish({ entries: [{ word: "apple", translation: "яблуко" }] });
   const none = (await page(bare.id)).html.split("<body>")[1];
-  assert.doesNotMatch(none, /<dialog/);
+  assert.doesNotMatch(none, /<dialog class="photo-dialog"/, "no photo dialog (the QR dialog is on every page)");
   assert.doesNotMatch(none, /class="pager-nav"/);
 });
 
