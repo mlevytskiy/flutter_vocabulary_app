@@ -7,7 +7,7 @@ acs: ["AC-15", "AC-25", "AC-26"]
 files_hint: ["lib/core/services/collection_publish_service.dart", "lib/features/words_table/words_table_screen.dart", "lib/features/words_table/safe_file_name.dart", "test/collection_publish_service_test.dart", "test/words_table_test.dart"]
 owner: "Maksym"
 estimate: "S"
-status: "todo"
+status: "done"
 ---
 
 # T11 — Publish row ids and the new fields, and warn that they become public

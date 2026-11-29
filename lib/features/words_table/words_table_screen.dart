@@ -293,7 +293,10 @@ class _WordsTableScreenState extends ConsumerState<WordsTableScreen>
               publishedId: collection?.publishedId,
               editToken: collection?.editToken,
               dialogues: collection?.dialogues ?? const [],
-              title: collection == null ? null : _collectionName(collection));
+              title: collection == null ? null : _collectionName(collection),
+              description: collection?.description,
+              originTags: collection?.originTags ?? const [],
+              topicTags: collection?.topicTags ?? const []);
       // Never awaited: the link dialog does not wait for photos (AC-37).
       ref
           .read(photoUploadServiceProvider)

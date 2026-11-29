@@ -10,6 +10,8 @@ import 'package:http/testing.dart';
 import 'package:flutter_vocabulary_app/core/models/film_dialogue.dart';
 import 'package:flutter_vocabulary_app/core/models/session_source.dart';
 import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
+import 'package:flutter_vocabulary_app/core/models/word_collection.dart';
+import 'package:flutter_vocabulary_app/core/models/word_origin.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
 import 'package:flutter_vocabulary_app/core/services/collection_publish_service.dart';
 import 'package:flutter_vocabulary_app/core/dialogues/dialogue_push.dart';
@@ -36,6 +38,91 @@ void main() {
     'url': 'https://example.workers.dev/s/35ffe55d-907d-4540-a5bb-5bda856dc6f5',
     'expiresAt': '2026-10-21T07:32:30.434Z',
   };
+
+  group('row ids and the new fields (clone-shared-collection T11)', () {
+    WordPair film() => WordPair(word: 'come up', translation: 'виникати')
+      ..rowId = '0b7c2f1e-5d1a'
+      ..context = 'Something came up.'
+      ..contextForm = 'came up'
+      ..sentenceTranslation = 'Щось виникло.'
+      ..sentenceTranslationOf = 'Something came up.'
+      ..origin = (WordOrigin()
+        ..typeOfSource = SourceType.movie
+        ..movieName = 'Test Film'
+        ..season = 1
+        ..episode = 2
+        ..time = '00:12:34');
+
+    test('an entry carries its row id, sentence, form, translation and origin',
+        () async {
+      final service = serviceAnswering(200, answer);
+      await service.publish([film(), WordPair(word: 'shelf', translation: 'полиця')]);
+
+      final entries = (jsonDecode(requests.single.body)
+          as Map<String, dynamic>)['entries'] as List;
+      expect(entries[0], {
+        'word': 'come up',
+        'translation': 'виникати',
+        'rowId': '0b7c2f1e-5d1a',
+        'context': 'Something came up.',
+        'contextForm': 'came up',
+        'contextTranslation': 'Щось виникло.',
+        'origin': {'film': 'Test Film', 'season': 1, 'episode': 2, 'time': '00:12:34'},
+      });
+      expect(entries[1], {'word': 'shelf', 'translation': 'полиця'});
+    });
+
+    test('the description and the typed tags go with the body', () async {
+      final service = serviceAnswering(200, answer);
+      await service.publish([film()],
+          description: 'From the film night',
+          originTags: ['film'],
+          topicTags: ['phrasal verbs']);
+
+      final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
+      expect(body['description'], 'From the film night');
+      expect(body['tags'], {'origin': ['film'], 'topic': ['phrasal verbs']});
+    });
+
+    test('no description and no tags send neither key', () async {
+      final service = serviceAnswering(200, answer);
+      await service.publish([film()], description: ' ');
+      final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
+      expect(body.containsKey('description'), isFalse);
+      expect(body.containsKey('tags'), isFalse);
+    });
+
+    test('a clone publishes with no publish id or edit token (AC-15)', () async {
+      final service = serviceAnswering(200, answer);
+      final clone = WordCollection()
+        ..originalPageId = 'orig-page'
+        ..words = [film()];
+      await service.publish(clone.words,
+          publishedId: clone.publishedId, editToken: clone.editToken);
+
+      final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
+      expect(body.containsKey('publishedId'), isFalse);
+      expect(body.containsKey('editToken'), isFalse);
+    });
+
+    test('append entries carry their row ids and details', () {
+      final collection = WordCollection()
+        ..words = [film()]
+        ..dialogues = [
+          FilmDialogue()
+            ..id = 'd1'
+            ..importId = 'imp'
+            ..lines = ['A line.']
+            ..wordRowIds = ['0b7c2f1e-5d1a']
+            ..importRowIds = ['0b7c2f1e-5d1a'],
+        ];
+      final body = appendBody(collection, 'imp')!;
+      final entry = (body['entries'] as List).single as Map;
+      expect(entry['rowId'], '0b7c2f1e-5d1a');
+      expect(entry['contextForm'], 'came up');
+      expect((entry['origin'] as Map)['film'], 'Test Film');
+    });
+  });
 
   group('the request', () {
     test('posts the pairs as entries with the shared secret', () async {

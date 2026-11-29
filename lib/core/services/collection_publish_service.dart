@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../config/vocab_api_config.dart';
 import '../models/film_dialogue.dart';
 import '../models/session_source.dart';
+import '../models/word_origin.dart';
 import '../models/word_pair.dart';
 import '../providers.dart' show WordDetailMode;
 
@@ -57,6 +58,30 @@ class PublishedCollection {
 /// phone (words-from-link AC-12).
 const publishedSourceKinds = {SourceKind.photo, SourceKind.set};
 
+/// The per-row fields a publish and an append add to `word`, `translation`
+/// and `definition` (clone-shared-collection, contract `EntryDetails`): the
+/// row id, the sentence with its form and translation, and a film row's
+/// origin. Empty ones are left out.
+Map<String, dynamic> entryDetails(WordPair pair) {
+  final origin = pair.origin;
+  final translation = pair.sentenceTranslation?.trim() ?? '';
+  final form = pair.contextForm?.trim() ?? '';
+  return {
+    if (pair.rowId.isNotEmpty) 'rowId': pair.rowId,
+    if (pair.context.trim().isNotEmpty) 'context': pair.context.trim(),
+    if (form.isNotEmpty) 'contextForm': form,
+    if (translation.isNotEmpty) 'contextTranslation': translation,
+    if (origin.typeOfSource == SourceType.movie &&
+        origin.movieName.trim().isNotEmpty)
+      'origin': {
+        'film': origin.movieName.trim(),
+        if (origin.season != null) 'season': origin.season,
+        if (origin.episode != null) 'episode': origin.episode,
+        if (origin.time.isNotEmpty) 'time': origin.time,
+      },
+  };
+}
+
 /// Publishes the current word list to the Worker as a public, read-only page
 /// (task-05). Sits beside [VocabPhotoService] and reuses the same base URL and
 /// shared secret; the file share stays the guaranteed return path, this is
@@ -94,6 +119,10 @@ class CollectionPublishService {
   /// [title] is the collection's name, sent on a create and a republish so
   /// the shared page shows it (collections-screen AC-29, ADR-0008); null
   /// sends no `title`. Dialogue and picture deliveries never send it.
+  ///
+  /// [description] and the typed [originTags] / [topicTags] go with the body
+  /// when they hold something (clone-shared-collection AC-25). A clone has no
+  /// [publishedId], so it publishes as a new page (AC-15).
   Future<PublishedCollection> publish(
     List<WordPair> pairs, {
     WordDetailMode detail = WordDetailMode.translation,
@@ -102,6 +131,9 @@ class CollectionPublishService {
     String? editToken,
     List<FilmDialogue> dialogues = const [],
     String? title,
+    String? description,
+    List<String> originTags = const [],
+    List<String> topicTags = const [],
   }) async {
     if (VocabApiConfig.appSecret.isEmpty) {
       throw CollectionPublishException(
@@ -138,6 +170,7 @@ class CollectionPublishService {
           if (pair.definition.trim().isNotEmpty)
             'definition': pair.definition.trim(),
           if (declaredIds.contains(pair.sourceId)) 'sourceId': pair.sourceId,
+          ...entryDetails(pair),
         },
     ];
     if (entries.isEmpty) {
@@ -179,6 +212,10 @@ class CollectionPublishService {
             },
             body: jsonEncode({
               if (title != null) 'title': title,
+              if (description != null && description.trim().isNotEmpty)
+                'description': description.trim(),
+              if (originTags.isNotEmpty || topicTags.isNotEmpty)
+                'tags': {'origin': originTags, 'topic': topicTags},
               'detail': detail.name,
               'entries': entries,
               if (declared.isNotEmpty)

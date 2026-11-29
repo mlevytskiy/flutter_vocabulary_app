@@ -286,6 +286,22 @@ void main() {
     expect(publisher.sentDialogues!.map((d) => d.id), ['d1']);
   });
 
+  testWidgets(
+      'the share sheet says the name, the description and the sentences are public (clone-shared-collection SCR-13)',
+      (tester) async {
+    final publisher = _FakePublisher();
+    final shown = withPhotosAndSet()
+      ..description = 'From the film night'
+      ..originalPageId = 'orig-page';
+    await pumpTable(tester, WordDetailMode.translation,
+        publisher: publisher, shown: shown);
+    await openSheet(tester);
+    expect(find.textContaining('its description and the example sentences'),
+        findsOneWidget);
+    await tapShareLink(tester);
+    expect(publisher.sentDescription, 'From the film night');
+  });
+
   testWidgets('photos off: the sets are still sent', (tester) async {
     final publisher = _FakePublisher();
     await pumpTable(tester, WordDetailMode.translation,
@@ -420,8 +436,8 @@ void main() {
     await pumpTable(tester, WordDetailMode.translation, shown: named);
     await openSheet(tester);
     expect(
-        find.text('The collection\'s name, "Speaking club 12", is visible to '
-            'anyone with the link.'),
+        find.text('The collection\'s name, "Speaking club 12", its description '
+            'and the example sentences are visible to anyone with the link.'),
         findsOneWidget);
     expect(find.text('Share file'), findsOneWidget);
     expect(find.text('Share link'), findsOneWidget);
@@ -654,6 +670,9 @@ class _FakePublisher extends CollectionPublishService {
   /// The title the last publish was given (collections-screen T24).
   String? sentTitle;
 
+  /// The description the last publish was given.
+  String? sentDescription;
+
   @override
   Future<PublishedCollection> publish(List<WordPair> pairs,
       {WordDetailMode detail = WordDetailMode.translation,
@@ -661,7 +680,11 @@ class _FakePublisher extends CollectionPublishService {
       String? publishedId,
       String? editToken,
       List<FilmDialogue> dialogues = const [],
-      String? title}) async {
+      String? title,
+      String? description,
+      List<String> originTags = const [],
+      List<String> topicTags = const []}) async {
+    sentDescription = description;
     sentSources = sources;
     sentTitle = title;
     sentDialogues = dialogues;

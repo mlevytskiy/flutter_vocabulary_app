@@ -33,7 +33,7 @@ void main() {
     test('names the collection in the warning sentence', () {
       expect(
         publicNameWarning('Speaking club 12'),
-        'The collection\'s name, "Speaking club 12", is visible to anyone with the link.',
+        'The collection\'s name, "Speaking club 12", its description and the example sentences are visible to anyone with the link.',
       );
     });
   });

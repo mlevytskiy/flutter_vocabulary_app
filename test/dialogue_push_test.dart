@@ -119,8 +119,8 @@ void main() {
     expect(jsonDecode(r.body), {
       'importId': 'imp-1',
       'entries': [
-        {'word': 'attic', 'translation': 'т-attic'},
-        {'word': 'dusty', 'translation': 'т-dusty'},
+        {'word': 'attic', 'translation': 'т-attic', 'rowId': 'r1'},
+        {'word': 'dusty', 'translation': 'т-dusty', 'rowId': 'r2'},
       ],
       'dialogues': [
         {'id': 'd1', 'lines': ['The attic.'], 'entries': [0]},
@@ -159,7 +159,7 @@ void main() {
     expect(jsonDecode(requests.single.body), {
       'importId': 'imp-1',
       'entries': [
-        {'word': 'dusty', 'translation': 'т-dusty'},
+        {'word': 'dusty', 'translation': 'т-dusty', 'rowId': 'r2'},
       ],
       'dialogues': [],
     });

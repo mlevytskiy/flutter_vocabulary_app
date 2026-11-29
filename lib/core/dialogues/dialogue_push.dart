@@ -11,6 +11,7 @@ import '../../features/words/words_notifier.dart';
 import '../models/film_dialogue.dart';
 import '../models/word_collection.dart';
 import '../providers.dart';
+import '../services/collection_publish_service.dart' show entryDetails;
 
 part 'dialogue_push.g.dart';
 
@@ -114,6 +115,7 @@ Map<String, dynamic>? appendBody(WordCollection collection, String importId) {
           'word': w.word.trim(),
           'translation': w.translation.trim(),
           if (w.definition.trim().isNotEmpty) 'definition': w.definition.trim(),
+          ...entryDetails(w),
         },
     ],
     'dialogues': [

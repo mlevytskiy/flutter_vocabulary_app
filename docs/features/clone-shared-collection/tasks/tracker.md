@@ -15,7 +15,7 @@
 | T08 | [Accept only this app's shared page links and take the page id](./t08-shared-page-link.md) | domain | Maksym | S | — | done |
 | T09 | [Read the shared page and its feed into a page snapshot](./t09-shared-page-client.md) | infra | Maksym | M | T08 | done |
 | T10 | [Make the clone in one transaction and fetch its pictures](./t10-clone-maker.md) | app | Maksym | M | T07, T09 | todo |
-| T11 | [Publish row ids and the new fields, and warn that they become public](./t11-publish-details-and-share-warning.md) | app | Maksym | S | — | todo |
+| T11 | [Publish row ids and the new fields, and warn that they become public](./t11-publish-details-and-share-warning.md) | app | Maksym | S | — | done |
 | T12 | [Diff the base, the page and the learner's words into change lines](./t12-clone-merge.md) | domain | Maksym | M | T09 | todo |
 | T13 | [Watch the current clone's original page about every 10 seconds](./t13-original-page-watcher.md) | app | Maksym | M | T07, T09, T10, T12 | todo |
 | T14 | [Hand links and scans to a pending scan, and open the app from page links](./t14-pending-scan-and-deep-links.md) | wiring | Maksym | M | T08 | todo |

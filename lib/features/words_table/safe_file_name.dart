@@ -11,6 +11,8 @@ String safeFileName(String name) {
   return safe.trim().isEmpty ? 'collection' : safe;
 }
 
-/// The share sheet's sentence warning that [name] is public (SCR-12).
+/// The share sheet's sentence warning that [name], the description and the
+/// example sentences are public (SCR-13, AC-26).
 String publicNameWarning(String name) =>
-    'The collection\'s name, "$name", is visible to anyone with the link.';
+    'The collection\'s name, "$name", its description and the example '
+    'sentences are visible to anyone with the link.';
