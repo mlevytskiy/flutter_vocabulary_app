@@ -1019,6 +1019,10 @@ class CollectionStore {
           ..order = existing.order
           ..binnedAt = existing.binnedAt
           ..binnedFromFolderId = existing.binnedFromFolderId
+          ..originalPageId = existing.originalPageId
+          ..originalPageRev = existing.originalPageRev
+          ..originalPageGoneAt = existing.originalPageGoneAt
+          ..originalPageBase = existing.originalPageBase
           ..keep = existing.keep || !s.isEmpty;
         s.id = await _isar.wordCollections.put(toWrite);
       });

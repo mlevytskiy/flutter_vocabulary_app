@@ -7,7 +7,7 @@ acs: ["AC-14", "AC-16", "AC-22"]
 files_hint: ["lib/core/models/word_collection.dart", "lib/core/models/word_collection.g.dart", "lib/core/services/collection_store.dart", "test/clone_collection_fields_test.dart"]
 owner: "Maksym"
 estimate: "S"
-status: "todo"
+status: "done"
 ---
 
 # T07 — Add the original-page fields to WordCollection and keep them on autosave

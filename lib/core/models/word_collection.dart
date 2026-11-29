@@ -126,6 +126,22 @@ class WordCollection {
   /// The folder it was deleted from, the restore target (AC-24).
   String? binnedFromFolderId;
 
+  // --- original page (clone-shared-collection, ADR-0004) ------------------
+  // Set only through `CollectionStore.update`; `put` keeps the stored ones.
+
+  /// The shared page this collection was cloned from; null on any other.
+  @Index()
+  String? originalPageId;
+
+  /// The page revision the clone last matched.
+  int? originalPageRev;
+
+  /// When the original page was found gone; null while it exists.
+  DateTime? originalPageGoneAt;
+
+  /// The page's rows as last taken, JSON, the base for the next change merge.
+  String? originalPageBase;
+
   /// True once made with New collection, renamed, moved, reordered or given
   /// a word (AC-19). Never set back to false.
   bool keep = false;

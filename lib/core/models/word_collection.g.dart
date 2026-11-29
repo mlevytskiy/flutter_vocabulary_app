@@ -107,50 +107,70 @@ const WordCollectionSchema = CollectionSchema(
       name: r'originTags',
       type: IsarType.stringList,
     ),
-    r'publishedId': PropertySchema(
+    r'originalPageBase': PropertySchema(
       id: 17,
+      name: r'originalPageBase',
+      type: IsarType.string,
+    ),
+    r'originalPageGoneAt': PropertySchema(
+      id: 18,
+      name: r'originalPageGoneAt',
+      type: IsarType.dateTime,
+    ),
+    r'originalPageId': PropertySchema(
+      id: 19,
+      name: r'originalPageId',
+      type: IsarType.string,
+    ),
+    r'originalPageRev': PropertySchema(
+      id: 20,
+      name: r'originalPageRev',
+      type: IsarType.long,
+    ),
+    r'publishedId': PropertySchema(
+      id: 21,
       name: r'publishedId',
       type: IsarType.string,
     ),
     r'results': PropertySchema(
-      id: 18,
+      id: 22,
       name: r'results',
       type: IsarType.objectList,
       target: r'WordResult',
     ),
     r'selectedGroupId': PropertySchema(
-      id: 19,
+      id: 23,
       name: r'selectedGroupId',
       type: IsarType.string,
     ),
     r'sessionId': PropertySchema(
-      id: 20,
+      id: 24,
       name: r'sessionId',
       type: IsarType.string,
     ),
     r'sources': PropertySchema(
-      id: 21,
+      id: 25,
       name: r'sources',
       type: IsarType.objectList,
       target: r'SourcePhoto',
     ),
     r'tags': PropertySchema(
-      id: 22,
+      id: 26,
       name: r'tags',
       type: IsarType.stringList,
     ),
     r'topicTags': PropertySchema(
-      id: 23,
+      id: 27,
       name: r'topicTags',
       type: IsarType.stringList,
     ),
     r'updatedAt': PropertySchema(
-      id: 24,
+      id: 28,
       name: r'updatedAt',
       type: IsarType.dateTime,
     ),
     r'words': PropertySchema(
-      id: 25,
+      id: 29,
       name: r'words',
       type: IsarType.objectList,
       target: r'WordPair',
@@ -198,6 +218,19 @@ const WordCollectionSchema = CollectionSchema(
           name: r'binnedAt',
           type: IndexType.value,
           caseSensitive: false,
+        )
+      ],
+    ),
+    r'originalPageId': IndexSchema(
+      id: -4409641174372919575,
+      name: r'originalPageId',
+      unique: false,
+      replace: false,
+      properties: [
+        IndexPropertySchema(
+          name: r'originalPageId',
+          type: IndexType.hash,
+          caseSensitive: true,
         )
       ],
     )
@@ -293,6 +326,18 @@ int _wordCollectionEstimateSize(
     }
   }
   {
+    final value = object.originalPageBase;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.originalPageId;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
     final value = object.publishedId;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
@@ -385,26 +430,30 @@ void _wordCollectionSerialize(
   writer.writeByte(offsets[14], object.nameKind.index);
   writer.writeLong(offsets[15], object.order);
   writer.writeStringList(offsets[16], object.originTags);
-  writer.writeString(offsets[17], object.publishedId);
+  writer.writeString(offsets[17], object.originalPageBase);
+  writer.writeDateTime(offsets[18], object.originalPageGoneAt);
+  writer.writeString(offsets[19], object.originalPageId);
+  writer.writeLong(offsets[20], object.originalPageRev);
+  writer.writeString(offsets[21], object.publishedId);
   writer.writeObjectList<WordResult>(
-    offsets[18],
+    offsets[22],
     allOffsets,
     WordResultSchema.serialize,
     object.results,
   );
-  writer.writeString(offsets[19], object.selectedGroupId);
-  writer.writeString(offsets[20], object.collectionId);
+  writer.writeString(offsets[23], object.selectedGroupId);
+  writer.writeString(offsets[24], object.collectionId);
   writer.writeObjectList<SessionSource>(
-    offsets[21],
+    offsets[25],
     allOffsets,
     SessionSourceSchema.serialize,
     object.sources,
   );
-  writer.writeStringList(offsets[22], object.tags);
-  writer.writeStringList(offsets[23], object.topicTags);
-  writer.writeDateTime(offsets[24], object.updatedAt);
+  writer.writeStringList(offsets[26], object.tags);
+  writer.writeStringList(offsets[27], object.topicTags);
+  writer.writeDateTime(offsets[28], object.updatedAt);
   writer.writeObjectList<WordPair>(
-    offsets[25],
+    offsets[29],
     allOffsets,
     WordPairSchema.serialize,
     object.words,
@@ -458,28 +507,32 @@ WordCollection _wordCollectionDeserialize(
           NameKind.undefined;
   object.order = reader.readLong(offsets[15]);
   object.originTags = reader.readStringList(offsets[16]) ?? [];
-  object.publishedId = reader.readStringOrNull(offsets[17]);
+  object.originalPageBase = reader.readStringOrNull(offsets[17]);
+  object.originalPageGoneAt = reader.readDateTimeOrNull(offsets[18]);
+  object.originalPageId = reader.readStringOrNull(offsets[19]);
+  object.originalPageRev = reader.readLongOrNull(offsets[20]);
+  object.publishedId = reader.readStringOrNull(offsets[21]);
   object.results = reader.readObjectList<WordResult>(
-        offsets[18],
+        offsets[22],
         WordResultSchema.deserialize,
         allOffsets,
         WordResult(),
       ) ??
       [];
-  object.selectedGroupId = reader.readStringOrNull(offsets[19]);
-  object.collectionId = reader.readString(offsets[20]);
+  object.selectedGroupId = reader.readStringOrNull(offsets[23]);
+  object.collectionId = reader.readString(offsets[24]);
   object.sources = reader.readObjectList<SessionSource>(
-        offsets[21],
+        offsets[25],
         SessionSourceSchema.deserialize,
         allOffsets,
         SessionSource(),
       ) ??
       [];
-  object.tags = reader.readStringList(offsets[22]) ?? [];
-  object.topicTags = reader.readStringList(offsets[23]) ?? [];
-  object.updatedAt = reader.readDateTime(offsets[24]);
+  object.tags = reader.readStringList(offsets[26]) ?? [];
+  object.topicTags = reader.readStringList(offsets[27]) ?? [];
+  object.updatedAt = reader.readDateTime(offsets[28]);
   object.words = reader.readObjectList<WordPair>(
-        offsets[25],
+        offsets[29],
         WordPairSchema.deserialize,
         allOffsets,
         WordPair(),
@@ -554,6 +607,14 @@ P _wordCollectionDeserializeProp<P>(
     case 17:
       return (reader.readStringOrNull(offset)) as P;
     case 18:
+      return (reader.readDateTimeOrNull(offset)) as P;
+    case 19:
+      return (reader.readStringOrNull(offset)) as P;
+    case 20:
+      return (reader.readLongOrNull(offset)) as P;
+    case 21:
+      return (reader.readStringOrNull(offset)) as P;
+    case 22:
       return (reader.readObjectList<WordResult>(
             offset,
             WordResultSchema.deserialize,
@@ -561,11 +622,11 @@ P _wordCollectionDeserializeProp<P>(
             WordResult(),
           ) ??
           []) as P;
-    case 19:
+    case 23:
       return (reader.readStringOrNull(offset)) as P;
-    case 20:
+    case 24:
       return (reader.readString(offset)) as P;
-    case 21:
+    case 25:
       return (reader.readObjectList<SessionSource>(
             offset,
             SessionSourceSchema.deserialize,
@@ -573,13 +634,13 @@ P _wordCollectionDeserializeProp<P>(
             SessionSource(),
           ) ??
           []) as P;
-    case 22:
+    case 26:
       return (reader.readStringList(offset) ?? []) as P;
-    case 23:
+    case 27:
       return (reader.readStringList(offset) ?? []) as P;
-    case 24:
+    case 28:
       return (reader.readDateTime(offset)) as P;
-    case 25:
+    case 29:
       return (reader.readObjectList<WordPair>(
             offset,
             WordPairSchema.deserialize,
@@ -995,6 +1056,73 @@ extension WordCollectionQueryWhere
         upper: [upperBinnedAt],
         includeUpper: includeUpper,
       ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterWhereClause>
+      originalPageIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'originalPageId',
+        value: [null],
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterWhereClause>
+      originalPageIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.between(
+        indexName: r'originalPageId',
+        lower: [null],
+        includeLower: false,
+        upper: [],
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterWhereClause>
+      originalPageIdEqualTo(String? originalPageId) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addWhereClause(IndexWhereClause.equalTo(
+        indexName: r'originalPageId',
+        value: [originalPageId],
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterWhereClause>
+      originalPageIdNotEqualTo(String? originalPageId) {
+    return QueryBuilder.apply(this, (query) {
+      if (query.whereSort == Sort.asc) {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'originalPageId',
+              lower: [],
+              upper: [originalPageId],
+              includeUpper: false,
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'originalPageId',
+              lower: [originalPageId],
+              includeLower: false,
+              upper: [],
+            ));
+      } else {
+        return query
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'originalPageId',
+              lower: [originalPageId],
+              includeLower: false,
+              upper: [],
+            ))
+            .addWhereClause(IndexWhereClause.between(
+              indexName: r'originalPageId',
+              lower: [],
+              upper: [originalPageId],
+              includeUpper: false,
+            ));
+      }
     });
   }
 }
@@ -2791,6 +2919,462 @@ extension WordCollectionQueryFilter
   }
 
   QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'originalPageBase',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'originalPageBase',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'originalPageBase',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'originalPageBase',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'originalPageBase',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'originalPageBase',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'originalPageBase',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'originalPageBase',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'originalPageBase',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'originalPageBase',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'originalPageBase',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageBaseIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'originalPageBase',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageGoneAtIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'originalPageGoneAt',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageGoneAtIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'originalPageGoneAt',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageGoneAtEqualTo(DateTime? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'originalPageGoneAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageGoneAtGreaterThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'originalPageGoneAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageGoneAtLessThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'originalPageGoneAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageGoneAtBetween(
+    DateTime? lower,
+    DateTime? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'originalPageGoneAt',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'originalPageId',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'originalPageId',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'originalPageId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'originalPageId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'originalPageId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'originalPageId',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'originalPageId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'originalPageId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'originalPageId',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'originalPageId',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'originalPageId',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageIdIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'originalPageId',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageRevIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'originalPageRev',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageRevIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'originalPageRev',
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageRevEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'originalPageRev',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageRevGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'originalPageRev',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageRevLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'originalPageRev',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
+      originalPageRevBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'originalPageRev',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterFilterCondition>
       publishedIdIsNull() {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(const FilterCondition.isNull(
@@ -4230,6 +4814,62 @@ extension WordCollectionQuerySortBy
   }
 
   QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageBase() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageBase', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageBaseDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageBase', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageGoneAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageGoneAt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageGoneAtDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageGoneAt', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageRev() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageRev', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      sortByOriginalPageRevDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageRev', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
       sortByPublishedId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'publishedId', Sort.asc);
@@ -4471,6 +5111,62 @@ extension WordCollectionQuerySortThenBy
   }
 
   QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageBase() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageBase', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageBaseDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageBase', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageGoneAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageGoneAt', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageGoneAtDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageGoneAt', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageId() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageId', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageIdDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageRev() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageRev', Sort.asc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
+      thenByOriginalPageRevDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'originalPageRev', Sort.desc);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QAfterSortBy>
       thenByPublishedId() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'publishedId', Sort.asc);
@@ -4620,6 +5316,36 @@ extension WordCollectionQueryWhereDistinct
       distinctByOriginTags() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'originTags');
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QDistinct>
+      distinctByOriginalPageBase({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'originalPageBase',
+          caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QDistinct>
+      distinctByOriginalPageGoneAt() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'originalPageGoneAt');
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QDistinct>
+      distinctByOriginalPageId({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'originalPageId',
+          caseSensitive: caseSensitive);
+    });
+  }
+
+  QueryBuilder<WordCollection, WordCollection, QDistinct>
+      distinctByOriginalPageRev() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'originalPageRev');
     });
   }
 
@@ -4782,6 +5508,34 @@ extension WordCollectionQueryProperty
       originTagsProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'originTags');
+    });
+  }
+
+  QueryBuilder<WordCollection, String?, QQueryOperations>
+      originalPageBaseProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'originalPageBase');
+    });
+  }
+
+  QueryBuilder<WordCollection, DateTime?, QQueryOperations>
+      originalPageGoneAtProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'originalPageGoneAt');
+    });
+  }
+
+  QueryBuilder<WordCollection, String?, QQueryOperations>
+      originalPageIdProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'originalPageId');
+    });
+  }
+
+  QueryBuilder<WordCollection, int?, QQueryOperations>
+      originalPageRevProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'originalPageRev');
     });
   }
 
