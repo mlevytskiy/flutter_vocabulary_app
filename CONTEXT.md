@@ -1,6 +1,6 @@
 ---
 status: Living
-updated_at: "2026-11-20"
+updated_at: "2026-11-29"
 ---
 
 # Domain Context — flutter_vocabulary_app
@@ -23,6 +23,8 @@ updated_at: "2026-11-20"
 - highlight — a word or phrase of up to 6 words the learner marked in a PDF before a PDF import; it is always kept in that import's list and is drawn only in the app, never written into the PDF. NOT the highlighter marks on a photographed page (the photo import reads those from the picture), NOT a highlighted row of a selected source in the photo panel.
 - web-page source — a page the learner imported words from by its link (words-from-link): named after the page, kept with its link on the phone only. A PDF reached through a link is a PDF source, not a web-page source. NOT a shared page (the collection's own public page).
 - table source — a link source made from a table (a Google Sheet or a CSV link) the learner imported words from (words-from-table): named after the sheet, kept with its link on the phone only, shown like a web-page source (link badge, opens in the browser). NOT the table itself (its rows became word rows), NOT a Quizlet set.
+- cloned collection — a collection the learner added to their own collections from a shared page they scanned (clone-shared-collection): a copy of what the page showed, with no learning progress, that remembers its original page. It is the learner's own: editing it never changes the page, and publishing it makes its own new shared page. NOT a published collection (the original page belongs to whoever published it), NOT a kept collection's republish.
+- original page — the shared page a cloned collection was copied from; while the cloned collection is the current collection and the app is open, the app watches it for changes and offers them, never applying them by itself. NOT the cloned collection's own shared page, if the learner publishes the clone.
 - translation — the Ukrainian equivalent of an English word in a word row. NOT definition (a definition explains the meaning in English).
 - word row — one line of a collection: an English word together with its details. NOT a table row in an export (the export is derived from word rows).
 - learning session — one run of Learn → Exercises over a set of words (all the collection's words, or one word group when split is on): exercise pages in word-ladder order, ending with the results screen. NOT a collection (formerly "session"), NOT a login session.
