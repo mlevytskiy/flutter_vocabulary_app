@@ -7,7 +7,7 @@ acs: ["AC-18", "AC-19", "AC-20", "AC-23"]
 files_hint: ["lib/core/clone/clone_merge.dart", "test/clone_merge_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T12 — Diff the base, the page and the learner's words into change lines
