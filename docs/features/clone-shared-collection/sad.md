@@ -344,22 +344,21 @@ ADR files live under `docs/features/clone-shared-collection/adr/NNNN-<title>.md`
 
 ## 11. Risks and technical debt
 
-<!-- 🎯 Why: ⭐ collects EVERYTHING that can break — not only the technical. Without §11 risks get
-     discussed at standups and lost; debt lives only in the head of whoever accepted it.
-     📋 Write: a risk/debt table — severity — mitigation — owner. Accepted debt in its own block.
-     📌 The first risk is often a product risk, not a technical one. That's normal. -->
-
-<!-- Severity literals: Low / Medium / High for regular risks; "Open question" for rows created by
-     a Save-as-OQ resolution during the Socratic walk (see references/socratic.md). -->
-
 | Risk / debt | Severity | Mitigation | Owner |
 |---|---|---|---|
-| <e.g. Worker lag may reach hours during a downstream outage> | Medium | <alert >10 min, on-call playbook, retry backoff> | <DevOps> |
-| <e.g. No event-schema versioning in v1> | Medium | <ADR-NNNN planned for v2, tolerate unknown fields> | <Backend> |
-| Open architectural decision: <decision-headline> | Open question | Resolve before <stage trigger or YYYY-MM-DD>; <inline rationale from the Save-as-OQ> | <owner> |
+| iOS Universal Links need a paid Apple team and the Associated Domains entitlement in every build; without it the camera opens Safari, not the app | Medium | the page's "Open in the app" through the `vocabapp` scheme covers it (AC-04); device check on a debug and a release build before release | Maksym |
+| Android App Links fail verification if a signing key's fingerprint is missing (a new debug machine, Play App Signing) and the camera opens the browser | Medium | all fingerprints in `wrangler.jsonc` vars; "Open in the app" as fallback; device check per build type | Maksym |
+| The links are tied to the `workers.dev` host; moving the Worker to another domain breaks App Links and every printed QR code | Low | keep the host; a later move needs both hosts in the verification files and the intent filters | Maksym |
+| A page published before this feature has Worker-made row ids; its first republish from the new app gives every word a new id, so a clone sees all words deleted and added once | Medium | see the open question below; until then, the Update list shows it and nothing is applied by itself | Maksym |
+| Open architectural decision: match by word text once when a republished page shares no row id with the clone's base | Open question | Resolve before `tasks`; it would keep progress across the one-time id change of old pages, but goes against clarify's "match by row identity, not text" rule | Maksym |
+| A republish still replaces every row, so each republish makes every clone read the whole page (about 30 KB for 100 words) and every open page reload | Low | republishes are rare (owner, 2026-11-29); a diffing republish (ADR-0003 option 2) stays possible later | Maksym |
+| The page base JSON can drift from the words if a write skips it | Medium | only `createClone` and `update` change the base, inside the same transaction as the words; parsing tests; a broken base is treated as "no base" (every page value offered, all lines unchecked) | Maksym |
+| `vocabapp://open/s/<id>` from a page when the app is not installed shows a browser error on iOS | Low | the button shows only on phone widths and says "Open in the app"; Android uses `intent://` with a browser fallback | Maksym |
+| A sentence from a private PDF, web page or subtitle becomes public when published | Low | the share sheet warning (AC-26) | Maksym |
 
 **Accepted debt (acceptable in v1, plan to fix later):**
-- <e.g. the entity is immutable / unversioned — OK for v1, may need audit versioning in v2>
+- The base keeps the whole page per clone in one JSON string (about 30 KB for 100 words); fine for the pair-session scale, worth a typed model if clones grow to thousands of words.
+- Changes of a set, photo or dialogue alone are not offered (spec assumptions ledger); only those linked to an added word come along.
 
 ## 12. Glossary
 
