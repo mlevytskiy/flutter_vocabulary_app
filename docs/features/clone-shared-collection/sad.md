@@ -15,27 +15,22 @@ target_surfaces: []  # filled in §4 — subset of: backend-service | web-fronte
 
 ## 1. Introduction and goals
 
-<!-- 🎯 Why: durable memory of «what + the three dominant qualities + who cares». A year from
-     now nobody recalls which three qualities were critical for this system.
-     📋 Write: 1 ¶ intent + 3 lines of top-3 quality goals + a stakeholders table.
-     ¶4 is the override slot — critic `Override` resolutions emit «Decision override: <headline>
-     — rationale: <reason>» bullets here so downstream skills see the deliberate choice. -->
-
-**Intent.** <One paragraph from spec §2 Goals — what we're building and for whom.>
+**Intent.** A learner scans a shared page's QR code, with the phone's camera or with the app's own scanner, and gets a **cloned collection**: a copy of everything the page shows, with no learning progress, filed in the root or in a folder they pick or make. The cloned collection remembers its **original page**. While it is the **current collection** and the app is in the foreground, the app checks that page about every 10 seconds and offers the page's changes, never applying them by itself. To make the copy complete, a publish now also carries the collection's description and tags and each word's example sentence and word origin, and the shared page shows them read-only. Every shared page, old ones included, shows a QR code with its own link.
 
 **Top-3 quality goals (1-liners; full scenarios in §10):**
 
-1. <e.g. "Availability under partial failure of a downstream module">
-2. <e.g. "Read performance for the dashboard under data-scale growth">
-3. <e.g. "Recoverability with <30 min RTO">
+1. **The learner's own edits and progress are never overwritten without asking.** A change from the page that meets a learner edit, deletion or study starts unchecked, and taking a change keeps the word's progress (spec AC-19, AC-20; KPI "Lost learner edits" = 0).
+2. **Watching costs almost nothing.** One small request every 10 s ± 2 s, ≤ 2 KB when nothing changed, and 0 checks in the background (spec §6).
+3. **Scan to words is quick.** ≤ 3 s p95 from scan to the sheet and ≤ 2 s p95 from Add to the words shown, for a page of 100 words (spec §6).
 
 **Stakeholders.**
 
 | Role | Interest | Sign-off owner? |
 |---|---|---|
-| <author role from glossary> | <feature usage> | No |
-| <consumer role from glossary> | <read usage> | No |
-| Tech Lead | SAD approval | Yes |
+| learner | scans a page, adds the cloned collection, takes the page's changes; publishes their own collection with its new fields | No |
+| partner | opens the shared page, sees the QR code and the new read-only fields, edits words as today | No |
+| Tech Lead (Maksym, owner) | SAD approval, supplies the signing fingerprints and the Apple team id | Yes |
+| Security Lead | light review of the new entry point (links and QR codes) per spec §6.1 | No |
 
 <!-- Decision overrides (¶4) — populated by the critic resolution loop, empty otherwise. -->
 
