@@ -113,7 +113,15 @@
 			"binding": "STORY_RUN",
 			"class_name": "StoryRunWorkflow"
 		}
-	]
+	],
+	// App links (clone-shared-collection ADR-0005): what /.well-known/assetlinks.json and
+	// /.well-known/apple-app-site-association serve. The values below are PLACEHOLDERS the owner
+	// replaces: the debug and release signing SHA-256 fingerprints (`./gradlew signingReport`),
+	// comma-separated, and the Apple team id (developer.apple.com > Membership).
+	"vars": {
+		"ANDROID_CERT_FINGERPRINTS": "REPLACE_WITH_DEBUG_SHA256_FINGERPRINT,REPLACE_WITH_RELEASE_SHA256_FINGERPRINT",
+		"APPLE_APP_ID": "REPLACE_WITH_APPLE_TEAM_ID.com.levytskiy.vocabularyapp"
+	},
 	// Secrets (ANTHROPIC_API_KEY, APP_SHARED_SECRET, MW_API_KEY) are NOT set here.
 	// Set them with `npx wrangler secret put <NAME>` (production) and in
 	// `.dev.vars` (local dev only, gitignored) — see README.md.

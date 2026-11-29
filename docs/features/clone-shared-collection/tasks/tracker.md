@@ -10,7 +10,7 @@
 | T03 | [Answer the change feed without a cursor with the whole page](./t03-worker-feed-full-read.md) | ports | Maksym | M | T01 | done |
 | T04 | [Draw the QR code on the shared page and open the large QR view](./t04-page-qr-code.md) | ui | Maksym | M | — | done |
 | T05 | [Show the description, tags, sentences and film origins on the shared page](./t05-page-read-only-details.md) | ui | Maksym | S | T01, T04 | done |
-| T06 | [Serve the app-link files and add "Open in the mobile app" to the page](./t06-app-links-and-open-in-app.md) | ports | Maksym | M | T04 | todo |
+| T06 | [Serve the app-link files and add "Open in the mobile app" to the page](./t06-app-links-and-open-in-app.md) | ports | Maksym | M | T04 | done |
 | T07 | [Add the original-page fields to WordCollection and keep them on autosave](./t07-original-page-fields.md) | domain | Maksym | S | — | todo |
 | T08 | [Accept only this app's shared page links and take the page id](./t08-shared-page-link.md) | domain | Maksym | S | — | todo |
 | T09 | [Read the shared page and its feed into a page snapshot](./t09-shared-page-client.md) | infra | Maksym | M | T08 | todo |

@@ -26,10 +26,17 @@ class Element {
   }
   append(...nodes) {
     for (const n of nodes) {
+      if (typeof n === "string") {
+        this.text = (this.text ?? "") + n;
+        continue;
+      }
       n.parentNode = this;
       this.children.push(n);
     }
     return this;
+  }
+  getAttribute(name) {
+    return this.attrs.get(name) ?? null;
   }
   matches(selector) {
     return selector.split(/(?=[.\[])/).every((part) => {
@@ -93,7 +100,10 @@ class Dialog extends Element {
 let focused = null;
 
 /** The QR parts of a page as page.ts renders them: header code, actions-row button, the dialog. */
-function loadPage() {
+function loadPage({ userAgent = "Mozilla/5.0 (iPhone)", visibility = "visible" } = {}) {
+  /** The timers the script sets: run one by hand with `timers[i].fn()`. */
+  const timers = [];
+  const assigned = [];
   const main = new Element("main", { "data-session": "SID", "data-rev": "1", "data-max-rows": "500" });
   const corner = new Element("button", { class: "qr-corner" }).append(new Element("svg", { class: "qr-code" }));
   const header = new Element("header", { class: "title" }).append(new Element("h1"), corner);
@@ -102,11 +112,14 @@ function loadPage() {
   const close = new Element("button", { "data-qr": "close" });
   const large = new Element("div", { class: "qr-large" }).append(new Element("svg", { class: "qr-code" }));
   const dialog = new Dialog({ class: "qr-dialog" }).append(new Element("div", { class: "dialog-bar" }).append(close), large);
-  main.append(header, actions, dialog);
+  const openApp = new Element("a", { class: "btn open-app", href: "vocabapp://open/s/SID", "data-intent": "intent://open/s/SID#Intent;scheme=vocabapp;end" });
+  actions.append(openApp);
+  const toasts = new Element("div", { class: "toasts" });
+  main.append(header, actions, dialog, toasts);
 
   const document = {
     documentElement: new Element("html"),
-    visibilityState: "visible",
+    visibilityState: visibility,
     activeElement: null,
     createElement: (tag) => new Element(tag),
     querySelector: (selector) => (selector === "main[data-session]" ? main : null),
@@ -114,10 +127,11 @@ function loadPage() {
   };
   const window = {
     matchMedia: () => ({ matches: false, addEventListener() {} }),
-    setTimeout: () => 0,
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
     clearTimeout() {},
     addEventListener() {},
-    location: { reload() {}, assign() {} },
+    navigator: { userAgent },
+    location: { reload() {}, assign: (url) => assigned.push(url) },
   };
   vm.runInContext(
     SCRIPT,
@@ -135,7 +149,7 @@ function loadPage() {
       fetch: async () => ({ ok: true, status: 200, json: async () => ({ rev: 1 }) }),
     })
   );
-  return { corner, button, dialog, close, large };
+  return { corner, button, dialog, close, large, openApp, toasts, timers, assigned };
 }
 
 test("the actions-row QR button opens the large QR view, and its close button closes it", () => {
@@ -164,4 +178,37 @@ test("a tap outside the code (on the backdrop) closes the view; a tap on the cod
   assert.equal(page.dialog.open, true, "a tap on the code keeps it open");
   page.dialog.click();
   assert.equal(page.dialog.open, false);
+});
+
+// clone-shared-collection AC-29 (SCR-01 no-app hint): "Open in the mobile app" opens the app; if the
+// page is still visible 1.5 s after the tap, the .toasts hint appears and nothing else changes.
+const HINT = "Open in the mobile app needs the app installed";
+
+test("a tap that leaves the page visible for 1.5 s shows the hint and changes nothing else", () => {
+  const page = loadPage();
+  const before = page.timers.length;
+  page.openApp.click();
+  const timer = page.timers.slice(before).find((t) => t.ms === 1500);
+  assert.ok(timer, "a 1.5 s timer is set by the tap");
+  assert.equal(page.toasts.children.length, 0, "no hint before the time is up");
+  timer.fn();
+  assert.equal(page.toasts.children.length, 1);
+  assert.equal(page.toasts.children[0].children[0].text, HINT);
+  assert.equal(page.dialog.open, false, "nothing else on the page changes");
+  assert.deepEqual(page.assigned, [], "iPhone: the link's own href opens the app, the script navigates nowhere");
+});
+
+test("a tap that took the learner away (page hidden after 1.5 s) shows no hint", () => {
+  const page = loadPage({ visibility: "hidden" });
+  const before = page.timers.length;
+  page.openApp.click();
+  page.timers.slice(before).find((t) => t.ms === 1500).fn();
+  assert.equal(page.toasts.children.length, 0);
+});
+
+test("on Android the tap opens the intent link (with the page as browser fallback) instead of the scheme", () => {
+  const page = loadPage({ userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8)" });
+  const event = page.openApp.click();
+  assert.equal(event.defaultPrevented, true);
+  assert.deepEqual(page.assigned, ["intent://open/s/SID#Intent;scheme=vocabapp;end"]);
 });

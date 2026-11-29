@@ -16,6 +16,7 @@ import {
 import { defineRoutes } from "./define";
 import { deleteExpiredSessions } from "./session/cleanup";
 import { assetRoutes } from "./session/assets";
+import { linkRoutes } from "./links";
 import { learnRoutes } from "./learn/routes";
 import { subtitleRoutes } from "./subtitles/routes";
 import { subtitleSearchRoutes } from "./subtitles/search";
@@ -172,6 +173,7 @@ const ROUTES: RouteDefinition[] = [
   ...changesRoutes,
   ...autofillRoutes,
   ...assetRoutes,
+  ...linkRoutes,
   ...subtitleRoutes,
   ...subtitleSearchRoutes,
   ...pdfRoutes,

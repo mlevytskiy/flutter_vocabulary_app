@@ -7,7 +7,7 @@ acs: ["AC-04", "AC-05", "AC-28", "AC-29"]
 files_hint: ["vocab-photo-api/src/links.ts", "vocab-photo-api/src/index.ts", "vocab-photo-api/wrangler.jsonc", "vocab-photo-api/src/session/page.ts", "vocab-photo-api/src/session/client/page.js", "vocab-photo-api/test/links.test.mjs"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T06 — Serve the app-link files and add "Open in the mobile app" to the page
@@ -35,3 +35,5 @@ Add `links.ts` with `/.well-known/assetlinks.json` (the package name plus every 
 ## Notes
 
 Owner supplies the debug and release fingerprints and the Apple team id (sad §11). Real camera-to-app opening is a device check, not a test.
+
+Built: `vocab-photo-api/wrangler.jsonc` `vars` holds PLACEHOLDERS the owner must replace before the links verify: `ANDROID_CERT_FINGERPRINTS` (debug and release SHA-256, comma-separated) and `APPLE_APP_ID` (`<team id>.com.levytskiy.vocabularyapp`). The Android package is the constant `ANDROID_PACKAGE` in `src/links.ts`. Feature tests: `vocab-photo-api/test/links.test.mjs`, `vocab-photo-api/test/page-client-qr.test.mjs` (hint tests added).

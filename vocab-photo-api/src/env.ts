@@ -40,6 +40,10 @@ export interface Env {
   OPENAI_API_KEY?: string;
   /** Overrides OpenAI's base URL; unset in production. The tests point it at a local stub. */
   OPENAI_API_URL?: string;
+  /** SHA-256 signing fingerprints (debug and release), comma-separated, for /.well-known/assetlinks.json (ADR-0005). */
+  ANDROID_CERT_FINGERPRINTS?: string;
+  /** `<Apple team id>.com.levytskiy.vocabularyapp`, for /.well-known/apple-app-site-association (ADR-0005). */
+  APPLE_APP_ID?: string;
   APP_SHARED_SECRET: string;
   RATE_LIMITER: { limit: (opts: { key: string }) => Promise<{ success: boolean }> };
   /** Page writes per IP: save cell, add row, delete row, define (good-looking-web, sad §8). */

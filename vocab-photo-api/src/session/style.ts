@@ -189,6 +189,7 @@ export const STYLE = `
   .qr-code { display: block; width: 100%; height: auto; }
   .qr-corner { margin-left: auto; align-self: center; flex: none; width: 56px; padding: 0; border: 0;
                background: none; cursor: zoom-in; line-height: 0; }
+  .open-app { display: none; text-decoration: none; }
   .qr-button { display: none; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
   .qr-dialog { width: min(92vw, 26rem); padding: 0; border: 0; border-radius: 8px; background: #fff; color: #1b1b1b; }
   .qr-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
@@ -256,6 +257,7 @@ export const STYLE = `
     /* The QR code moves from the title row into the actions row as a button (SCR-01, AC-02). */
     .qr-corner { display: none; }
     .qr-button { display: inline-block; }
+    .open-app { display: inline-block; }
     /* With dialogue pages the page is no longer one screen tall: they follow the table below it. */
     main.has-dialogues { height: auto; }
     .has-dialogues .layout, .has-dialogues .table-area { flex: 0 0 auto; }

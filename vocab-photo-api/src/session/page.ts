@@ -1,5 +1,6 @@
 import type { DialogueView } from "./dialogues";
 import { qrSvg } from "./qr";
+import { androidIntentLink, appLink } from "../links";
 import { STYLE } from "./style";
 import { MAX_ENTRIES, type StoredRow, type StoredSession, type StoredSource } from "./types";
 
@@ -289,6 +290,11 @@ function renderQrDialog(code: string): string {
 </dialog>`;
 }
 
+/** "Open in the mobile app" (phone width only, by CSS): the app's scheme link, and the Android intent link the script prefers. */
+function renderOpenInApp(sessionId: string, pageUrl: string): string {
+  return `<a class="btn open-app" href="${escapeHtml(appLink(sessionId))}" data-intent="${escapeHtml(androidIntentLink(sessionId, pageUrl))}">Open in the mobile app</a>`;
+}
+
 /**
  * The page. `pageUrl` is the page's own public link, which its QR code holds (ADR-0006): drawn
  * on every render, so a page published before the code existed shows it too (AC-03).
@@ -308,7 +314,7 @@ export function renderSessionPage(session: StoredSession, scriptPath: string, pa
   const body = `<main data-session="${escapeHtml(session.id)}" data-rev="${session.rev}" data-max-rows="${MAX_ENTRIES}"${classes.length > 0 ? ` class="${classes.join(" ")}"` : ""}>
 <header class="title${session.title === null ? "" : " named"}"><h1>${escapeHtml(name)}</h1><span class="meta-short">${words} · until ${escapeHtml(formatShortDate(session.expiresAt))}</span><button type="button" class="qr-corner" aria-label="Show the QR code large">${code}</button></header>
 ${renderPageDetails(session)}<p class="meta">${words} · published ${escapeHtml(formatDate(session.createdAt))} · available until ${escapeHtml(formatDate(session.expiresAt))}</p>
-<p class="actions"><a class="btn" href="/s/${encodeURIComponent(session.id)}/words.txt" download>Download for AnkiDroid</a><a class="btn learn" href="/s/${encodeURIComponent(session.id)}/learn">Learn</a>${renderPhotoButton(session)}<button type="button" class="btn qr-button" aria-label="Show the QR code">QR</button></p>
+<p class="actions"><a class="btn" href="/s/${encodeURIComponent(session.id)}/words.txt" download>Download for AnkiDroid</a><a class="btn learn" href="/s/${encodeURIComponent(session.id)}/learn">Learn</a>${renderPhotoButton(session)}<button type="button" class="btn qr-button" aria-label="Show the QR code">QR</button>${renderOpenInApp(session.id, pageUrl)}</p>
 <div class="layout">
 <div class="table-area">
 <div class="table-scroll">

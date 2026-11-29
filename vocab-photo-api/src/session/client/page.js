@@ -1682,6 +1682,28 @@ function wireDialog(dialog, button) {
   wireDialogGestures(dialog);
 }
 
+/** How long the page may stay visible after "Open in the mobile app" before the no-app hint shows. */
+const OPEN_APP_WAIT_MS = 1500;
+
+/**
+ * "Open in the mobile app" (clone-shared-collection SCR-01, AC-29). On Android the intent link
+ * opens the app or falls back to this page; elsewhere the link's own scheme href does. If the
+ * page is still visible 1.5 s after the tap, no app took over: the hint shows, nothing else changes.
+ * @param {HTMLElement} link
+ */
+function wireOpenInApp(link) {
+  link.addEventListener("click", (event) => {
+    const intent = link.getAttribute("data-intent");
+    if (intent && /Android/i.test(window.navigator.userAgent)) {
+      event.preventDefault();
+      window.location.assign(intent);
+    }
+    window.setTimeout(() => {
+      if (document.visibilityState === "visible") toast("Open in the mobile app needs the app installed", NOTICE_MS);
+    }, OPEN_APP_WAIT_MS);
+  });
+}
+
 /**
  * The large QR view (clone-shared-collection SCR-02, AC-01, AC-02): the header code (wide) and
  * the actions-row QR button (phone) open it; its × button, Escape or a tap outside close it. A
@@ -1938,6 +1960,9 @@ if (main) {
     const openers = /** @type {HTMLElement[]} */ (Array.from(main.querySelectorAll(".qr-corner, .qr-button")));
     wireQrDialog(qrDialog, openers);
   }
+
+  const openApp = main.querySelector(".open-app");
+  if (openApp instanceof HTMLElement) wireOpenInApp(openApp);
 
   if (tbody) {
     for (const tr of tbody.querySelectorAll("tr[data-row]")) adoptRow(/** @type {HTMLTableRowElement} */ (tr));
