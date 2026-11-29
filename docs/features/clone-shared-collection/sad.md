@@ -273,25 +273,16 @@ sequenceDiagram
 
 ## 7. Deployment view
 
-<!-- 🎯 Why: the TOPOLOGY DevOps must know without reading the deploy charts — how many replicas,
-     where the background worker lives, AT WHAT NUMBERS we scale.
-     📋 Write: 2–3 sentences on topology + monitoring + concrete threshold numbers.
-     📌 e.g. «500 authors → partition by quarter» (not «we'll think about scale later»).
-     🎯 N/A allowed for XS/S that reuses an existing deployment unit with no change.
-     Deployment-diagram scaffold → templates/deployment.md. -->
-
-<Topology in 2–3 sentences. Where it runs, replicas, scaling thresholds.>
+Nothing new is deployed beside the existing units. The Worker is redeployed with migration `0013_page_details.sql` applied to D1 first (columns only, all nullable, so old pages keep working, AC-03). The verification files are served by the same Worker on its `workers.dev` host: the Android SHA-256 fingerprints (debug and release, and the Play signing key if the app is ever published through Play) and the Apple app id (`<team id>.com.levytskiy.vocabularyapp`) sit in `wrangler.jsonc` vars, since they are public. The app ships in the same Android and iOS builds; Android gets a `VIEW` intent filter with `autoVerify` for `https://vocab-photo-api.vocabphotoapi.workers.dev/s/*` and one for the `vocabapp` scheme, and iOS gets `Runner.entitlements` with `applinks:vocab-photo-api.vocabphotoapi.workers.dev` and a `CFBundleURLTypes` entry for `vocabapp`, plus `NSCameraUsageDescription` and Android `CAMERA` for the scanner.
 
 **Monitoring:**
-- <Metrics — e.g. `<metric_name>`>
-- <Alerts — e.g. «worker lag > 10 min → page on-call»>
-- <Tracing — e.g. spans on the request boundary>
+- Worker `logEvent` lines for the full read (`page read full`) and the feed (existing), with the page id's first characters only, so the 5-minute device check of the check interval (spec §6) can count requests per page.
+- No alerting: a single-owner app; failures show in `wrangler tail` during device checks.
+- No tracing.
 
 **Scaling thresholds:**
-- <e.g. comfortable in one table up to N rows/year>
-- <e.g. partition by quarter above N rows/year>
-
-<!-- For XS/S with no deployment change: <!-- N/A: reuses existing deployment unit, no infra change --> -->
+- One clone polls one feed every 10 s: 360 requests an hour per learner in the foreground. The feed is a single indexed D1 batch; Cloudflare's free tier (100 000 Worker requests a day) covers about 270 learner-hours a day, far above the pair-session use in spec §7.
+- If clones ever exceed that, raise the interval for pages unchanged for a day; not needed in v1.
 
 ## 8. Crosscutting concepts
 
