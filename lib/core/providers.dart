@@ -1,5 +1,6 @@
 import 'dialogues/dialogue_push.dart' show DialoguePushService;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState;
 import 'package:image_picker/image_picker.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 
 import '../features/learn/entry/learn_presets.dart';
+import '../features/words/words_notifier.dart';
 import '../features/reminders/notification_scheduler.dart';
 import '../features/reminders/reminder_service.dart';
 import '../features/reminders/reminder_settings.dart';
@@ -17,6 +19,8 @@ import 'models/tag_library_entry.dart';
 import 'models/name_kind.dart';
 import 'models/word_collection.dart';
 import 'models/subtitle_import_options.dart';
+import 'clone/clone_maker.dart';
+import 'clone/original_page_watcher.dart';
 import 'clone/shared_page_client.dart';
 import 'link/link_fetcher.dart';
 import 'link/link_page_reader.dart';
@@ -79,6 +83,45 @@ SharedPageClient sharedPageClient(Ref ref) => SharedPageClient();
 
 @Riverpod(keepAlive: true)
 Future<CollectionStore> collectionStore(Ref ref) => CollectionStore.open();
+
+/// Checks the current clone's original page about every 10 s while the app is
+/// open (clone-shared-collection T13, ADR-0007). Read once at app start; its
+/// `notices` feed the notice host.
+@Riverpod(keepAlive: true)
+OriginalPageWatcher originalPageWatcher(Ref ref) {
+  Future<CollectionStore> store() => ref.read(collectionStoreProvider.future);
+  final watcher = OriginalPageWatcher(
+    client: ref.watch(sharedPageClientProvider),
+    readCurrent: () async {
+      final s = await store();
+      final id = await s.currentCollectionId();
+      return id == null ? null : s.byId(id);
+    },
+    update: (id, change) async => (await store()).update(id, change),
+    fetchPictures: (clone, missing) async => CloneMaker(
+      store: await store(),
+      client: ref.read(sharedPageClientProvider),
+      photos: ref.read(sourcePhotoStoreProvider),
+      pictures: ref.read(storyPictureStoreProvider),
+      runs: await ref.read(storyRunStoreProvider.future),
+    ).fetchMissing(clone, missing),
+  );
+  final lifecycle = AppLifecycleListener(
+    onStateChange: (state) =>
+        watcher.setResumed(state == AppLifecycleState.resumed),
+  );
+  ref.listen(wordsProvider, (previous, next) {
+    if (previous?.value?.collectionId != next.value?.collectionId) {
+      watcher.nudge();
+    }
+  });
+  ref.onDispose(() {
+    lifecycle.dispose();
+    watcher.dispose();
+  });
+  watcher.start();
+  return watcher;
+}
 
 /// The phone's notifications for the learning reminder (learning-reminders);
 /// tests swap in a fake.

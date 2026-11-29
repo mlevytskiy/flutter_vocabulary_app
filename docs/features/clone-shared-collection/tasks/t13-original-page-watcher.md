@@ -7,7 +7,7 @@ acs: ["AC-17", "AC-21", "AC-22", "AC-23", "AC-27"]
 files_hint: ["lib/core/clone/original_page_watcher.dart", "lib/core/providers.dart", "test/original_page_watcher_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T13 — Watch the current clone's original page about every 10 seconds

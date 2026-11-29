@@ -226,6 +226,61 @@ final class CollectionStoreProvider extends $FunctionalProvider<
 
 String _$collectionStoreHash() => r'734e53cb3306b24784379060398a3d74e2bac7c5';
 
+/// Checks the current clone's original page about every 10 s while the app is
+/// open (clone-shared-collection T13, ADR-0007). Read once at app start; its
+/// `notices` feed the notice host.
+
+@ProviderFor(originalPageWatcher)
+final originalPageWatcherProvider = OriginalPageWatcherProvider._();
+
+/// Checks the current clone's original page about every 10 s while the app is
+/// open (clone-shared-collection T13, ADR-0007). Read once at app start; its
+/// `notices` feed the notice host.
+
+final class OriginalPageWatcherProvider extends $FunctionalProvider<
+    OriginalPageWatcher,
+    OriginalPageWatcher,
+    OriginalPageWatcher> with $Provider<OriginalPageWatcher> {
+  /// Checks the current clone's original page about every 10 s while the app is
+  /// open (clone-shared-collection T13, ADR-0007). Read once at app start; its
+  /// `notices` feed the notice host.
+  OriginalPageWatcherProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'originalPageWatcherProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$originalPageWatcherHash();
+
+  @$internal
+  @override
+  $ProviderElement<OriginalPageWatcher> $createElement(
+          $ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  OriginalPageWatcher create(Ref ref) {
+    return originalPageWatcher(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(OriginalPageWatcher value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<OriginalPageWatcher>(value),
+    );
+  }
+}
+
+String _$originalPageWatcherHash() =>
+    r'afc2b1f35f9fe73e86ec58f704116e45b43641f5';
+
 /// The phone's notifications for the learning reminder (learning-reminders);
 /// tests swap in a fake.
 

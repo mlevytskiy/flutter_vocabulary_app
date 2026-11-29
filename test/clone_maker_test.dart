@@ -235,5 +235,27 @@ void main() {
       expect(OriginalPageState.tryParse(saved.originalPageBase)!.missingPictures,
           [const MissingPicture('scene', 'd-1')]);
     });
+
+    test('fetchMissing fetches the pictures that did not arrive (AC-27)', () async {
+      var up = false;
+      final m = maker((r) => (r.url.path.contains('/sources/') ||
+                  r.url.path.contains('/dialogues/')) &&
+              !up
+          ? http.Response('x', 500)
+          : allArrive(r));
+      final c = (await m.add('page-1', _page))!;
+      final saved = (await store.byId(c.collectionId))!;
+      final missing =
+          OriginalPageState.tryParse(saved.originalPageBase)!.missingPictures;
+      expect(missing, hasLength(2));
+      final still = await m.fetchMissing(saved, missing);
+      expect(still.still, hasLength(2));
+      up = true;
+      final done = await m.fetchMissing(saved, missing);
+      expect(done.still, isEmpty);
+      expect(done.sceneRuns.keys, ['d-1']);
+      final photo = saved.sources.firstWhere((s) => s.id == 'photo-1');
+      expect(await photos.read(photo), isNotNull);
+    });
   });
 }

@@ -17,7 +17,7 @@
 | T10 | [Make the clone in one transaction and fetch its pictures](./t10-clone-maker.md) | app | Maksym | M | T07, T09 | done |
 | T11 | [Publish row ids and the new fields, and warn that they become public](./t11-publish-details-and-share-warning.md) | app | Maksym | S | — | done |
 | T12 | [Diff the base, the page and the learner's words into change lines](./t12-clone-merge.md) | domain | Maksym | M | T09 | done |
-| T13 | [Watch the current clone's original page about every 10 seconds](./t13-original-page-watcher.md) | app | Maksym | M | T07, T09, T10, T12 | todo |
+| T13 | [Watch the current clone's original page about every 10 seconds](./t13-original-page-watcher.md) | app | Maksym | M | T07, T09, T10, T12 | done |
 | T14 | [Hand links and scans to a pending scan, and open the app from page links](./t14-pending-scan-and-deep-links.md) | wiring | Maksym | M | T08 | todo |
 | T15 | [Add "Scan QR code" to the menu and build the scanner page](./t15-scan-qr-screen.md) | ui | Maksym | M | T08, T14 | todo |
 | T16 | [Open a pending scan: "Opening shared list…" and "Already in your collections"](./t16-open-shared-list.md) | ui | Maksym | M | T07, T09, T14 | todo |

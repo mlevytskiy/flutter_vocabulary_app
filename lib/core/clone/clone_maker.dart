@@ -174,6 +174,36 @@ class CloneMaker {
     return clone;
   }
 
+  /// Fetches the pictures a clone still misses (AC-27): [still] are the ones
+  /// that did not arrive again, [sceneRuns] the scene runs now kept, by
+  /// dialogue id.
+  Future<({List<MissingPicture> still, Map<String, String> sceneRuns})>
+      fetchMissing(WordCollection clone, List<MissingPicture> missing) async {
+    final pageId = clone.originalPageId;
+    final still = <MissingPicture>[];
+    final sceneRuns = <String, String>{};
+    for (final m in missing) {
+      if (pageId == null) {
+        still.add(m);
+      } else if (m.kind == 'photo') {
+        final bytes = await _bytes(client.photoBytes(pageId, m.id));
+        final kept = bytes == null ? null : await photos.keepAs(m.id, bytes);
+        if (kept == null) still.add(m);
+      } else {
+        final bytes = await _bytes(client.scenePictureBytes(pageId, m.id));
+        final runId = bytes == null
+            ? null
+            : await _keepScene(clone.collectionId, m.id, bytes);
+        if (runId == null) {
+          still.add(m);
+        } else {
+          sceneRuns[m.id] = runId;
+        }
+      }
+    }
+    return (still: still, sceneRuns: sceneRuns);
+  }
+
   Future<Uint8List?> _bytes(Future<PageResult<Uint8List>> read) async {
     final r = await read;
     return r is Read<Uint8List> && r.value.isNotEmpty ? r.value : null;
