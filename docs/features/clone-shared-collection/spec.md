@@ -13,7 +13,7 @@ feature_size: "M"
 
 **Raw idea (owner, verbatim, 2026-11-29):** "I want to add posibility to add clone of collection to my collections from shared page. So shared page should have qr code. when I scan this QR code I want to have posibility to add this collection to my collections and pick folder for it if I want or create it in root folder."
 
-**Owner decisions (2026-11-29):** both ways of scanning, one QR code for both; copy everything the page has except what the publisher kept private (photos only when published), never learning progress; keep a link to the original page and check it every 10 seconds only while the cloned collection is the current collection and the app is open, then show a notice in the app; the QR code is approved as a visible change, on every shared page including old ones; the in-app scanner is reached from the main menu; QR placement variant D (wide screens: small QR always in the header corner; phone widths: a QR button in the actions row opening a large QR); size M, route standard; Update shows each change with a checkbox; a repeated scan offers "Open it" or "Add another copy".
+**Owner decisions (2026-11-29):** both ways of scanning, one QR code for both; copy everything the page has except what the publisher kept private (photos only when published), never learning progress; keep a link to the original page and check it every 10 seconds only while the cloned collection is the current collection and the app is open, then show a notice in the app; the QR code is approved as a visible change, on every shared page including old ones; the in-app scanner is reached from the main menu; QR placement variant D (wide screens: small QR always in the header corner; phone widths: a QR button in the actions row opening a large QR); size M, route standard; Update shows each change with a checkbox; a repeated scan offers "Open it" or "Add another copy". Clarify (2026-11-29): a dismissed notice means "remind me later"; taking a change keeps the word's learning progress; the notice is a snackbar on whatever screen is open; a published collection also carries its description, tags, each word's example sentence and word origin, and the page shows them; the QR link must open the app in every build (Android and iPhone, debug and release); no "Publish as my own page" on a gone page.
 
 ## 1. Context
 
@@ -21,9 +21,9 @@ Two learners meet (a speaking club, a lesson) and one of them publishes a collec
 
 Why now: the app is used in pairs, and the owner wants the other side of the table to end up with the same collection on their phone, filed where they want it, in a single scan.
 
-Committed approach: every shared page shows one QR code holding its own link. Scanning it, with the phone's camera or with a scanner inside the app, leads to an "Add to my collections" sheet. The sheet makes a **cloned collection**: a copy of everything the page shows (words, translations, definitions, name, Quizlet sets, film dialogues with their scene pictures, photos when the publisher included them), with no learning progress, filed in the root or in a folder the learner picks or makes. The cloned collection remembers its **original page**. While it is the current collection and the app is open, the app checks the page every 10 seconds and offers what changed; it never applies a change by itself.
+Committed approach: every shared page shows one QR code holding its own link. Scanning it, with the phone's camera or with a scanner inside the app, leads to an "Add to my collections" sheet. The sheet makes a **cloned collection**: a copy of everything the page shows (words with their translations, definitions, example sentences and word origins; the name, description and tags; Quizlet sets, film dialogues with their scene pictures, photos when the publisher included them), with no learning progress, filed in the root or in a folder the learner picks or makes. The cloned collection remembers its **original page**. While it is the current collection and the app is open, the app checks the page every 10 seconds and offers what changed; it never applies a change by itself.
 
-What the page holds is less than what the publisher's phone holds. Context sentences, word forms, own sentence translations, word origins, translation and definition options, the description, tags, word groups and all learning data stay on the publisher's phone. PDF, subtitle and web-page sources are never published. A cloned collection therefore starts with only what the page has, and the receiving phone's own background preparation fills in contexts and forms as it does for any imported word.
+Today the page holds less than the publisher's phone: only words, translations, definitions, the name and the published sources. This feature makes a publish also carry the collection's description and tags, and each word's example sentence (with its word form and the publisher's own sentence translation) and word origin (film name, season, episode, time). The page shows them read-only. Translation and definition options, word groups and all learning data stay on the publisher's phone. PDF, subtitle and web-page sources themselves are still never published. A sentence taken from them does become public once published, and the share sheet says so. A word whose example sentence is missing gets one from the receiving phone's own background preparation, as any imported word does.
 
 ## 2. Goals
 
@@ -33,7 +33,9 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 ## 3. Non-goals
 
-- **Copying learning progress or phone-only details** (boxes, statuses, results, review logs, contexts, forms, tags, description, groups): learning progress is personal, and the other details were never published.
+- **Copying learning progress or phone-only details** (boxes, statuses, results, review logs, word groups, translation and definition options): learning progress is personal, and the other details stay unpublished.
+- **Editing the new fields on the page**: partners see the description, tags, example sentences and word origins but edit only words, translations and definitions, as today.
+- **Sending the publisher's edits by themselves**: the publisher's app changes reach the page, and so the clones, when the publisher republishes (Share link), as today.
 - **Copying sources the publisher kept private** (photos not included, PDFs, subtitles, web pages): the publisher chose not to share them.
 - **Changing the original page from the clone**: the clone is the learner's own copy. Editing or publishing it never touches the original page.
 - **Watching in the background or with system notifications**: checks run only while the app is open and the cloned collection is current, to save battery and data.
@@ -89,6 +91,12 @@ What the page holds is less than what the publisher's phone holds. Context sente
 **I want** to be told when a scanned page is already in my collections
 **So that** I open the one I have, or add another copy on purpose
 
+### US-09: Publish the whole collection
+
+**As a** learner
+**I want** my published collection to carry its description, tags, example sentences and word origins, and the page to show them
+**So that** partners see them and learners who clone it get them
+
 ## 5. Acceptance criteria
 
 ### AC-01 (US-01) — happy path
@@ -111,9 +119,9 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 ### AC-04 (US-02) — happy path
 
-**Given** a learner with the app installed (Android; iPhone once the app's Apple team id is set, see §8)
+**Given** a learner with the app installed, on Android or iPhone, in a debug or a release build
 **When** they scan a shared page's QR code with the phone's camera and open the link
-**Then** the app opens, not the browser, and shows the "Add to my collections" sheet for that page
+**Then** the app opens and shows the "Add to my collections" sheet for that page; where the phone opens the page in the browser instead, the page offers "Open in the app", which does the same
 
 ### AC-05 (US-02) — cross-context
 
@@ -167,7 +175,7 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 **Given** a shared page with words (each with its translation and definition as the page shows them now, partners' edits included), Quizlet sets, film dialogues with scene pictures, and photos the publisher included
 **When** the learner adds it
-**Then** the cloned collection holds the same words in the page's order with the same translations and definitions, the sets with their names and links, the dialogues with their lines and pictures, and the photos linked to their words; a row with no word on the page is not copied
+**Then** the cloned collection holds the same words in the page's order with the same translations, definitions, example sentences (with word form and sentence translation) and word origins, the page's description and tags, the sets with their names and links, the dialogues with their lines and pictures, and the photos linked to their words; a row with no word on the page is not copied
 
 ### AC-14 (US-05) — domain invariant
 
@@ -195,45 +203,63 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 ### AC-18 (US-07) — happy path
 
-**Given** a cloned collection is current and words were added, changed or deleted, or the name changed, on its original page since the learner last took or dismissed changes
-**When** the next check finds them
-**Then** the app shows a notice in the app, saying how many words were added, changed and deleted (and that the name changed, when it did), with an Update button and a way to dismiss it; nothing in the clone changes yet
+**Given** a cloned collection is current and, on its original page, words were added or deleted, or a field of a word (word, translation, definition, example sentence, word origin) or of the collection (name, description, tags) changed, and the learner has not taken or declined that change yet
+**When** the next check finds a change the learner has not been told about
+**Then** the app shows a snackbar on whatever screen is open (after the learner leaves a running learning session), saying how many words were added, changed and deleted (and that the collection's details changed, when they did), with an Update button; nothing in the clone changes yet. Dismissing the snackbar means "remind me later": the changes stay waiting and are listed at the next Update
 
 ### AC-19 (US-07) — happy path
 
 **Given** the change notice
 **When** the learner taps Update
-**Then** they see each change on its own line with a checkbox, checked except the lines of AC-20: an added word with its translation, a changed word with the old and the new value of the field that changed, and a deleted word. Taking the checked changes applies only those to the clone, and the unchecked ones are not offered again unless the page changes them again
+**Then** they see each change on its own line with a checkbox, checked except the lines of AC-20: an added word with its translation, a changed word with the old and the new value of the field that changed, and a deleted word. Taking the checked changes applies only those to the clone and declines the unchecked ones, which are not offered again unless the page changes them again. A taken change keeps the word's learning progress; a taken added word lands after the word that comes before it on the page (at the end when there is none). A word moved on the page is not a change
 
 ### AC-20 (US-07) — domain invariant
 
-**Given** the learner changed or deleted a word in the clone that the page also changed
-**When** that change is listed after Update
-**Then** the line shows the learner's own value beside the page's value and starts unchecked, so the learner's value stays unless they check the line, because the app never overwrites the learner's edits without asking
+**Given** the learner edited or deleted a word in the clone, or studied it, and the page also changed or deleted it
+**When** the change is listed after Update
+**Then** the line starts unchecked, because the app never overwrites the learner's edits or progress without asking: a word the learner edited and the page changed shows both values; a word the learner edited or studied and the page deleted says so; a word the learner deleted and the page changed offers to bring it back; a word deleted on both sides is not listed, and words the learner added are never listed
 
 ### AC-21 (US-07) — error
 
-**Given** a cloned collection is current and its checks fail because the phone is offline
+**Given** a cloned collection is current and its checks fail for any reason other than the page being gone (no internet, the service busy or refusing too many checks)
 **When** checks keep failing
-**Then** the app shows no error and no notice, keeps checking at the same pace, and shows the changes once a check succeeds
+**Then** the app shows no error and no notice, keeps checking (waiting longer after a refusal for too many checks, then back to 10 seconds), and shows the changes once a check succeeds
 
 ### AC-22 (US-07) — cross-context
 
 **Given** a cloned collection whose original page has expired or been removed
-**When** a check finds the page gone
+**When** a check gets the answer that the page is gone (and no other failure counts as gone)
 **Then** the app tells the learner once that the original page is gone and their copy stays, stops checking that page for good, and the collection's details show the page as gone
 
 ### AC-23 (US-07) — happy path
 
-**Given** the learner dismissed the change notice
+**Given** the learner dismissed the change snackbar
 **When** later checks find no new change on the page
-**Then** the notice does not come back; it comes back only when the page changes again
+**Then** the snackbar does not come back; it comes back when the page changes again, and Update then lists the waiting changes and the new ones together
 
 ### AC-24 (US-08) — domain invariant
 
 **Given** a learner who already has a cloned collection of a page (outside the recycle bin), or who published that page from their own collection
 **When** they scan that page's QR code
-**Then** instead of the plain sheet they see "Already in your collections" (or "This is your own collection") with Open it and Add another copy; Open it makes that collection current, and Add another copy goes on to the sheet
+**Then** instead of the plain sheet they see "Already in your collections" (or "This is your own collection") with Open it and Add another copy; Open it makes that collection current (the most recently opened one when there are several copies), and Add another copy goes on to the sheet. A page is the same page whatever way its link is written; an own collection in the recycle bin does not count
+
+### AC-25 (US-09) — happy path
+
+**Given** a learner's collection with a description, tags, words with example sentences and words from a film
+**When** they publish it (or republish it)
+**Then** the shared page shows the description under the title, the tags, each word's example sentence under the word, and a film word's origin (film, season, episode, time), all read-only; a collection published before this feature shows none of them until republished
+
+### AC-26 (US-09) — cross-context
+
+**Given** a learner publishing a collection whose example sentences came from a PDF, web page or subtitles they never publish
+**When** they open the share sheet
+**Then** the sheet tells them that example sentences and the description become public with the link, as it already says of the name
+
+### AC-27 (US-05) — error
+
+**Given** a cloned collection whose photos or scene pictures did not all arrive when it was added
+**When** it is the current collection and the next checks run
+**Then** the missing pictures are fetched again on those checks, and until one arrives its place shows "Photo not available", as the photo panel does today
 
 ## 6. Non-functional requirements
 
@@ -253,6 +279,7 @@ What the page holds is less than what the publisher's phone holds. Context sente
 - **AuthZ/AuthN impact:** the QR code carries only the public link, which already gives read and edit rights to the page. A clone never receives the publisher's right to republish. A new entry point opens the app from a link: the app accepts only links of its own shared pages and ignores the rest.
 - **Abuse cases:**
   - Republish takeover: a clone never holds the publisher's republish right, so the original page can't be overwritten from a clone (AC-15).
+  - Private sentences made public: an example sentence from a PDF, web page or subtitles becomes public once published; the share sheet says so before publishing (AC-26).
   - Link exposure: anyone who sees the screen can scan the code. This is the same exposure as showing the link, which the share sheet already warns about.
   - Harmful text from partners: words edited on the page are shown in the app as plain text only, never as markup or links that run.
   - Malicious QR codes: a code holding any other link is refused in the scanner (AC-08), and a deep link to another address doesn't open the sheet.
@@ -268,14 +295,16 @@ What the page holds is less than what the publisher's phone holds. Context sente
 
 ## 8. Open questions
 
-- [ ] Camera-opens-the-app needs the app's signing details (Android release signing fingerprint, Apple developer team id) placed on the Worker's domain. Which builds must it work for: debug and release, or only release? Default now: both, Android first; iOS when a team id is set. — owner: Maksym, due: before sdd:design
-- [ ] Should a cloned collection whose original page is gone offer "Publish as my own page" in the notice? Default now: no; the learner can publish it as usual. — owner: Maksym, due: before sdd:tasks
+- [x] Which builds open the app from the camera? Resolved 2026-11-29: all of them, Android and iPhone, debug and release (AC-04); the page's "Open in the app" covers a phone that opens the browser. Design picks the mechanism; the owner supplies the signing fingerprints and the Apple team id. — owner: Maksym
+- [x] "Publish as my own page" on a gone page? Resolved 2026-11-29: no; the learner publishes the copy as usual. — owner: Maksym
+- [ ] The scope grew in clarify (the publish side and the page now carry and show four more fields). Re-classify size (M → L?) before design? Default now: stay M, standard route. — owner: Maksym, due: before sdd:design
 
 ## Assumptions ledger (easy depth: veto any in clarify)
 
 - After Add, the cloned collection becomes the current collection and its words are shown (AC-09), which also starts the checks.
-- A scan that reaches the app while a learning session is running shows the sheet after the learner leaves the session. The session is not interrupted.
+- A scan that reaches the app while a learning session is running shows the sheet after the learner leaves the session. The session is not interrupted; the change snackbar waits the same way.
+- Clarify (settled without asking, veto any): a clone's word is matched to its page row by the row's own identity on the page, not by its text or position, so editing a word's text is a change; only the page's answer "gone" ends checking; added words land after their page neighbour; pictures that did not arrive are fetched again on later checks (AC-27); with several copies, Open it opens the most recently opened one.
 - "Already in your collections" ignores clones in the recycle bin (AC-24).
 - Updating a clone never changes its name unless the learner keeps a "name changed" line checked. The name is listed like any other change and counts for the notice (AC-18).
 - A new folder made from the sheet is made in the root, not inside another folder (AC-10); deeper filing stays on the Collections screen.
-- The clone's sources (sets, photos, dialogue pictures) are listed as changes only when a word linked to them is added. Changes to a photo alone are out of scope.
+- The clone's sources (sets, photos, dialogue pictures) and film dialogues are listed as changes only when a word linked to them is added. A new or edited dialogue, set or photo alone is not offered.
