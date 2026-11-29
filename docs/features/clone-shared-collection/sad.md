@@ -118,49 +118,87 @@ Each tactical decision in later sections traces to one of these seeds. Tactical 
 
 ## 5. Building block view
 
-<!-- 🎯 Why: INTERNAL DECOMPOSITION — modules, containers, datastores. The static topology: who
-     may talk to whom. Without §5, §6 (the flows) has no vocabulary of participants.
-     📋 Write: 1 ¶ on the style (layered / hexagonal / clean / event-driven) + a folder tree + a
-     C4Container block.
-     📌 Draw ONE Container per declared `target_surface` (frontmatter): a fullstack
-     [backend-service, web-frontend] = a backend-API container + a web/SPA container; a
-     [backend-service, mobile-app] = the API + the mobile app. The Container(web, …) line below is
-     just one surface's container — swap/add per what was declared in §4. → _shared/surfaces.md
-     📌 e.g. «web app, content API, media worker, datastore, object store, CDN». -->
-
-<One paragraph: layered / hexagonal / clean / event-driven, and why.>
+The change extends existing modules. The app keeps its feature-folder layout: one new feature folder for the scan-and-clone flow, the merge logic as plain Dart next to it, the watcher and notice host in `core/`. The Worker gains one migration, a full-read mode on the existing change feed, app row ids kept on publish and republish, and two static verification routes. No new layer and no new style.
 
 **Internal decomposition:**
 
 ```
-<e.g. modules/<feature>/>
-├── domain/       <entities + sentinel errors>
-├── app/          <use cases / services>
-├── infra/        <repository + integration impl>
-├── ports/        <handlers, DTOs, error mapping>
-└── wiring        <self-wiring entry point>
+lib/
+├── features/clone/                     scan, open, add, update UI
+│   ├── scan_qr_screen.dart             SCR-05 scanner page (mobile_scanner, permission state)
+│   ├── open_shared_list_sheet.dart     SCR-06 opening / gone / offline
+│   ├── already_have_it_sheet.dart      SCR-07
+│   ├── add_clone_sheet.dart            SCR-08 name, word count, folder choice
+│   ├── clone_changes_screen.dart       SCR-12 Update list with checkboxes
+│   └── clone_changes_notifier.dart     @riverpod: lines, checks, Take changes
+├── core/clone/                         no widgets
+│   ├── shared_page_link.dart           parses and checks a page link → page id
+│   ├── shared_page_client.dart         full read, feed read, photo and picture bytes (http)
+│   ├── page_snapshot.dart              the page as read (plain Dart, from JSON)
+│   ├── clone_merge.dart                three-way diff: base × page × local → change lines
+│   ├── clone_maker.dart                snapshot → WordCollection (no progress) + photos
+│   ├── original_page_watcher.dart      keepAlive provider: timer, lifecycle, backoff
+│   ├── pending_scan.dart               provider: the page id a link or scan handed in
+│   └── app_notice_host.dart            listens to scan and notice providers, global snackbar
+├── core/services/collection_store.dart  + createClone(...) one-transaction action, update() for watcher writes
+├── core/models/word_collection.dart     + originalPageId, originalPageRev, originalPageNotifiedRev,
+│                                          originalPageGoneAt, originalPageBase (JSON)
+├── core/services/collection_publish_service.dart  + rowId, description, tags, context, origin in the payload
+└── router/routes.dart                   + ScanQrRoute, CloneChangesRoute(collectionId); /s/:id → pending scan
+
+vocab-photo-api/
+├── migrations/0013_page_details.sql     rows: context fields + origin; sessions: description, tags
+├── src/session/store.ts                 the phone's row ids on publish and republish (republish still replaces the rows)
+├── src/session/changes.ts               full read when no cursor; new fields in the full read
+├── src/session/page.ts                  QR (header corner / actions-row button), new read-only fields
+├── src/session/qr.ts                    vendored MIT QR encoder → SVG
+├── src/session/client/                  large QR view, Escape/close, "Open in the app"
+└── src/links.ts                         /.well-known/assetlinks.json, apple-app-site-association
 ```
 
-**C4 Container (L2):** <!-- syntax → references/c4-mermaid-syntax.md. Real names, no <placeholder> stubs. ONE Container per declared target_surface (frontmatter); the web container below is one example surface. -->
+Building-block decisions (inline unless an ADR is named):
+- **Page base stored as JSON on `WordCollection`** (ADR-0004): fields `originalPageId`, `originalPageRev`, `originalPageNotifiedRev`, `originalPageGoneAt`, `originalPageBase`. No new model.
+- **QR drawn in the Worker by a vendored encoder** (ADR-0006): `src/session/qr.ts`, an MIT-licensed encoder copied with its notice, inline SVG. No npm package. Old pages get the code because the page is rendered on every open (AC-03).
+- **One app-wide watcher and one notice host** (ADR-0007): a keepAlive provider watches the current collection and the app's lifecycle; a widget above the router shows the snackbar through a global `scaffoldMessengerKey` and opens waiting scans, holding both while a learning session runs.
+- **A link or a scan hands a page id to a provider, not to a screen route.** The `/s/:id` location only stores the id in `pendingScanProvider` and redirects to where the learner was (cold start: the Words screen); the notice host then shows SCR-06 over that screen. This keeps sheets out of routes and makes the camera path and the scanner path the same (ux-flows "One way in after a scan").
+- **Scanner package `mobile_scanner`, pinned to one exact version** (the package approved in `docs/approved-changes.md`). The way to the phone's settings when the camera is refused (AC-07) is a small `MethodChannel` in `MainActivity` and `AppDelegate`, not `permission_handler` (which would be a second package).
+- **`createClone` is a new one-transaction `CollectionStore` action.** It inserts the clone with its filing (root, a picked folder, or a folder made in the root), which the glossary's *filing* entry allows for the "Add to my collections" sheet. The watcher and Take changes write through `update(collectionId, change)`.
+
+**C4 Container (L2):**
 
 ```mermaid
 C4Container
-    title <feature> — Containers
+    title clone-shared-collection — Containers
 
-    Person(actor, "<Actor>")
+    Person(learner, "learner")
+    Person(partner, "partner")
 
-    Container_Boundary(app, "<Our system>") {
-        Container(web, "<Web/UI>", "<technology>", "<purpose>")
-        Container(api, "<API/handler>", "<technology>", "<purpose>")
-        ContainerDb(db, "<Datastore>", "<technology>", "<purpose>")
+    Container_Boundary(phone, "learner's phone") {
+        Container(app, "Vocabulary app", "Flutter, go_router, Riverpod", "scanner, add sheet, clone maker, page watcher, three-way merge, Update list, publish")
+        ContainerDb(isar, "Collection store", "Isar 3.4.1", "WordCollection with original page id, revision and base; photo files")
     }
 
-    System_Ext(ext, "<External>", "<purpose>")
+    Container_Boundary(cf, "Cloudflare") {
+        Container(api, "Worker API", "TypeScript Worker", "publish with row ids, change feed with full read, photos and pictures, link verification files")
+        Container(page, "Shared page", "HTML rendered by the Worker plus page script", "words table, QR code, read-only new fields, Open in the app")
+        ContainerDb(d1, "Shared page store", "D1", "sessions, rows with revisions, sources, dialogues")
+        ContainerDb(r2, "Picture store", "R2", "photos and scene pictures")
+    }
 
-    Rel(actor, web, "<interaction>", "<protocol>")
-    Rel(web, api, "<calls>")
-    Rel(api, db, "<reads/writes>", "<driver>")
-    Rel(api, ext, "<emits>", "<protocol>")
+    System_Ext(camera, "Phone camera app", "reads the QR code")
+    System_Ext(verify, "Android and iOS link verification", "checks app links")
+
+    Rel(partner, page, "views, shows QR, edits words", "HTTPS")
+    Rel(learner, camera, "scans the QR code")
+    Rel(camera, app, "opens the page link", "App Links / Universal Links")
+    Rel(page, app, "Open in the app", "vocabapp scheme")
+    Rel(learner, app, "scans in the app, adds, takes changes")
+    Rel(app, isar, "creates the clone, writes base and revision", "Isar")
+    Rel(app, api, "publishes, reads the page, polls the feed, fetches pictures", "JSON/HTTPS")
+    Rel(page, api, "polls the feed, sends edits", "JSON/HTTPS")
+    Rel(api, d1, "reads and writes pages", "D1")
+    Rel(api, r2, "reads pictures", "R2")
+    Rel(verify, api, "reads verification files", "HTTPS")
 ```
 
 ## 6. Runtime view
