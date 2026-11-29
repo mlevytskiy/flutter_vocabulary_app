@@ -81,11 +81,35 @@ function needsWord(row: StoredRow): boolean {
   return row.word.trim() === "";
 }
 
+/** "Friends · S2 E5 · 12:40": the parts a film origin has, in that order; "" when it has none. */
+function originText(origin: NonNullable<StoredRow["origin"]>): string {
+  const place = [origin.season !== null ? `S${origin.season}` : "", origin.episode !== null ? `E${origin.episode}` : ""]
+    .filter((part) => part !== "")
+    .join(" ");
+  return [origin.film, place, origin.time].filter((part) => part !== "").join(" · ");
+}
+
+/** The read-only lines under a word: its example sentence and a film word's origin (AC-25). Nothing when it has neither. */
+function renderWordDetails(row: StoredRow): string {
+  const origin = row.origin ? originText(row.origin) : "";
+  const sentence = row.context ? `<div class="sentence">${escapeHtml(row.context)}</div>` : "";
+  return sentence + (origin !== "" ? `<div class="origin">${escapeHtml(origin)}</div>` : "");
+}
+
+/** The description and tags under the title; nothing for a page without them (AC-25). */
+function renderPageDetails(session: StoredSession): string {
+  const description = session.description ? `<p class="description">${escapeHtml(session.description)}</p>\n` : "";
+  const tags = [...(session.tags?.origin ?? []), ...(session.tags?.topic ?? [])];
+  const list = tags.length > 0 ? `<ul class="tags">${tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join("")}</ul>\n` : "";
+  return description + list;
+}
+
 function renderCell(row: StoredRow, field: Field): string {
   const rev = field === "word" ? row.wordRev : field === "translation" ? row.translationRev : row.definitionRev;
   const mark =
     field === "word" ? `<p class="needs-word-mark">not in the download — needs a word</p>` : "";
-  return `<td class="c-${field}" data-field="${field}" data-rev="${rev}"><div class="v">${escapeHtml(row[field])}</div>${mark}</td>`;
+  const details = field === "word" ? renderWordDetails(row) : "";
+  return `<td class="c-${field}" data-field="${field}" data-rev="${rev}"><div class="v">${escapeHtml(row[field])}</div>${details}${mark}</td>`;
 }
 
 function renderRow(row: StoredRow): string {
@@ -107,6 +131,8 @@ const BLANK_ROW: StoredRow = {
   translationRev: 0,
   definition: "",
   definitionRev: 0,
+  context: null,
+  origin: null,
 };
 
 function renderBlankRow(): string {
@@ -281,7 +307,7 @@ export function renderSessionPage(session: StoredSession, scriptPath: string, pa
     .join("");
   const body = `<main data-session="${escapeHtml(session.id)}" data-rev="${session.rev}" data-max-rows="${MAX_ENTRIES}"${classes.length > 0 ? ` class="${classes.join(" ")}"` : ""}>
 <header class="title${session.title === null ? "" : " named"}"><h1>${escapeHtml(name)}</h1><span class="meta-short">${words} · until ${escapeHtml(formatShortDate(session.expiresAt))}</span><button type="button" class="qr-corner" aria-label="Show the QR code large">${code}</button></header>
-<p class="meta">${words} · published ${escapeHtml(formatDate(session.createdAt))} · available until ${escapeHtml(formatDate(session.expiresAt))}</p>
+${renderPageDetails(session)}<p class="meta">${words} · published ${escapeHtml(formatDate(session.createdAt))} · available until ${escapeHtml(formatDate(session.expiresAt))}</p>
 <p class="actions"><a class="btn" href="/s/${encodeURIComponent(session.id)}/words.txt" download>Download for AnkiDroid</a><a class="btn learn" href="/s/${encodeURIComponent(session.id)}/learn">Learn</a>${renderPhotoButton(session)}<button type="button" class="btn qr-button" aria-label="Show the QR code">QR</button></p>
 <div class="layout">
 <div class="table-area">

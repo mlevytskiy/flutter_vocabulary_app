@@ -268,6 +268,8 @@ interface SessionRecord {
   replaced_rev: number;
   detail: SessionDetail;
   title: string | null;
+  description: string | null;
+  tags_json: string | null;
 }
 
 interface RowRecord {
@@ -280,6 +282,8 @@ interface RowRecord {
   translation_rev: number;
   definition: string;
   definition_rev: number;
+  context: string | null;
+  origin_json: string | null;
 }
 
 interface SourceRecord {
@@ -294,14 +298,43 @@ interface SourceRecord {
   arrived_rev: number | null;
 }
 
+/** The page reads the stored JSON columns defensively: a value it cannot read is shown as absent. */
+function parseStoredTags(json: string | null): StoredSession["tags"] {
+  if (json === null) return null;
+  try {
+    const value = JSON.parse(json) as { origin?: unknown; topic?: unknown };
+    const strings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((t): t is string => typeof t === "string") : []);
+    return { origin: strings(value.origin), topic: strings(value.topic) };
+  } catch {
+    return null;
+  }
+}
+
+function parseStoredOrigin(json: string | null): StoredRow["origin"] {
+  if (json === null) return null;
+  try {
+    const value = JSON.parse(json) as Record<string, unknown>;
+    const num = (n: unknown): number | null => (typeof n === "number" ? n : null);
+    return {
+      film: typeof value.film === "string" ? value.film : "",
+      season: num(value.season),
+      episode: num(value.episode),
+      time: typeof value.time === "string" ? value.time : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** One batch, so the session, its rows and its slots are read at the same revision. */
 async function readSession(env: Env, sessionId: string): Promise<StoredSession | null> {
   const [sessions, rows, sources, dialogues, dialogueWords] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT id, created_at, expires_at, rev, replaced_rev, detail, title FROM sessions WHERE id = ?1`
+      `SELECT id, created_at, expires_at, rev, replaced_rev, detail, title, description, tags_json FROM sessions WHERE id = ?1`
     ).bind(sessionId),
     env.DB.prepare(
-      `SELECT id, position, source_id, word, word_rev, translation, translation_rev, definition, definition_rev
+      `SELECT id, position, source_id, word, word_rev, translation, translation_rev, definition, definition_rev,
+              context, origin_json
        FROM rows WHERE session_id = ?1 AND deleted_at_rev IS NULL ORDER BY position`
     ).bind(sessionId),
     env.DB.prepare(
@@ -327,6 +360,8 @@ async function readSession(env: Env, sessionId: string): Promise<StoredSession |
     replacedRev: session.replaced_rev,
     detail: session.detail,
     title: session.title,
+    description: session.description,
+    tags: parseStoredTags(session.tags_json),
     rows: (rows.results as RowRecord[]).map(
       (row): StoredRow => ({
         id: row.id,
@@ -338,6 +373,8 @@ async function readSession(env: Env, sessionId: string): Promise<StoredSession |
         translationRev: row.translation_rev,
         definition: row.definition,
         definitionRev: row.definition_rev,
+        context: row.context,
+        origin: parseStoredOrigin(row.origin_json),
       })
     ),
     sources: (sources.results as SourceRecord[]).map(

@@ -111,6 +111,10 @@ export interface StoredRow {
   translationRev: number;
   definition: string;
   definitionRev: number;
+  /** The example sentence, shown read-only under the word; null when not sent (AC-25). */
+  context: string | null;
+  /** A film word's origin, shown read-only under the word; null for other rows. */
+  origin: WordOrigin | null;
 }
 
 /**
@@ -143,6 +147,10 @@ export interface StoredSession {
   detail: SessionDetail;
   /** The collection's name as the page's title (collections-screen, ADR-0008); null shows "Vocabulary". */
   title: string | null;
+  /** The collection's description, shown under the title; null when not sent (AC-25). */
+  description: string | null;
+  /** The collection's tags, shown read-only (AC-25); null when not sent. */
+  tags: { origin: string[]; topic: string[] } | null;
   rows: StoredRow[];
   sources: StoredSource[];
   /** Film dialogues with at least one word still in the table, in phone order (empty without dialogues). */

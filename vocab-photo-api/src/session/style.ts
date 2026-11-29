@@ -27,6 +27,13 @@ export const STYLE = `
   .title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
   .meta-short { display: none; color: #666; font-size: 0.85rem; }
   .meta { color: #666; font-size: 0.9rem; margin: 0 0 16px; }
+  /* The description, tags, sentences and film origins a clone carries over (read-only, AC-25). */
+  .description { margin: 4px 0 8px; overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
+  .tags li { padding: 2px 10px; border-radius: 999px; background: #eee; font-size: 0.8rem; }
+  .sentence, .origin { max-width: var(--w-definition); overflow-wrap: anywhere; font-size: 0.85rem; color: #555; }
+  .sentence { margin: 4px 0 0; font-style: italic; }
+  .origin { margin: 2px 0 0; color: #777; }
   .actions { display: flex; align-items: center; gap: 16px; margin: 0 0 16px; }
   .btn { display: inline-block; padding: 10px 16px; border-radius: 6px; background: #2962ff;
          color: #fff; font-weight: 600; text-decoration: none; }
@@ -260,6 +267,8 @@ export const STYLE = `
     table { background: #1c1c1c; border-color: #333; }
     th { background: #262626; }
     th, td { border-color: #2e2e2e; }
+    .tags li { background: #2a2a2a; }
+    .sentence, .origin { color: #a8a8a8; }
     .meta, .meta-short, .n, .credit, .slide figcaption, .placeholder { color: #9a9a9a; }
     .slide img, .placeholder { border-color: #333; }
     .set-card { background: #1c1c1c; border-color: #333; }

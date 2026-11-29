@@ -7,7 +7,7 @@ acs: ["AC-25"]
 files_hint: ["vocab-photo-api/src/session/page.ts", "vocab-photo-api/src/session/style.ts", "vocab-photo-api/test/page-details.test.mjs"]
 owner: "Maksym"
 estimate: "S"
-status: "todo"
+status: "done"
 ---
 
 # T05 — Show the description, tags, sentences and film origins on the shared page
@@ -26,10 +26,10 @@ In `page.ts`: the description under the `h1`, then the tags, then under each wor
 
 ## Definition of Done
 
-- [ ] Worker test: a page with the new fields shows each of them in place; HTML in them is escaped
-- [ ] Worker test: a page without them shows none and no empty blocks
-- [ ] SCR-01 "with new fields" and "old page" states built as in [screens.md](../screens.md)
-- [ ] `flutter analyze` + `tool/worker_typecheck.sh` clean; `tool/test.sh -q changed` green (Worker files named per docs/testing.md)
+- [x] Worker test: a page with the new fields shows each of them in place; HTML in them is escaped
+- [x] Worker test: a page without them shows none and no empty blocks
+- [x] SCR-01 "with new fields" and "old page" states built as in [screens.md](../screens.md)
+- [x] `flutter analyze` + `tool/worker_typecheck.sh` clean; `tool/test.sh -q changed` green (Worker files named per docs/testing.md)
 
 ## Notes
 
