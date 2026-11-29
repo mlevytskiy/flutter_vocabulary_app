@@ -33,6 +33,7 @@ Future<LinkOpening<T>> showLinkOpeningDialog<T>(
   required Future<T> work,
   required VoidCallback onCancel,
   Widget? hidden,
+  String title = 'Opening link…',
 }) async {
   work.ignore();
   final outcome = await showDialog<LinkOpening<T>>(
@@ -40,14 +41,19 @@ Future<LinkOpening<T>> showLinkOpeningDialog<T>(
     barrierDismissible: false,
     useRootNavigator: true,
     builder: (context) =>
-        _LinkOpeningDialog<T>(work: work, onCancel: onCancel, hidden: hidden),
+        _LinkOpeningDialog<T>(
+            work: work, onCancel: onCancel, hidden: hidden, title: title),
   );
   return outcome ?? LinkOpenCancelled<T>();
 }
 
 class _LinkOpeningDialog<T> extends StatefulWidget {
   const _LinkOpeningDialog(
-      {required this.work, required this.onCancel, this.hidden});
+      {required this.work,
+      required this.onCancel,
+      this.hidden,
+      this.title = 'Opening link…'});
+  final String title;
   final Future<T> work;
   final VoidCallback onCancel;
   final Widget? hidden;
@@ -88,7 +94,7 @@ class _LinkOpeningDialogState<T> extends State<_LinkOpeningDialog<T>> {
         if (!didPop) _cancel();
       },
       child: AlertDialog(
-        title: const Text('Opening link…'),
+        title: Text(widget.title),
         content: widget.hidden == null
             ? const LinearProgressIndicator()
             : Stack(clipBehavior: Clip.none, children: [

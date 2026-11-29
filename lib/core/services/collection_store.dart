@@ -540,6 +540,25 @@ class CollectionStore {
 
   Future<void> close() => _isar.close();
 
+  /// The collections outside the bin that came from the shared page
+  /// [pageId] (its clones) or were published to it (the learner's own),
+  /// the most recently changed first (clone-shared-collection AC-24).
+  Future<List<WordCollection>> collectionsForPage(String pageId) async {
+    try {
+      final found = await _isar.wordCollections
+          .filter()
+          .binnedAtIsNull()
+          .and()
+          .group((q) =>
+              q.originalPageIdEqualTo(pageId).or().publishedIdEqualTo(pageId))
+          .findAll();
+      found.sort((a, b) => b.lastLocalModifiedAt.compareTo(a.lastLocalModifiedAt));
+      return found;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<WordCollection?> byId(String collectionId) async {
     try {
       final s = await _isar.wordCollections

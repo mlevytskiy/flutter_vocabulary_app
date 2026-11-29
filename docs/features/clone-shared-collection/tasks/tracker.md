@@ -20,7 +20,7 @@
 | T13 | [Watch the current clone's original page about every 10 seconds](./t13-original-page-watcher.md) | app | Maksym | M | T07, T09, T10, T12 | done |
 | T14 | [Hand links and scans to a pending scan, and open the app from page links](./t14-pending-scan-and-deep-links.md) | wiring | Maksym | M | T08 | done |
 | T15 | [Add "Scan QR code" to the menu and build the scanner page](./t15-scan-qr-screen.md) | ui | Maksym | M | T08, T14 | done |
-| T16 | [Open a pending scan: "Opening shared list…" and "Already in your collections"](./t16-open-shared-list.md) | ui | Maksym | M | T07, T09, T14 | todo |
+| T16 | [Open a pending scan: "Opening shared list…" and "Already in your collections"](./t16-open-shared-list.md) | ui | Maksym | M | T07, T09, T14 | done |
 | T17 | [Build the "Add to my collections" sheet with its folder choice](./t17-add-clone-sheet.md) | ui | Maksym | M | T10, T16 | todo |
 | T18 | [Show the change snackbar and the page-gone notice on any screen](./t18-change-snackbar.md) | ui | Maksym | S | T13, T16, T19 | todo |
 | T19 | [Build the Update list and Take changes](./t19-update-list.md) | ui | Maksym | M | T07, T12 | todo |

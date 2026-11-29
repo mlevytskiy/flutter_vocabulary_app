@@ -7,7 +7,7 @@ acs: ["AC-04", "AC-06", "AC-12", "AC-24", "AC-28"]
 files_hint: ["lib/core/clone/app_notice_host.dart", "lib/features/clone/open_shared_list_sheet.dart", "lib/features/clone/already_have_it_sheet.dart", "lib/app.dart", "lib/core/services/collection_store.dart", "test/open_shared_list_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T16 — Open a pending scan: "Opening shared list…" and "Already in your collections"

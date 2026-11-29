@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/clone/app_notice_host.dart';
 import 'core/clone/pending_scan.dart';
 import 'core/dialogues/dialogue_push.dart';
 import 'core/providers.dart';
@@ -56,8 +57,15 @@ class App extends ConsumerWidget {
       // on, so the test account is never mistaken for the real one
       // (new-user-trial, owner 2026-10-17).
       // Every phone lays out as the iPhone does (owner, 2026-10-19).
-      builder: (context, child) =>
-          LayoutScale(child: TrialFrame(child: child!)),
+      builder: (context, child) => LayoutScale(
+        child: AppNoticeHost(
+          navigatorKey: rootNavigatorKey,
+          routeChanges: appRouter.routerDelegate,
+          location: () => appRouter.routerDelegate.currentConfiguration.uri
+              .toString(),
+          child: TrialFrame(child: child!),
+        ),
+      ),
     );
   }
 }
