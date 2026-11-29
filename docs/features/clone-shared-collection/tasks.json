@@ -1,0 +1,414 @@
+{
+  "slug": "clone-shared-collection",
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "Promote the page-details migration as 0013",
+      "layer": "migration",
+      "deps": [],
+      "acs": [
+        "AC-13",
+        "AC-25"
+      ],
+      "dod": "The staged migration is promoted to `vocab-photo-api/migrations/0013_page_details.sql`; it applies on the local D1 and the down file reverts it cleanly; A Worker schema test asserts the new columns exist and are nullable; `tool/worker_typecheck.sh` clean",
+      "files_hint": [
+        "docs/features/clone-shared-collection/migrations/01_add_page_details.up.sql",
+        "docs/features/clone-shared-collection/migrations/01_add_page_details.down.sql",
+        "vocab-photo-api/migrations/0013_page_details.sql",
+        "vocab-photo-api/migrations/down/0013_page_details.sql",
+        "vocab-photo-api/test/session-title-schema.test.mjs"
+      ]
+    },
+    {
+      "id": "T02",
+      "title": "Keep the phone's row ids and store the new fields on publish, republish and append",
+      "layer": "ports",
+      "deps": [
+        "T01"
+      ],
+      "acs": [
+        "AC-13",
+        "AC-25"
+      ],
+      "dod": "Worker test: a publish with row ids stores them as the row ids; a missing, malformed or repeated id gets a random one; Worker test: a republish with the edit token keeps the phone's row ids and raises `replaced_rev`; an append keeps its entries' row ids; Worker test: description, tags, context, form, sentence translation and origin are stored; over-limit values are NULL; a 900 KB body is accepted; Existing `publish*.test.mjs` stay green; `tool/worker_typecheck.sh` clean",
+      "files_hint": [
+        "vocab-photo-api/src/session/store.ts",
+        "vocab-photo-api/src/session/handlers.ts",
+        "vocab-photo-api/src/session/types.ts",
+        "vocab-photo-api/test/publish-details.test.mjs"
+      ]
+    },
+    {
+      "id": "T03",
+      "title": "Answer the change feed without a cursor with the whole page",
+      "layer": "ports",
+      "deps": [
+        "T01"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-12",
+        "AC-13",
+        "AC-17"
+      ],
+      "dod": "Worker test: a full read returns every field of the contract's full-read schema in page order, wordless rows included as the page shows them; Worker test: an expired page answers 404 `gone`; a bad `since` keeps its existing 400; Worker test: the no-change delta answer is ≤ 2 KB (QG-2); Existing `changes*.test.mjs` stay green; `tool/worker_typecheck.sh` clean",
+      "files_hint": [
+        "vocab-photo-api/src/session/changes.ts",
+        "vocab-photo-api/test/changes-full-read.test.mjs"
+      ]
+    },
+    {
+      "id": "T04",
+      "title": "Draw the QR code on the shared page and open the large QR view",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03"
+      ],
+      "dod": "Worker test: a page stored without the new data (old page) renders the QR SVG and the actions-row QR button (AC-03, QG-5); Worker test: the encoder's output for a fixed link matches a reference matrix, and the SVG is the page's own `/s/<id>` link; Page-client test: the QR button and the header code open the dialog; close, Escape and a tap outside close it; SCR-01 default (phone, wide) and old-page states and SCR-02 open state built as in [screens.md](../screens.md); `tool/worker_typecheck.sh` clean",
+      "files_hint": [
+        "vocab-photo-api/src/session/qr.ts",
+        "vocab-photo-api/src/session/page.ts",
+        "vocab-photo-api/src/session/style.ts",
+        "vocab-photo-api/src/session/client/page.js",
+        "vocab-photo-api/src/session/client/page.d.ts",
+        "vocab-photo-api/test/page-qr.test.mjs"
+      ]
+    },
+    {
+      "id": "T05",
+      "title": "Show the description, tags, sentences and film origins on the shared page",
+      "layer": "ui",
+      "deps": [
+        "T01",
+        "T04"
+      ],
+      "acs": [
+        "AC-25"
+      ],
+      "dod": "Worker test: a page with the new fields shows each of them in place; HTML in them is escaped; Worker test: a page without them shows none and no empty blocks; SCR-01 \"with new fields\" and \"old page\" states built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "vocab-photo-api/src/session/page.ts",
+        "vocab-photo-api/src/session/style.ts",
+        "vocab-photo-api/test/page-details.test.mjs"
+      ]
+    },
+    {
+      "id": "T06",
+      "title": "Serve the app-link files and add \"Open in the mobile app\" to the page",
+      "layer": "ports",
+      "deps": [
+        "T04"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-05",
+        "AC-28",
+        "AC-29"
+      ],
+      "dod": "Worker test: both files are served as JSON with the configured package, fingerprints and app id, and `/s/*` paths; Worker test: the phone-width actions row has the button with the page's own id; the wide layout has none; Page-client test (fake timers): a tap that leaves the page visible for 1.5 s shows the hint and changes nothing else (AC-29); SCR-01 no-app hint state built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "vocab-photo-api/src/links.ts",
+        "vocab-photo-api/src/index.ts",
+        "vocab-photo-api/wrangler.jsonc",
+        "vocab-photo-api/src/session/page.ts",
+        "vocab-photo-api/src/session/client/page.js",
+        "vocab-photo-api/test/links.test.mjs"
+      ]
+    },
+    {
+      "id": "T07",
+      "title": "Add the original-page fields to WordCollection and keep them on autosave",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-14",
+        "AC-16",
+        "AC-22"
+      ],
+      "dod": "Store test: a `put` of a copy without the fields keeps the stored values; Store test: `update` sets and clears them; a lookup by `originalPageId` uses the index; `dart run build_runner build --delete-conflicting-outputs` and `flutter analyze` clean",
+      "files_hint": [
+        "lib/core/models/word_collection.dart",
+        "lib/core/models/word_collection.g.dart",
+        "lib/core/services/collection_store.dart",
+        "test/clone_collection_fields_test.dart"
+      ]
+    },
+    {
+      "id": "T08",
+      "title": "Accept only this app's shared page links and take the page id",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-04",
+        "AC-08",
+        "AC-24"
+      ],
+      "dod": "Unit test: every accepted form returns the same id; Unit test: another host, another path, an `http` look-alike host, an over-long or malformed id and plain text return null",
+      "files_hint": [
+        "lib/core/clone/shared_page_link.dart",
+        "test/shared_page_link_test.dart"
+      ]
+    },
+    {
+      "id": "T09",
+      "title": "Read the shared page and its feed into a page snapshot",
+      "layer": "infra",
+      "deps": [
+        "T08"
+      ],
+      "acs": [
+        "AC-12",
+        "AC-13",
+        "AC-21",
+        "AC-22"
+      ],
+      "dod": "MockClient test: a full-read fixture parses into a snapshot with every field, a null title included; MockClient test: 404 `gone` → Gone; another 404, 429, 500 and a socket error → Failed with the right kind; MockClient test: delta and `reload` answers parse; picture bytes are returned or Failed; Unit test: the base JSON round-trips; a broken one is \"no base\"",
+      "files_hint": [
+        "lib/core/clone/shared_page_client.dart",
+        "lib/core/clone/page_snapshot.dart",
+        "lib/core/providers.dart",
+        "test/shared_page_client_test.dart"
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "Make the clone in one transaction and fetch its pictures",
+      "layer": "app",
+      "deps": [
+        "T07",
+        "T09"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-10",
+        "AC-13",
+        "AC-14",
+        "AC-27"
+      ],
+      "dod": "Store test: from a snapshot fixture the clone holds every copied field in page order and no progress; Store test: filing in the root, a picked folder and a new root folder each happen in the one transaction; the clone is current; Test: an arrived picture is stored and linked; a failed one is listed as missing and shows `PhotoNotAvailable`",
+      "files_hint": [
+        "lib/core/clone/clone_maker.dart",
+        "lib/core/services/collection_store.dart",
+        "test/clone_maker_test.dart"
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "Publish row ids and the new fields, and warn that they become public",
+      "layer": "app",
+      "deps": [],
+      "acs": [
+        "AC-15",
+        "AC-25",
+        "AC-26"
+      ],
+      "dod": "MockClient test: the publish body matches the contract's `EntryDetails`, description and tags; append entries carry their row ids; Test: publishing a clone sends no publish id or edit token and stores the new page's id, leaving `originalPageId` unchanged (AC-15); Widget test: the share sheet's public line shows the new text (SCR-13 default)",
+      "files_hint": [
+        "lib/core/services/collection_publish_service.dart",
+        "lib/features/words_table/words_table_screen.dart",
+        "lib/features/words_table/safe_file_name.dart",
+        "test/collection_publish_service_test.dart",
+        "test/words_table_test.dart"
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "Diff the base, the page and the learner's words into change lines",
+      "layer": "domain",
+      "deps": [
+        "T09"
+      ],
+      "acs": [
+        "AC-18",
+        "AC-19",
+        "AC-20",
+        "AC-23"
+      ],
+      "dod": "Unit table test over every QG-1 case: edited/changed, edited/deleted, studied/deleted, deleted/changed, deleted/deleted, learner-added, moved; Unit test: `apply` keeps each word's box and rewrites `WordBox.word` when the text changes; unchecked lines move the base only; Unit test: a broken base offers every page value unchecked; the counts and new keys match the lines",
+      "files_hint": [
+        "lib/core/clone/clone_merge.dart",
+        "test/clone_merge_test.dart"
+      ]
+    },
+    {
+      "id": "T13",
+      "title": "Watch the current clone's original page about every 10 seconds",
+      "layer": "app",
+      "deps": [
+        "T07",
+        "T09",
+        "T10",
+        "T12"
+      ],
+      "acs": [
+        "AC-17",
+        "AC-21",
+        "AC-22",
+        "AC-23",
+        "AC-27"
+      ],
+      "dod": "Fake-clock test: checks counted while resumed (every 10 s), at once on resume and on becoming current, none paused, none with another collection current, binned or gone; Test: a 429 then 500 waits 30 s then 60 s, then back to 10 s after a success, with no notice; Test: delta and reload update the stored page and revision; gone marks once and stops; a missing picture arrives on a later check; Test: a second check with the same changes emits no notice; a new change does",
+      "files_hint": [
+        "lib/core/clone/original_page_watcher.dart",
+        "lib/core/providers.dart",
+        "test/original_page_watcher_test.dart"
+      ]
+    },
+    {
+      "id": "T14",
+      "title": "Hand links and scans to a pending scan, and open the app from page links",
+      "layer": "wiring",
+      "deps": [
+        "T08"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-05",
+        "AC-28"
+      ],
+      "dod": "Router test: `/s/<id>` and `vocabapp://open/s/<id>` set the pending id and land on the earlier screen (Words on a cold start); Router test: a link with a bad id or another path sets nothing; Manifest/plist carry the filters and the entitlement; `flutter analyze` clean",
+      "files_hint": [
+        "lib/core/clone/pending_scan.dart",
+        "lib/router/routes.dart",
+        "android/app/src/main/AndroidManifest.xml",
+        "ios/Runner/Info.plist",
+        "ios/Runner/Runner.entitlements",
+        "ios/Runner.xcodeproj/project.pbxproj",
+        "test/pending_scan_route_test.dart"
+      ]
+    },
+    {
+      "id": "T15",
+      "title": "Add \"Scan QR code\" to the menu and build the scanner page",
+      "layer": "ui",
+      "deps": [
+        "T08",
+        "T14"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-07",
+        "AC-08"
+      ],
+      "dod": "Widget test with a fake scan source: a shared link closes the page and sets the pending id; Widget test: a foreign code shows the banner, keeps the page and adds nothing; the next scan clears it; Widget test: a refused permission shows no camera, the message and Open settings, which calls the channel; Widget test: the drawer item opens `ScanQrRoute`; SCR-04 and SCR-05 states built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "pubspec.yaml",
+        "lib/features/clone/scan_qr_screen.dart",
+        "lib/features/app_menu/app_drawer.dart",
+        "lib/router/routes.dart",
+        "android/app/src/main/kotlin/com/unique/androidvocabularyapp/MainActivity.kt",
+        "ios/Runner/AppDelegate.swift",
+        "test/scan_qr_screen_test.dart"
+      ]
+    },
+    {
+      "id": "T16",
+      "title": "Open a pending scan: \"Opening shared list…\" and \"Already in your collections\"",
+      "layer": "ui",
+      "deps": [
+        "T07",
+        "T09",
+        "T14"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-06",
+        "AC-12",
+        "AC-24",
+        "AC-28"
+      ],
+      "dod": "Widget test: gone and offline show their dialogs and add nothing; Try again reads again; Widget test: a clone match and an own match show the right title; Open it makes the most recently changed copy current; a binned own collection does not count; Widget test: a scan during a learning session shows nothing until the session is left; SCR-06 and SCR-07 states built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "lib/core/clone/app_notice_host.dart",
+        "lib/features/clone/open_shared_list_sheet.dart",
+        "lib/features/clone/already_have_it_sheet.dart",
+        "lib/app.dart",
+        "lib/core/services/collection_store.dart",
+        "test/open_shared_list_test.dart"
+      ]
+    },
+    {
+      "id": "T17",
+      "title": "Build the \"Add to my collections\" sheet with its folder choice",
+      "layer": "ui",
+      "deps": [
+        "T10",
+        "T16"
+      ],
+      "acs": [
+        "AC-09",
+        "AC-10",
+        "AC-11",
+        "AC-13"
+      ],
+      "dod": "Widget test: the sheet shows the name or \"Vocabulary\", the word count and the root choice; Widget test: a picked folder and a new named folder file the clone there; a blank new name makes no folder and keeps the earlier choice; Widget test: Add shows the clone's words on the Words screen; Add is disabled while adding; SCR-08 states built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "lib/features/clone/add_clone_sheet.dart",
+        "lib/core/clone/app_notice_host.dart",
+        "test/add_clone_sheet_test.dart"
+      ]
+    },
+    {
+      "id": "T18",
+      "title": "Show the change snackbar and the page-gone notice on any screen",
+      "layer": "ui",
+      "deps": [
+        "T13",
+        "T16",
+        "T19"
+      ],
+      "acs": [
+        "AC-18",
+        "AC-22",
+        "AC-23"
+      ],
+      "dod": "Widget test: the counts text for several mixes, including details-only; Widget test: close dismisses it; it is not shown again until a new change line; Update opens the Update list; Widget test: gone shows once; a notice during a learning session shows after it; SCR-11 states built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "lib/core/clone/app_notice_host.dart",
+        "lib/app.dart",
+        "test/clone_notice_test.dart"
+      ]
+    },
+    {
+      "id": "T19",
+      "title": "Build the Update list and Take changes",
+      "layer": "ui",
+      "deps": [
+        "T07",
+        "T12"
+      ],
+      "acs": [
+        "AC-19",
+        "AC-20"
+      ],
+      "dod": "Widget test: lines are grouped with old → new values; conflict lines start unchecked with their reason; Store test: Take changes applies only checked lines, keeps the boxes (word text rewritten), and a declined line is not listed again until the page changes it; Widget test: the empty state, and the erased-clone path landing on Collections; SCR-12 states built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "lib/features/clone/clone_changes_screen.dart",
+        "lib/features/clone/clone_changes_notifier.dart",
+        "lib/router/routes.dart",
+        "lib/core/services/collection_store.dart",
+        "test/clone_changes_screen_test.dart"
+      ]
+    },
+    {
+      "id": "T20",
+      "title": "Show the original page in the collection details",
+      "layer": "ui",
+      "deps": [
+        "T07"
+      ],
+      "acs": [
+        "AC-16",
+        "AC-22"
+      ],
+      "dod": "Widget test: a clone shows the row and a tap launches the page link; Widget test: a gone clone shows \"The page is gone\" and does nothing on tap; another collection shows no row; SCR-10 states built as in [screens.md](../screens.md)",
+      "files_hint": [
+        "lib/features/collections/collection_details_sheet.dart",
+        "test/collection_details_sheet_test.dart"
+      ]
+    }
+  ]
+}
