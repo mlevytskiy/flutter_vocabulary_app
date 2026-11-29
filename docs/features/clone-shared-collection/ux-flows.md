@@ -14,18 +14,18 @@ updated_at: "2026-11-29"
 - **One way in after a scan:** the camera path and the scanner path both end in the same "Opening shared list…" step, and from there in the same branches: gone, offline, already have it, or the add sheet.
 - **Modality:** the scanner is a full page reached from the main menu. "Opening…", "Already in your collections" and the Add sheet open over the screen that was showing, like the other imports. The Update list is a full page because it can be long.
 - **The change snackbar** shows over whatever screen is open. During a learning session it waits until the learner leaves it, and so does a scan that arrives then.
-- **Design input (not decided here):** how the camera's link opens the app in every build, how "Open in the app" on the page reaches the app, and how the 10-second check pauses with the app's foreground state.
+- **Design input (not decided here):** how the camera's link opens the app in every build, how "Open in the mobile app" on the page reaches the app, and how the 10-second check pauses with the app's foreground state.
 
 ## Screen inventory
 
 | ID | Screen | Purpose | Entry | Exit |
 |---|---|---|---|---|
-| SCR-01 | Shared page | Words table. At phone width a QR button in the actions row; on a wide screen a small QR in the header. In a phone browser with the app installed, "Open in the app". Read-only description, tags, example sentences and word origins | link, QR scan without the app, SCR-11 link | SCR-02, app (SCR-06) |
+| SCR-01 | Shared page | Words table. At phone width a QR button in the actions row; on a wide screen a small QR in the header. At phone width an "Open in the mobile app" button next to the QR button (without the app: a hint that it needs the app). Read-only description, tags, example sentences and word origins | link, QR scan without the app, SCR-11 link | SCR-02, app (SCR-06) |
 | SCR-02 | Large QR view | The page's QR code, big enough to scan across a table; close | SCR-01 QR button / header QR | SCR-01 |
 | SCR-03 | Phone camera app (outside the app) | Reads the QR code and offers to open its link | the learner's camera | app (SCR-06) or SCR-01 in the browser |
 | SCR-04 | Main menu | "Scan QR code" item, beside Collections, Words, App settings and Learning progress | any app screen | SCR-05 |
 | SCR-05 | QR scanner page | Camera view. States: no camera permission (explain and open settings), "This QR code is not a shared word list" | SCR-04 | SCR-06, SCR-04/back |
-| SCR-06 | Opening shared list… | Progress while the page is read; "This word list is gone"; offline with Try again | SCR-03 link, SCR-05 scan, SCR-01 "Open in the app" | SCR-07, SCR-08, back |
+| SCR-06 | Opening shared list… | Progress while the page is read; "This word list is gone"; offline with Try again | SCR-03 link, SCR-05 scan, SCR-01 "Open in the mobile app" | SCR-07, SCR-08, back |
 | SCR-07 | Already in your collections | "Already in your collections" or "This is your own collection": Open it, Add another copy | SCR-06 | SCR-09, SCR-08 |
 | SCR-08 | Add to my collections sheet | Name, word count, folder choice (root by default), New folder (name needed), Add | SCR-06, SCR-07 Add another copy | SCR-09 |
 | SCR-09 | Words screen (main screen) | Shows the current collection; a cloned collection's words after Add or Open it | SCR-08 Add, SCR-07 Open it, app start | SCR-10, SCR-12, SCR-13 |
@@ -61,12 +61,15 @@ flowchart TD
     B -->|no| C[SCR-01 Shared page in the browser, as today]
     B -->|yes| D{Phone opens the app?}
     D -->|yes| E[SCR-06 Opening shared list]
-    D -->|no, opens the browser| F[SCR-01 Shared page with Open in the app]
-    F -->|tap Open in the app| E
+    D -->|no, opens the browser| F[SCR-01 Shared page with Open in the mobile app]
+    F -->|tap Open in the mobile app| E
+    H[SCR-01 Shared page in a phone browser] -->|tap Open in the mobile app next to QR| I{App installed?}
+    I -->|yes| E
+    I -->|no| J[SCR-01 stays, hint: needs the app installed]
     E --> G[Open-page branches, see flow US-04 and US-08]
 ```
 
-The learner points the phone's camera at the QR code and opens the link. Without the app the shared page opens in the browser, as today (AC-05). With the app, on Android or iPhone, debug or release, the app opens straight to "Opening shared list…". If the phone opens the browser anyway, the page offers "Open in the app", which leads to the same step (AC-04). From there the shared branches of flow US-04 and US-08 follow.
+The learner points the phone's camera at the QR code and opens the link. Without the app the shared page opens in the browser, as today (AC-05). With the app, on Android or iPhone, debug or release, the app opens straight to "Opening shared list…". If the phone opens the browser anyway, the page offers "Open in the mobile app", which leads to the same step (AC-04). A person who opens the page in the phone's browser can also tap "Open in the mobile app" next to the QR button: with the app it leads to the same step (AC-28); without it the page stays and says the button needs the app (AC-29). From there the shared branches of flow US-04 and US-08 follow.
 
 ### Flow: US-03 — Scan from inside the app
 
@@ -180,7 +183,7 @@ The learner opens the share sheet. It now says that the name, the description an
 | AC-01 | Flow US-01 → wide screen → SCR-02 | secondary case under the mobile-first posture |
 | AC-02 | Flow US-01 → phone width → QR button → SCR-02 | |
 | AC-03 | Flow US-01 → published before this feature | |
-| AC-04 | Flow US-02 → app installed → SCR-06, browser fallback Open in the app | |
+| AC-04 | Flow US-02 → app installed → SCR-06, browser fallback Open in the mobile app | |
 | AC-05 | Flow US-02 → not installed → SCR-01 | |
 | AC-06 | Flow US-03 → shared list → SCR-06 | |
 | AC-07 | Flow US-03 → camera not allowed | |
@@ -203,4 +206,6 @@ The learner opens the share sheet. It now says that the name, the description an
 | AC-24 | Flow US-04 and US-08 → SCR-07 | |
 | AC-25 | Flow US-09 → SCR-01 | |
 | AC-26 | Flow US-09 → SCR-13 | |
+| AC-28 | Flow US-02 → Open in the mobile app → SCR-06 | owner addition after design, 2026-11-29 |
+| AC-29 | Flow US-02 → Open in the mobile app without the app → hint on SCR-01 | |
 | AC-27 | Flow US-07 → fetch missing pictures | |

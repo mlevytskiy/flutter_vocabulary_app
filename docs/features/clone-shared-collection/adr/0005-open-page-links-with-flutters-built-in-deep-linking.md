@@ -15,7 +15,7 @@ ticket: "clone-shared-collection"
 
 ## Context
 
-The same QR code must open the app from the phone's camera on Android and iPhone, in debug and release builds, and open the page in the browser for someone without the app (AC-04, AC-05). Where the phone opens the browser anyway, the page offers "Open in the app". The app has no deep-link setup and no links package; new packages need approval.
+The same QR code must open the app from the phone's camera on Android and iPhone, in debug and release builds, and open the page in the browser for someone without the app (AC-04, AC-05). Where the phone opens the browser anyway, the page offers "Open in the mobile app". The app has no deep-link setup and no links package; new packages need approval.
 
 ## Decision drivers
 
@@ -25,14 +25,14 @@ The same QR code must open the app from the phone's camera on Android and iPhone
 
 ## Considered options
 
-1. **Flutter's built-in deep linking** — Android App Links (`VIEW` intent filter with `autoVerify` on `https://vocab-photo-api.vocabphotoapi.workers.dev/s/*`) and iOS Universal Links (`applinks:` entitlement), verified by `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` served by the Worker; plus the app's own scheme `vocabapp://open/s/<id>` for "Open in the app" (on Android through an `intent://` link with a browser fallback). go_router gets the location `/s/<id>`.
+1. **Flutter's built-in deep linking** — Android App Links (`VIEW` intent filter with `autoVerify` on `https://vocab-photo-api.vocabphotoapi.workers.dev/s/*`) and iOS Universal Links (`applinks:` entitlement), verified by `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` served by the Worker; plus the app's own scheme `vocabapp://open/s/<id>` for "Open in the mobile app" (on Android through an `intent://` link with a browser fallback). go_router gets the location `/s/<id>`.
 2. **The `app_links` package** — the same platform setup, with a stream of links outside the router.
 
 A custom scheme alone is excluded by AC-05: a `vocabapp://` QR code could not open the page in a browser for someone without the app.
 
 ## Decision outcome
 
-**Chosen:** option 1. It needs no package, the router already receives the links, and the https link in the QR code works with and without the app. The custom scheme is added only as the page's "Open in the app" button.
+**Chosen:** option 1. It needs no package, the router already receives the links, and the https link in the QR code works with and without the app. The custom scheme is added only as the page's "Open in the mobile app" button.
 
 ## Consequences
 

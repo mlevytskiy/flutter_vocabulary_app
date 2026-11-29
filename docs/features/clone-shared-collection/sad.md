@@ -76,7 +76,7 @@ Two learners sit at one table. One publishes a collection and shows its shared p
 | partner | Person | opens the shared page in a browser, sees the QR code, edits words, translations and definitions |
 | Phone camera app | System (external) | reads the QR code and hands its https link to the phone, which opens the app or the browser |
 | Android / iOS link verification | System (external) | fetches `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` from the Worker's domain to let the app open the page's links |
-| Browser | System (external) | shows the shared page; on a phone it offers "Open in the app" through the app's own link scheme |
+| Browser | System (external) | shows the shared page; on a phone it offers "Open in the mobile app" through the app's own link scheme |
 
 Trust boundary: everything the page returns (words edited by partners included) is untrusted text. The app shows it as plain text only and accepts only links of its own shared pages.
 
@@ -107,15 +107,15 @@ C4Context
 
 **Top strategic choices (the seeds for ADRs):**
 
-1. **Build across three surfaces: the app, the Worker API and the shared page** (ADR-0001). `target_surfaces: [mobile-app, backend-service, web-frontend]`. The app scans, clones, watches and merges; the Worker carries the new fields, keeps row ids and serves the link verification files; the page draws the QR code, the new read-only fields and "Open in the app". Reading the page's HTML from the app was the alternative and was rejected: it breaks with every page change and cannot carry row ids.
+1. **Build across three surfaces: the app, the Worker API and the shared page** (ADR-0001). `target_surfaces: [mobile-app, backend-service, web-frontend]`. The app scans, clones, watches and merges; the Worker carries the new fields, keeps row ids and serves the link verification files; the page draws the QR code, the new read-only fields and "Open in the mobile app". Reading the page's HTML from the app was the alternative and was rejected: it breaks with every page change and cannot carry row ids.
 2. **A word keeps one id from the publisher's phone to every clone** (ADR-0002). A publish sends each word's `WordPair.rowId`; the Worker stores it as the page row's id (a random one only when it is missing, malformed or repeated). A clone copies the page's row ids into its own `rowId`, so every later change is matched to its word by id (quality goal 1).
 3. **Watch with the change feed; read the whole page only when it was republished** (ADR-0003). The clone remembers the last revision it read and asks the existing feed for changes after it, which is about 60 bytes when nothing changed (quality goal 2). The publisher rarely changes a page after publishing, so this is the common case. A republish answers `reload`; the clone then reads the whole page once (the feed without a cursor) and diffs it by row id.
 4. **Three-way merge against a stored page base** (ADR-0004). The clone keeps, on `WordCollection`, the page as it was when copied or last updated (the base) and the page as last read. A change is "page value ≠ base"; a learner edit is "local value ≠ base". Lines where both hold start unchecked; declining a change moves the base to the page's value and leaves the learner's value alone. The snackbar comes back only for a change line whose key it has not shown yet, so a revision raised by a photo or an unchanged republish stays silent (AC-23).
-5. **Open links with Flutter's built-in deep linking** (ADR-0005). Android App Links and iOS Universal Links on `https://<worker host>/s/<id>`, verified by files the Worker serves; the page's "Open in the app" uses the app's own scheme `vocabapp://open/s/<id>`. No links package.
+5. **Open links with Flutter's built-in deep linking** (ADR-0005). Android App Links and iOS Universal Links on `https://<worker host>/s/<id>`, verified by files the Worker serves; the page's "Open in the mobile app" uses the app's own scheme `vocabapp://open/s/<id>`. No links package.
 
 **UI architecture per UI surface (inline: the alternatives are excluded by existing constraints).**
 - `mobile-app`: the existing cross-platform Flutter app; typed routes for the two new full pages (QR scanner page SCR-05, Update list SCR-12); the sheets (SCR-06, SCR-07, SCR-08) and the snackbar (SCR-11) are not routes, as `docs/architecture.md` rule 1 says. State in `@riverpod` notifiers.
-- `web-frontend`: the existing server-rendered shared page plus its page script. The QR code is drawn on the server as inline SVG (ADR-0006); the large QR view, Escape/close and "Open in the app" live in the page script.
+- `web-frontend`: the existing server-rendered shared page plus its page script. The QR code is drawn on the server as inline SVG (ADR-0006); the large QR view, Escape/close and "Open in the mobile app" live in the page script.
 
 Each tactical decision in later sections traces to one of these seeds. Tactical decisions that *contradict* a strategic choice are red flags — surface them in §11.
 
@@ -155,7 +155,7 @@ vocab-photo-api/
 ├── src/session/changes.ts               full read when no cursor; new fields in the full read
 ├── src/session/page.ts                  QR (header corner / actions-row button), new read-only fields
 ├── src/session/qr.ts                    vendored MIT QR encoder → SVG
-├── src/session/client/                  large QR view, Escape/close, "Open in the app"
+├── src/session/client/                  large QR view, Escape/close, "Open in the mobile app"
 └── src/links.ts                         /.well-known/assetlinks.json, apple-app-site-association
 ```
 
@@ -183,7 +183,7 @@ C4Container
 
     Container_Boundary(cf, "Cloudflare") {
         Container(api, "Worker API", "TypeScript Worker", "publish with row ids, change feed with full read, photos and pictures, link verification files")
-        Container(page, "Shared page", "HTML rendered by the Worker plus page script", "words table, QR code, read-only new fields, Open in the app")
+        Container(page, "Shared page", "HTML rendered by the Worker plus page script", "words table, QR code, read-only new fields, Open in the mobile app")
         ContainerDb(d1, "Shared page store", "D1", "sessions, rows with revisions, sources, dialogues")
         ContainerDb(r2, "Picture store", "R2", "photos and scene pictures")
     }
@@ -194,7 +194,7 @@ C4Container
     Rel(partner, page, "views, shows QR, edits words", "HTTPS")
     Rel(learner, camera, "scans the QR code")
     Rel(camera, app, "opens the page link", "App Links / Universal Links")
-    Rel(page, app, "Open in the app", "vocabapp scheme")
+    Rel(page, app, "Open in the mobile app", "vocabapp scheme")
     Rel(learner, app, "scans in the app, adds, takes changes")
     Rel(app, isar, "creates the clone, writes base and revision", "Isar")
     Rel(app, api, "publishes, reads the page, polls the feed, fetches pictures", "JSON/HTTPS")
@@ -307,7 +307,7 @@ sequenceDiagram
     Note over U,S: Postcondition: every unexpired page shows the same QR code, old pages included, with no republish
 ```
 
-### F2 — Scan in: camera link or in-app scanner (US-02, US-03: AC-04, AC-05, AC-06, AC-07, AC-08)
+### F2 — Scan in: camera link, Open in the mobile app, or in-app scanner (US-02, US-03: AC-04, AC-05, AC-06, AC-07, AC-08, AC-28, AC-29)
 
 ```mermaid
 sequenceDiagram
@@ -323,11 +323,18 @@ sequenceDiagram
         alt app installed and the link is verified for it
             X->>C: opens the app with the page link
         else app installed, phone opens the browser
-            X-->>U: shared page in the browser with Open in the app (SCR-01)
-            U->>X: taps Open in the app
+            X-->>U: shared page in the browser with Open in the mobile app (SCR-01)
+            U->>X: taps Open in the mobile app
             X->>C: opens the app through the app's own link scheme
         else app not installed
             X-->>U: shared page in the browser, as today
+        end
+    else Open in the mobile app on the page, phone width
+        U->>X: taps Open in the mobile app next to the QR button (SCR-01)
+        alt app installed
+            X->>C: opens the app through the app's own link scheme with this page's id
+        else app not installed
+            X-->>U: stays on the page, hint: the button needs the app installed
         end
     else in-app scanner path
         U->>UI: main menu, Scan QR code (SCR-04)
@@ -602,7 +609,7 @@ sequenceDiagram
     Note over U,P: Postcondition: a word keeps its row id on the page across republishes and appends
 ```
 
-**Coverage (use-case + AC).** US-01 → F1; US-02 → F2; US-03 → F2; US-04 → F3; US-05 → F4 (+ F6 picture retry); US-06 → F5; US-07 → F6, F7; US-08 → F3; US-09 → F8. AC-01, AC-02 → F1 width branches; AC-03 → F1 precondition (old page, same QR); AC-04 → F2 camera branches; AC-05 → F2 app not installed; AC-06 → F2 scanner happy path; AC-07 → F2 camera refused; AC-08 → F2 not a shared page link; AC-09 → F3 Add sheet + Add; AC-10 → F3 pick or make a folder; AC-11 → F3 blank folder name; AC-12 → F3 gone / no internet; AC-13 → F4 copy steps; AC-14 → F4 no progress; AC-15 → F5 publish; AC-16 → F5 details link; AC-17 → F6 check timing; AC-18 → F6 snackbar; AC-19 → F7 lines and Take changes; AC-20 → F7 unchecked conflict lines; AC-21 → F6 failed branch; AC-22 → F6 gone branch, F5 page gone; AC-23 → F6 told-about line keys and dismiss; AC-24 → F3 already have it; AC-25 → F8 page shows the fields; AC-26 → F8 share sheet warning; AC-27 → F4 missing, F6 picture retry. No AC is non-runtime.
+**Coverage (use-case + AC).** US-01 → F1; US-02 → F2; US-03 → F2; US-04 → F3; US-05 → F4 (+ F6 picture retry); US-06 → F5; US-07 → F6, F7; US-08 → F3; US-09 → F8. AC-01, AC-02 → F1 width branches; AC-03 → F1 precondition (old page, same QR); AC-04 → F2 camera branches; AC-05 → F2 app not installed; AC-06 → F2 scanner happy path; AC-07 → F2 camera refused; AC-08 → F2 not a shared page link; AC-09 → F3 Add sheet + Add; AC-10 → F3 pick or make a folder; AC-11 → F3 blank folder name; AC-12 → F3 gone / no internet; AC-13 → F4 copy steps; AC-14 → F4 no progress; AC-15 → F5 publish; AC-16 → F5 details link; AC-17 → F6 check timing; AC-18 → F6 snackbar; AC-19 → F7 lines and Take changes; AC-20 → F7 unchecked conflict lines; AC-21 → F6 failed branch; AC-22 → F6 gone branch, F5 page gone; AC-23 → F6 told-about line keys and dismiss; AC-24 → F3 already have it; AC-25 → F8 page shows the fields; AC-26 → F8 share sheet warning; AC-27 → F4 missing, F6 picture retry; AC-28 → F2 Open in the mobile app, app installed; AC-29 → F2 app not installed. No AC is non-runtime.
 
 **Flags for design / data-model (not decided here).**
 - The watcher's 10 s check is a client timer, drawn as sync with a backoff note; no idempotency key or dead-letter applies, as a failed check is simply repeated.
@@ -684,14 +691,14 @@ ADR files live under `docs/features/clone-shared-collection/adr/NNNN-<title>.md`
 
 | Risk / debt | Severity | Mitigation | Owner |
 |---|---|---|---|
-| iOS Universal Links need a paid Apple team and the Associated Domains entitlement in every build; without it the camera opens Safari, not the app | Medium | the page's "Open in the app" through the `vocabapp` scheme covers it (AC-04); device check on a debug and a release build before release | Maksym |
-| Android App Links fail verification if a signing key's fingerprint is missing (a new debug machine, Play App Signing) and the camera opens the browser | Medium | all fingerprints in `wrangler.jsonc` vars; "Open in the app" as fallback; device check per build type | Maksym |
+| iOS Universal Links need a paid Apple team and the Associated Domains entitlement in every build; without it the camera opens Safari, not the app | Medium | the page's "Open in the mobile app" through the `vocabapp` scheme covers it (AC-04); device check on a debug and a release build before release | Maksym |
+| Android App Links fail verification if a signing key's fingerprint is missing (a new debug machine, Play App Signing) and the camera opens the browser | Medium | all fingerprints in `wrangler.jsonc` vars; "Open in the mobile app" as fallback; device check per build type | Maksym |
 | The links are tied to the `workers.dev` host; moving the Worker to another domain breaks App Links and every printed QR code | Low | keep the host; a later move needs both hosts in the verification files and the intent filters | Maksym |
 | A page published before this feature has Worker-made row ids; its first republish from the new app gives every word a new id, so a clone sees all words deleted and added once | Medium | see the open question below; until then, the Update list shows it and nothing is applied by itself | Maksym |
 | Open architectural decision: match by word text once when a republished page shares no row id with the clone's base | Open question | Resolve before `tasks`; it would keep progress across the one-time id change of old pages, but goes against clarify's "match by row identity, not text" rule | Maksym |
 | A republish still replaces every row, so each republish makes every clone read the whole page (about 30 KB for 100 words) and every open page reload | Low | republishes are rare (owner, 2026-11-29); a diffing republish (ADR-0003 option 2) stays possible later | Maksym |
 | The page base JSON can drift from the words if a write skips it | Medium | only `createClone` and `update` change the base, inside the same transaction as the words; parsing tests; a broken base is treated as "no base" (every page value offered, all lines unchecked) | Maksym |
-| `vocabapp://open/s/<id>` from a page when the app is not installed shows a browser error on iOS | Low | the button shows only on phone widths and says "Open in the app"; Android uses `intent://` with a browser fallback | Maksym |
+| `vocabapp://open/s/<id>` from the page's "Open in the mobile app" button when the app is not installed may show a Safari error on iOS before the page's hint | Low | the button shows only at phone width, next to the QR button; if the page is still visible about 1.5 s after the tap, the page script shows "needs the app installed" (AC-29); Android uses `intent://` with the page itself as the browser fallback | Maksym |
 | The change feed and the full read have no per-address rate limit (§1 ¶4 override), so a script could flood them, as it already can today | Low | the app polls only every 10 s in the foreground with backoff on 429/5xx; add a read limit if `wrangler tail` ever shows abuse | Maksym |
 | A sentence from a private PDF, web page or subtitle becomes public when published | Low | the share sheet warning (AC-26) | Maksym |
 

@@ -13,7 +13,7 @@ feature_size: "M"
 
 **Raw idea (owner, verbatim, 2026-11-29):** "I want to add posibility to add clone of collection to my collections from shared page. So shared page should have qr code. when I scan this QR code I want to have posibility to add this collection to my collections and pick folder for it if I want or create it in root folder."
 
-**Owner decisions (2026-11-29):** both ways of scanning, one QR code for both; copy everything the page has except what the publisher kept private (photos only when published), never learning progress; keep a link to the original page and check it every 10 seconds only while the cloned collection is the current collection and the app is open, then show a notice in the app; the QR code is approved as a visible change, on every shared page including old ones; the in-app scanner is reached from the main menu; QR placement variant D (wide screens: small QR always in the header corner; phone widths: a QR button in the actions row opening a large QR); size M, route standard; Update shows each change with a checkbox; a repeated scan offers "Open it" or "Add another copy". Clarify (2026-11-29): a dismissed notice means "remind me later"; taking a change keeps the word's learning progress; the notice is a snackbar on whatever screen is open; a published collection also carries its description, tags, each word's example sentence and word origin, and the page shows them; the QR link must open the app in every build (Android and iPhone, debug and release); no "Publish as my own page" on a gone page.
+**Owner decisions (2026-11-29):** both ways of scanning, one QR code for both; copy everything the page has except what the publisher kept private (photos only when published), never learning progress; keep a link to the original page and check it every 10 seconds only while the cloned collection is the current collection and the app is open, then show a notice in the app; the QR code is approved as a visible change, on every shared page including old ones; at phone width an "Open in the mobile app" button sits next to the QR button and does what scanning the code on that phone does (owner, 2026-11-29, after design); the in-app scanner is reached from the main menu; QR placement variant D (wide screens: small QR always in the header corner; phone widths: a QR button in the actions row opening a large QR); size M, route standard; Update shows each change with a checkbox; a repeated scan offers "Open it" or "Add another copy". Clarify (2026-11-29): a dismissed notice means "remind me later"; taking a change keeps the word's learning progress; the notice is a snackbar on whatever screen is open; a published collection also carries its description, tags, each word's example sentence and word origin, and the page shows them; the QR link must open the app in every build (Android and iPhone, debug and release); no "Publish as my own page" on a gone page.
 
 ## 1. Context
 
@@ -121,7 +121,19 @@ Today the page holds less than the publisher's phone: only words, translations, 
 
 **Given** a learner with the app installed, on Android or iPhone, in a debug or a release build
 **When** they scan a shared page's QR code with the phone's camera and open the link
-**Then** the app opens and shows the "Add to my collections" sheet for that page; where the phone opens the page in the browser instead, the page offers "Open in the app", which does the same
+**Then** the app opens and shows the "Add to my collections" sheet for that page; where the phone opens the page in the browser instead, the page offers "Open in the mobile app", which does the same
+
+### AC-28 (US-02) — happy path
+
+**Given** a shared page opened in a phone's browser (phone width)
+**When** the page has loaded
+**Then** the actions row shows an "Open in the mobile app" button next to the QR button; tapping it opens the app on that phone with the page's own link and leads to the same "Add to my collections" sheet (or "Already in your collections") as scanning the QR code with that phone
+
+### AC-29 (US-02) — error
+
+**Given** a phone without the app installed
+**When** the person taps "Open in the mobile app"
+**Then** they stay on the shared page, which tells them the button needs the app installed; nothing else changes on the page
 
 ### AC-05 (US-02) — cross-context
 
@@ -295,7 +307,7 @@ Today the page holds less than the publisher's phone: only words, translations, 
 
 ## 8. Open questions
 
-- [x] Which builds open the app from the camera? Resolved 2026-11-29: all of them, Android and iPhone, debug and release (AC-04); the page's "Open in the app" covers a phone that opens the browser. Design picks the mechanism; the owner supplies the signing fingerprints and the Apple team id. — owner: Maksym
+- [x] Which builds open the app from the camera? Resolved 2026-11-29: all of them, Android and iPhone, debug and release (AC-04); the page's "Open in the mobile app" covers a phone that opens the browser. Design picks the mechanism; the owner supplies the signing fingerprints and the Apple team id. — owner: Maksym
 - [x] "Publish as my own page" on a gone page? Resolved 2026-11-29: no; the learner publishes the copy as usual. — owner: Maksym
 - [x] The scope grew in clarify (the publish side and the page now carry and show four more fields). Re-classify size (M → L?) before design? Resolved 2026-11-29 in design: stay M, standard route (sad §1 ¶4). — owner: Maksym
 
