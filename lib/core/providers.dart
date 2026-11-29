@@ -17,6 +17,7 @@ import 'models/tag_library_entry.dart';
 import 'models/name_kind.dart';
 import 'models/word_collection.dart';
 import 'models/subtitle_import_options.dart';
+import 'clone/shared_page_client.dart';
 import 'link/link_fetcher.dart';
 import 'link/link_page_reader.dart';
 import 'pdf/pdf_default_rules.dart';
@@ -70,6 +71,11 @@ PhotoScaler photoScaler(Ref ref) => PhotoScaler.instance; // singleton stays for
 /// a provider so widget tests can swap in a fake picker.
 @riverpod
 ImagePicker imagePicker(Ref ref) => ImagePicker();
+
+/// Reads a shared page, its feed and pictures (clone-shared-collection);
+/// tests swap in a client with a MockClient.
+@Riverpod(keepAlive: true)
+SharedPageClient sharedPageClient(Ref ref) => SharedPageClient();
 
 @Riverpod(keepAlive: true)
 Future<CollectionStore> collectionStore(Ref ref) => CollectionStore.open();

@@ -13,7 +13,7 @@
 | T06 | [Serve the app-link files and add "Open in the mobile app" to the page](./t06-app-links-and-open-in-app.md) | ports | Maksym | M | T04 | done |
 | T07 | [Add the original-page fields to WordCollection and keep them on autosave](./t07-original-page-fields.md) | domain | Maksym | S | — | done |
 | T08 | [Accept only this app's shared page links and take the page id](./t08-shared-page-link.md) | domain | Maksym | S | — | done |
-| T09 | [Read the shared page and its feed into a page snapshot](./t09-shared-page-client.md) | infra | Maksym | M | T08 | todo |
+| T09 | [Read the shared page and its feed into a page snapshot](./t09-shared-page-client.md) | infra | Maksym | M | T08 | done |
 | T10 | [Make the clone in one transaction and fetch its pictures](./t10-clone-maker.md) | app | Maksym | M | T07, T09 | todo |
 | T11 | [Publish row ids and the new fields, and warn that they become public](./t11-publish-details-and-share-warning.md) | app | Maksym | S | — | todo |
 | T12 | [Diff the base, the page and the learner's words into change lines](./t12-clone-merge.md) | domain | Maksym | M | T09 | todo |

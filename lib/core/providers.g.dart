@@ -142,6 +142,56 @@ final class ImagePickerProvider
 
 String _$imagePickerHash() => r'7740c09b2d6b395ce466f1b72b93b31db7bfd740';
 
+/// Reads a shared page, its feed and pictures (clone-shared-collection);
+/// tests swap in a client with a MockClient.
+
+@ProviderFor(sharedPageClient)
+final sharedPageClientProvider = SharedPageClientProvider._();
+
+/// Reads a shared page, its feed and pictures (clone-shared-collection);
+/// tests swap in a client with a MockClient.
+
+final class SharedPageClientProvider extends $FunctionalProvider<
+    SharedPageClient,
+    SharedPageClient,
+    SharedPageClient> with $Provider<SharedPageClient> {
+  /// Reads a shared page, its feed and pictures (clone-shared-collection);
+  /// tests swap in a client with a MockClient.
+  SharedPageClientProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'sharedPageClientProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$sharedPageClientHash();
+
+  @$internal
+  @override
+  $ProviderElement<SharedPageClient> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  SharedPageClient create(Ref ref) {
+    return sharedPageClient(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(SharedPageClient value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SharedPageClient>(value),
+    );
+  }
+}
+
+String _$sharedPageClientHash() => r'45a393948fcbfbc8e980aaecb39b64fc96fee57e';
+
 @ProviderFor(collectionStore)
 final collectionStoreProvider = CollectionStoreProvider._();
 

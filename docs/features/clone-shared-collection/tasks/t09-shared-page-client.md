@@ -7,7 +7,7 @@ acs: ["AC-12", "AC-13", "AC-21", "AC-22"]
 files_hint: ["lib/core/clone/shared_page_client.dart", "lib/core/clone/page_snapshot.dart", "lib/core/providers.dart", "test/shared_page_client_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T09 — Read the shared page and its feed into a page snapshot
