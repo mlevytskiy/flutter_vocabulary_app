@@ -286,21 +286,20 @@ Nothing new is deployed beside the existing units. The Worker is redeployed with
 
 ## 8. Crosscutting concepts
 
-<!-- 🎯 Why: CROSS-CUTTING PATTERNS spanning several modules: logging, errors, authorization, ID
-     strategy, events, caching. ⭐ The second-densest section. A pattern inside one module is NOT
-     here; a project-wide convention belongs in the convention file.
-     📋 Write: a table — concept / convention / where defined. One row per concept.
-     📌 e.g. «sortable time-based IDs generated in the app layer» as a default from the convention file. -->
-
 | Concept | Convention | Where defined |
 |---|---|---|
-| Logging | <e.g. structured, fields `module=<name>`> | <convention file §X or here> |
-| Authentication | <e.g. token-based via middleware> | <convention file §X> |
-| Error handling | <e.g. domain sentinel → ports error mapping → JSON> | <convention file §X> |
-| ID strategy | <e.g. sortable time-based ID in the app layer> | <convention file §X> |
-| Internationalisation | <e.g. N/A, single language> | — |
-| Observability | <e.g. tracing on the request boundary> | — |
-| Events | <module-specific patterns, if any> | <here> |
+| Navigation | typed routes only; `ScanQrRoute` and `CloneChangesRoute(collectionId)` are new; sheets and the snackbar are not routes; `/s/:id` only hands the id to `pendingScanProvider` | `docs/architecture.md` §2 rule 1, §5 here |
+| State + DI | services via `lib/core/providers.dart`; Update list data in a `@riverpod` notifier; scanner controller and sheet flags in widget `State` | `CLAUDE.md` rule 2 |
+| Collection writes | the clone is created by `CollectionStore.createClone` in one transaction; every later write (revision, base, gone, taken changes, arrived pictures) goes through `update(collectionId, change)`; a dropped write (collection erased) is logged | `docs/architecture.md` §3 |
+| Learning progress | a clone starts with no boxes, results or review logs (AC-14); taking a change keeps the word's `WordBox`, and when the word's text changes the box's `word` is rewritten with it, because a box belongs to a row only while `rowId` and `word` both match | `lib/core/models/word_box.dart`, AC-19 |
+| ID strategy | a page row's id is the publisher's `WordPair.rowId` (UUID); a partner-added row has a Worker UUID; a clone's `WordPair.rowId` is the page row id; ids are unique within one collection or page only | ADR-0002 |
+| Link acceptance | a page link is accepted only when its host is the Worker's host (or the `vocabapp://open` scheme) and its path is `/s/<id>` with `id` matching the Worker's `ID_PATTERN` `[A-Za-z0-9-]{1,64}`; the page id is the identity, however the link is written (AC-08, AC-24) | `core/clone/shared_page_link.dart` |
+| Error handling | app: only the Worker's `gone` answer (404 with `code: "gone"`) means gone; any other failure is "try again" with no message during watching (AC-21); `CollectionStore` never throws. Worker: existing `pageError` JSON | `src/session/edit.ts` `gone()` |
+| Rate limiting | the feed and the full read are public and not rate-limited, as page reads are today; the app still backs off on 429 or 5xx (30 s, then 60 s, capped at 120 s, then back to 10 s) | `src/index.ts` ROUTES, ADR-0003 |
+| Untrusted text | page text is shown as plain `Text` in the app, never as markup or tappable links; the page escapes the new fields as it escapes words today | spec §6.1 |
+| Logging | Worker `logEvent`; app `debugPrint` for dropped writes and failed checks, no page content logged | existing |
+| Look | every new screen and sheet follows `docs/approved-changes.md` "Clone shared collection"; new colours go into `AppDecor` slots | `CLAUDE.md` rule 3 |
+| Internationalisation | English UI strings, as the rest of the app | — |
 
 ## 9. Architecture decisions
 
