@@ -36,30 +36,28 @@ target_surfaces: []  # filled in §4 — subset of: backend-service | web-fronte
 
 ## 2. Constraints
 
-<!-- 🎯 Why: §4 strategy only works when §2 has fixed WHAT IS ALREADY FIXED — stack, versions,
-     deadline, regulatory. This is an input, not an output.
-     📋 Write: four blocks — Technical / Organisational / Conventions / Regulatory.
-     📌 Pin versions («<datastore> 18», not «<datastore>»); «Q3 deadline — hard», not «ideally».
-     Never N/A — every feature inherits at least Conventions + Technical. -->
-
 **Technical.**
-- <Language + version>
-- <Framework(s) + version>
-- <Datastore(s) + version>
-- <Architecture convention — e.g. the layering style from the project convention file>
+- App: Flutter 3.47.8 / Dart 3.13, one package, feature folders (`docs/architecture.md` §1). go_router 17.x (`^17.5.0`, held below 18) with typed routes; Riverpod 3 (`flutter_riverpod ^3.4.3`, `riverpod_annotation ^4.0.0`).
+- Phone storage: Isar Community 3.4.1, pinned exactly; `CollectionStore` is the only writer of `WordCollection` (collections-screen ADR-0003, ADR-0006).
+- Server: the Cloudflare Worker `vocab-photo-api/` (TypeScript), D1 for shared pages (`sessions`, `rows`, `sources`, `dialogues`), R2 for photos and scene pictures. Migrations are numbered SQL files in `vocab-photo-api/migrations/` (last: `0012_ai_word_allowance.sql`).
+- The shared page is HTML rendered by the Worker plus one page script (`src/session/page.ts`, `src/session/client/`). It already polls a public change feed, `GET /s/:id/changes?since=<rev>` (good-looking-web ADR-0005), where `rev` is the page's revision counter.
+- Links today: the page link is `https://vocab-photo-api.vocabphotoapi.workers.dev/s/<id>`. The app has no deep-link intent filter, no associated domains and no links package.
+- App ids: Android `com.unique.androidvocabularyapp`, iOS `com.levytskiy.vocabularyapp`.
 
 **Organisational.**
-- <Effort budget — e.g. 3 person-weeks>
-- <Deadline — e.g. 2026-Q3 hard>
-- <Team composition>
+- One developer (the owner) with agents. Size M, route standard. No deadline quoted in the spec.
+- The owner supplies the Android signing SHA-256 fingerprints (debug and release) and the Apple team id before the deep-link task (spec §8).
 
 **Conventions.**
-- <Link to the project's convention file>
-- <Naming, ID strategy, error-handling pattern>
+- `CLAUDE.md` rules 1–7 and `docs/architecture.md` §2: typed routes only; services from `lib/core/providers.dart`; screen data in a `@riverpod` notifier; no new packages or domain models without approval (the one approved package is a QR scanner, the approved fields are on `WordCollection`, `docs/approved-changes.md` "Clone shared collection"); new colours go into `AppDecor`.
+- A background writer of a collection uses `CollectionStore.update(collectionId, change)`, never a whole-copy `put` (`docs/architecture.md` §3).
+- Tests per `docs/testing.md`: `tool/test.sh smoke` while developing, `tool/test.sh -q changed` before finishing; Worker tests and `tool/worker_typecheck.sh` for Worker changes.
 
 **Regulatory / external.**
-- <e.g. data-retention / deletion behaviour per ADR-NNNN>
-- <e.g. applicable compliance controls, or N/A with a reason>
+- No personal data is added (spec §6.1). The clone stores only the original page's link on the phone.
+- The QR code holds only the public link, which already gives read and edit rights; the republish right (`editToken`) never leaves the publisher's phone.
+- Security review: required, light (new entry point from outside: links and QR codes).
+- App Links (Android) and Universal Links (iOS) need files served from the page's domain, and the iOS entitlement needs a paid Apple developer team.
 
 ## 3. Context and scope
 
