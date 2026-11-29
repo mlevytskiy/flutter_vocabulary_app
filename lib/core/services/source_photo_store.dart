@@ -48,6 +48,26 @@ class SourcePhotoStore {
     }
   }
 
+  /// Writes [bytes] under [id], a photo's id that already exists (a clone keeps
+  /// its page's photo ids); null if the file could not be written.
+  Future<SessionSource?> keepAs(String id, Uint8List bytes,
+      {DateTime? takenAt}) async {
+    try {
+      final dir = await _dir();
+      await dir.create(recursive: true);
+      final photo = SessionSource()
+        ..id = id
+        ..fileName = '$id.jpg'
+        ..takenAt = takenAt ?? DateTime.now();
+      await File('${dir.path}/${photo.fileName}')
+          .writeAsBytes(bytes, flush: true);
+      return photo;
+    } catch (e) {
+      debugPrint('VOCAB: keeping the source photo failed: $e');
+      return null;
+    }
+  }
+
   /// The kept bytes, or null when the file is gone.
   Future<Uint8List?> read(SessionSource photo) async {
     try {

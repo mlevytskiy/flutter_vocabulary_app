@@ -682,6 +682,52 @@ class CollectionStore {
     return collection;
   }
 
+  /// Stores [clone] (made by `cloneFromSnapshot`) and files it in one write
+  /// transaction (clone-shared-collection AC-09, AC-10): at the end of
+  /// [folderId]'s level, the top level when null, or in a folder made in the
+  /// top level named [newFolderName]. The clone becomes the current
+  /// collection. Returns null, storing nothing, when the folder is missing or
+  /// in the bin, [newFolderName] is not a folder name, or the write failed.
+  Future<WordCollection?> createClone(
+    WordCollection clone, {
+    String? folderId,
+    String? newFolderName,
+  }) async {
+    if (newFolderName != null && collectionNameProblem(newFolderName) != null) {
+      return null;
+    }
+    clone.keep = true;
+    final now = clone.updatedAt;
+    try {
+      final done = await _isar.writeTxn(() async {
+        var target = folderId;
+        if (newFolderName != null) {
+          final level = await _readLevel(null);
+          final folder = CollectionFolder()
+            ..folderId = uuidV4()
+            ..name = newFolderName
+            ..order = level.isEmpty ? 0 : level.last.order + 1;
+          folder.id = await _isar.collectionFolders.put(folder);
+          await _placeInLevel(null, folder.folderId);
+          target = folder.folderId;
+        } else if (!await _folderUsable(target)) {
+          return false;
+        }
+        clone.folderId = target;
+        clone.id = await _isar.wordCollections.put(clone);
+        await _renumberLevel(target, newCollection: clone);
+        await _touchTags(TagKind.origin, clone.originTags, now);
+        await _touchTags(TagKind.topic, clone.topicTags, now);
+        return true;
+      });
+      if (!done) return null;
+      await setCurrentCollectionId(clone.collectionId);
+      return clone;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Numbers one level 0..n-1 in its current order with [newCollection]
   /// placed at the end (data-model.md). The level is its collections and
   /// folders that are not in the bin. Runs inside a write transaction.

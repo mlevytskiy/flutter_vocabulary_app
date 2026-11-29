@@ -7,7 +7,7 @@ acs: ["AC-09", "AC-10", "AC-13", "AC-14", "AC-27"]
 files_hint: ["lib/core/clone/clone_maker.dart", "lib/core/services/collection_store.dart", "test/clone_maker_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T10 — Make the clone in one transaction and fetch its pictures
