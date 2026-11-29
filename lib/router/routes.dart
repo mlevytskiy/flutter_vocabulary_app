@@ -7,6 +7,7 @@ import '../features/app_settings/app_settings_screen.dart';
 import '../features/collections/collections_screen.dart';
 import '../features/collections/collections_settings_screen.dart';
 import '../features/collections/recycle_bin_screen.dart';
+import '../features/clone/clone_changes_screen.dart';
 import '../features/clone/scan_qr_screen.dart';
 import '../features/dialogue/dialogue_screen.dart';
 import '../features/learn/coming_soon_screen.dart';
@@ -180,6 +181,19 @@ class ScanQrRoute extends GoRouteData with $ScanQrRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const ScanQrScreen();
+}
+
+/// "Changes from the shared page" (clone-shared-collection, SCR-12): the
+/// Update list of a clone, a full page over the menu screens.
+@TypedGoRoute<CloneChangesRoute>(path: '/clone-changes/:collectionId')
+class CloneChangesRoute extends GoRouteData with $CloneChangesRoute {
+  const CloneChangesRoute({required this.collectionId});
+
+  final String collectionId;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      CloneChangesScreen(collectionId: collectionId);
 }
 
 /// The Collections screen (collections-screen): folders and collections as icons.

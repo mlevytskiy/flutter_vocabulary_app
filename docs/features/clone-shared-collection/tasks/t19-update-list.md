@@ -7,7 +7,7 @@ acs: ["AC-19", "AC-20"]
 files_hint: ["lib/features/clone/clone_changes_screen.dart", "lib/features/clone/clone_changes_notifier.dart", "lib/router/routes.dart", "lib/core/services/collection_store.dart", "test/clone_changes_screen_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T19 — Build the Update list and Take changes
@@ -34,4 +34,7 @@ The learner picks which changes to take, and progress is kept ([sad §6 F7](../s
 
 ## Notes
 
-None.
+- Take changes does one `store.update` for words, boxes and the stored base. The name, description and tags go in a second `store.setDetails` call, because `update` restores them by design; so the details are not in the same write.
+- The route is a top-level `/clone-changes/:collectionId` (pushed over the menu screens, like the progress pages). T18's snackbar action still has to point at it.
+- A word line's title is `word · field`, with `old → new` as the second line; a collection line shows `Name / Description / Tags changed`. Conflict reasons follow screens.md; the no-base case reads "Cannot tell what changed — yours: … · page: …" (my wording).
+- Test files: `test/clone_changes_screen_test.dart`. No Worker files changed.

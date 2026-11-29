@@ -12,6 +12,7 @@ List<RouteBase> get $appRoutes => [
       $folderProgressRoute,
       $learningReminderRoute,
       $scanQrRoute,
+      $cloneChangesRoute,
       $pendingScanRoute,
     ];
 
@@ -1009,6 +1010,38 @@ mixin $ScanQrRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
         '/scan-qr',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $cloneChangesRoute => GoRouteData.$route(
+      path: '/clone-changes/:collectionId',
+      hasOverriddenOnExit: false,
+      factory: $CloneChangesRoute._fromState,
+    );
+
+mixin $CloneChangesRoute on GoRouteData {
+  static CloneChangesRoute _fromState(GoRouterState state) => CloneChangesRoute(
+        collectionId: state.pathParameters['collectionId']!,
+      );
+
+  CloneChangesRoute get _self => this as CloneChangesRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+        '/clone-changes/${Uri.encodeComponent(_self.collectionId)}',
       );
 
   @override
