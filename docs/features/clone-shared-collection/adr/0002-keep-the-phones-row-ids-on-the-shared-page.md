@@ -25,7 +25,7 @@ Today a publish sends words without ids and the Worker gives each row a new rand
 
 ## Considered options
 
-1. **Send `WordPair.rowId` with each entry; the Worker stores it as the row id** — a random id only when it is missing, does not match `ID_PATTERN` or repeats within the publish.
+1. **Send `WordPair.rowId` with each entry, on publish, republish and append (`appendToSession`, the film import's push to a live page); the Worker stores it as the row id** — a random id only when it is missing, does not match `ID_PATTERN` or repeats within the publish.
 2. **Keep random ids and match by word text** — no Worker change.
 
 ## Decision outcome

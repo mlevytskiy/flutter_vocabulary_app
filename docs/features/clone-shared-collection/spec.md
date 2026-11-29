@@ -297,7 +297,7 @@ Today the page holds less than the publisher's phone: only words, translations, 
 
 - [x] Which builds open the app from the camera? Resolved 2026-11-29: all of them, Android and iPhone, debug and release (AC-04); the page's "Open in the app" covers a phone that opens the browser. Design picks the mechanism; the owner supplies the signing fingerprints and the Apple team id. — owner: Maksym
 - [x] "Publish as my own page" on a gone page? Resolved 2026-11-29: no; the learner publishes the copy as usual. — owner: Maksym
-- [ ] The scope grew in clarify (the publish side and the page now carry and show four more fields). Re-classify size (M → L?) before design? Default now: stay M, standard route. — owner: Maksym, due: before sdd:design
+- [x] The scope grew in clarify (the publish side and the page now carry and show four more fields). Re-classify size (M → L?) before design? Resolved 2026-11-29 in design: stay M, standard route (sad §1 ¶4). — owner: Maksym
 
 ## Assumptions ledger (easy depth: veto any in clarify)
 

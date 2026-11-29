@@ -25,7 +25,7 @@ To list changes and never overwrite the learner's edits without asking, the clon
 
 ## Considered options
 
-1. **Fields on `WordCollection` with the base as a JSON string** — `originalPageId`, `originalPageRev` (last revision read), `originalPageNotifiedRev` (revision the snackbar was shown for), `originalPageGoneAt`, `originalPageBase` (JSON: base and last-read page, each with the collection fields and every row by id, plus the pictures still missing).
+1. **Fields on `WordCollection` with the base as a JSON string** — `originalPageId`, `originalPageRev` (last revision read), `originalPageGoneAt`, `originalPageBase` (JSON: base and last-read page, each with the collection fields and every row by id; the keys of the change lines the snackbar already told about, a row id or collection field with the page's value, so a revision raised by a photo or an unchanged republish does not bring it back (AC-23); and the pictures still missing). The main screen's autosave `put` copies these fields from the stored record and never changes them.
 2. **A new embedded Isar model per base row** — typed and visible in the inspector, but a new domain model and a database format change.
 
 ## Decision outcome

@@ -27,7 +27,8 @@ The same QR code must open the app from the phone's camera on Android and iPhone
 
 1. **Flutter's built-in deep linking** — Android App Links (`VIEW` intent filter with `autoVerify` on `https://vocab-photo-api.vocabphotoapi.workers.dev/s/*`) and iOS Universal Links (`applinks:` entitlement), verified by `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` served by the Worker; plus the app's own scheme `vocabapp://open/s/<id>` for "Open in the app" (on Android through an `intent://` link with a browser fallback). go_router gets the location `/s/<id>`.
 2. **The `app_links` package** — the same platform setup, with a stream of links outside the router.
-3. **Only the custom scheme** — no verification files, but the QR code would have to hold `vocabapp://` and could not open the page in a browser for someone without the app, which AC-05 needs.
+
+A custom scheme alone is excluded by AC-05: a `vocabapp://` QR code could not open the page in a browser for someone without the app.
 
 ## Decision outcome
 

@@ -34,6 +34,9 @@ target_surfaces: [mobile-app, backend-service, web-frontend]  # filled in §4 �
 
 <!-- Decision overrides (¶4) — populated by the critic resolution loop, empty otherwise. -->
 
+- Decision override: the change feed and the full read stay without a per-address rate limit — rationale: spec §6.1 "Check flooding" leans on "the shared page's existing per-address rate limit", but page reads have never been limited (`src/index.ts`), and a limit would also throttle open pages and several clones behind one Wi-Fi address at a speaking club. Flooding is held by the app's own cadence (one request per 10 s, foreground only, one current clone) and Cloudflare's platform limits; §11 records the residual risk (owner, 2026-11-29).
+- Decision override: size stays M on route standard although the design adds a module, an API mode and a migration across three surfaces — rationale: one repo, one developer who deploys the Worker and the app; closes spec §8's size question (owner, 2026-11-29).
+
 ## 2. Constraints
 
 **Technical.**
@@ -107,7 +110,7 @@ C4Context
 1. **Build across three surfaces: the app, the Worker API and the shared page** (ADR-0001). `target_surfaces: [mobile-app, backend-service, web-frontend]`. The app scans, clones, watches and merges; the Worker carries the new fields, keeps row ids and serves the link verification files; the page draws the QR code, the new read-only fields and "Open in the app". Reading the page's HTML from the app was the alternative and was rejected: it breaks with every page change and cannot carry row ids.
 2. **A word keeps one id from the publisher's phone to every clone** (ADR-0002). A publish sends each word's `WordPair.rowId`; the Worker stores it as the page row's id (a random one only when it is missing, malformed or repeated). A clone copies the page's row ids into its own `rowId`, so every later change is matched to its word by id (quality goal 1).
 3. **Watch with the change feed; read the whole page only when it was republished** (ADR-0003). The clone remembers the last revision it read and asks the existing feed for changes after it, which is about 60 bytes when nothing changed (quality goal 2). The publisher rarely changes a page after publishing, so this is the common case. A republish answers `reload`; the clone then reads the whole page once (the feed without a cursor) and diffs it by row id.
-4. **Three-way merge against a stored page base** (ADR-0004). The clone keeps, on `WordCollection`, the page as it was when copied or last updated (the base) and the page as last read. A change is "page value ≠ base"; a learner edit is "local value ≠ base". Lines where both hold start unchecked; declining a change moves the base to the page's value and leaves the learner's value alone.
+4. **Three-way merge against a stored page base** (ADR-0004). The clone keeps, on `WordCollection`, the page as it was when copied or last updated (the base) and the page as last read. A change is "page value ≠ base"; a learner edit is "local value ≠ base". Lines where both hold start unchecked; declining a change moves the base to the page's value and leaves the learner's value alone. The snackbar comes back only for a change line whose key it has not shown yet, so a revision raised by a photo or an unchanged republish stays silent (AC-23).
 5. **Open links with Flutter's built-in deep linking** (ADR-0005). Android App Links and iOS Universal Links on `https://<worker host>/s/<id>`, verified by files the Worker serves; the page's "Open in the app" uses the app's own scheme `vocabapp://open/s/<id>`. No links package.
 
 **UI architecture per UI surface (inline: the alternatives are excluded by existing constraints).**
@@ -141,14 +144,14 @@ lib/
 │   ├── pending_scan.dart               provider: the page id a link or scan handed in
 │   └── app_notice_host.dart            listens to scan and notice providers, global snackbar
 ├── core/services/collection_store.dart  + createClone(...) one-transaction action, update() for watcher writes
-├── core/models/word_collection.dart     + originalPageId, originalPageRev, originalPageNotifiedRev,
-│                                          originalPageGoneAt, originalPageBase (JSON)
+├── core/models/word_collection.dart     + originalPageId, originalPageRev, originalPageGoneAt,
+│                                          originalPageBase (JSON: base, last-read page, notified line keys, missing pictures)
 ├── core/services/collection_publish_service.dart  + rowId, description, tags, context, origin in the payload
 └── router/routes.dart                   + ScanQrRoute, CloneChangesRoute(collectionId); /s/:id → pending scan
 
 vocab-photo-api/
 ├── migrations/0013_page_details.sql     rows: context fields + origin; sessions: description, tags
-├── src/session/store.ts                 the phone's row ids on publish and republish (republish still replaces the rows)
+├── src/session/store.ts                 the phone's row ids on publish, republish and append (republish still replaces the rows)
 ├── src/session/changes.ts               full read when no cursor; new fields in the full read
 ├── src/session/page.ts                  QR (header corner / actions-row button), new read-only fields
 ├── src/session/qr.ts                    vendored MIT QR encoder → SVG
@@ -157,7 +160,7 @@ vocab-photo-api/
 ```
 
 Building-block decisions (inline unless an ADR is named):
-- **Page base stored as JSON on `WordCollection`** (ADR-0004): fields `originalPageId`, `originalPageRev`, `originalPageNotifiedRev`, `originalPageGoneAt`, `originalPageBase`. No new model.
+- **Page base stored as JSON on `WordCollection`** (ADR-0004): fields `originalPageId`, `originalPageRev`, `originalPageGoneAt`, `originalPageBase`. The JSON holds the base, the page as last read, the keys of the change lines the learner was already told about (a row id or collection field with the page's value; AC-23) and the pictures still missing (AC-27). No new model. The main screen's autosave `put` keeps all four fields from the stored record, as it keeps `boxes`, so only `createClone` and `update` change them.
 - **QR drawn in the Worker by a vendored encoder** (ADR-0006): `src/session/qr.ts`, an MIT-licensed encoder copied with its notice, inline SVG. No npm package. Old pages get the code because the page is rendered on every open (AC-03).
 - **One app-wide watcher and one notice host** (ADR-0007): a keepAlive provider watches the current collection and the app's lifecycle; a widget above the router shows the snackbar through a global `scaffoldMessengerKey` and opens waiting scans, holding both while a learning session runs.
 - **A link or a scan hands a page id to a provider, not to a screen route.** The `/s/:id` location only stores the id in `pendingScanProvider` and redirects to where the learner was (cold start: the Words screen); the notice host then shows SCR-06 over that screen. This keeps sheets out of routes and makes the camera path and the scanner path the same (ux-flows "One way in after a scan").
@@ -290,9 +293,9 @@ Nothing new is deployed beside the existing units. The Worker is redeployed with
 |---|---|---|
 | Navigation | typed routes only; `ScanQrRoute` and `CloneChangesRoute(collectionId)` are new; sheets and the snackbar are not routes; `/s/:id` only hands the id to `pendingScanProvider` | `docs/architecture.md` §2 rule 1, §5 here |
 | State + DI | services via `lib/core/providers.dart`; Update list data in a `@riverpod` notifier; scanner controller and sheet flags in widget `State` | `CLAUDE.md` rule 2 |
-| Collection writes | the clone is created by `CollectionStore.createClone` in one transaction; every later write (revision, base, gone, taken changes, arrived pictures) goes through `update(collectionId, change)`; a dropped write (collection erased) is logged | `docs/architecture.md` §3 |
+| Collection writes | the clone is created by `CollectionStore.createClone` in one transaction; every later write (revision, base, gone, taken changes, arrived pictures) goes through `update(collectionId, change)`; the autosave `put` copies the `originalPage*` fields from the stored record and never changes them; a dropped write (collection erased) is logged | `docs/architecture.md` §3 |
 | Learning progress | a clone starts with no boxes, results or review logs (AC-14); taking a change keeps the word's `WordBox`, and when the word's text changes the box's `word` is rewritten with it, because a box belongs to a row only while `rowId` and `word` both match | `lib/core/models/word_box.dart`, AC-19 |
-| ID strategy | a page row's id is the publisher's `WordPair.rowId` (UUID); a partner-added row has a Worker UUID; a clone's `WordPair.rowId` is the page row id; ids are unique within one collection or page only | ADR-0002 |
+| ID strategy | a page row's id is the publisher's `WordPair.rowId` (UUID); a word appended to a live page (a film import's push) also carries its `rowId`; a partner-added row has a Worker UUID; a clone's `WordPair.rowId` is the page row id; ids are unique within one collection or page only | ADR-0002 |
 | Link acceptance | a page link is accepted only when its host is the Worker's host (or the `vocabapp://open` scheme) and its path is `/s/<id>` with `id` matching the Worker's `ID_PATTERN` `[A-Za-z0-9-]{1,64}`; the page id is the identity, however the link is written (AC-08, AC-24) | `core/clone/shared_page_link.dart` |
 | Error handling | app: only the Worker's `gone` answer (404 with `code: "gone"`) means gone; any other failure is "try again" with no message during watching (AC-21); `CollectionStore` never throws. Worker: existing `pageError` JSON | `src/session/edit.ts` `gone()` |
 | Rate limiting | the feed and the full read are public and not rate-limited, as page reads are today; the app still backs off on 429 or 5xx (30 s, then 60 s, capped at 120 s, then back to 10 s) | `src/index.ts` ROUTES, ADR-0003 |
@@ -354,6 +357,7 @@ ADR files live under `docs/features/clone-shared-collection/adr/NNNN-<title>.md`
 | A republish still replaces every row, so each republish makes every clone read the whole page (about 30 KB for 100 words) and every open page reload | Low | republishes are rare (owner, 2026-11-29); a diffing republish (ADR-0003 option 2) stays possible later | Maksym |
 | The page base JSON can drift from the words if a write skips it | Medium | only `createClone` and `update` change the base, inside the same transaction as the words; parsing tests; a broken base is treated as "no base" (every page value offered, all lines unchecked) | Maksym |
 | `vocabapp://open/s/<id>` from a page when the app is not installed shows a browser error on iOS | Low | the button shows only on phone widths and says "Open in the app"; Android uses `intent://` with a browser fallback | Maksym |
+| The change feed and the full read have no per-address rate limit (§1 ¶4 override), so a script could flood them, as it already can today | Low | the app polls only every 10 s in the foreground with backoff on 429/5xx; add a read limit if `wrangler tail` ever shows abuse | Maksym |
 | A sentence from a private PDF, web page or subtitle becomes public when published | Low | the share sheet warning (AC-26) | Maksym |
 
 **Accepted debt (acceptable in v1, plan to fix later):**
