@@ -7,7 +7,7 @@ acs: ["AC-09", "AC-10", "AC-11", "AC-13"]
 files_hint: ["lib/features/clone/add_clone_sheet.dart", "lib/core/clone/app_notice_host.dart", "test/add_clone_sheet_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T17 — Build the "Add to my collections" sheet with its folder choice
@@ -34,4 +34,4 @@ A modal sheet in the collection details sheet's layout. It shows the page's name
 
 ## Notes
 
-Shares `app_notice_host.dart` with T16 and T18.
+Shares `app_notice_host.dart` with T16 and T18. The host's default `onAddCopy` now opens the sheet; `CollectionStore.openFolders()` was added for the folder list.

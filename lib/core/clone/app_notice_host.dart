@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/clone/add_clone_sheet.dart';
 import '../../features/clone/open_shared_list_sheet.dart';
 import '../../router/routes.dart';
 import '../providers.dart';
+import 'clone_maker.dart';
+import 'page_snapshot.dart';
 import 'pending_scan.dart';
 
 /// Learn routes that make up a learning session (ADR-0007): a scan waits
@@ -43,7 +46,7 @@ class AppNoticeHost extends ConsumerStatefulWidget {
   final Listenable routeChanges;
   final String Function() location;
 
-  /// "Add to my collections" (SCR-08, built by T17); nothing until then.
+  /// "Add to my collections" (SCR-08); by default the sheet of T17.
   final AddCopy? onAddCopy;
 
   /// After "Open it" made a copy current; by default shows Words.
@@ -92,13 +95,30 @@ class _AppNoticeHostState extends ConsumerState<AppNoticeHost> {
       client: ref.read(sharedPageClientProvider),
       store: () => ref.read(collectionStoreProvider.future),
       pageId: id,
-      onAddCopy: widget.onAddCopy ?? (context, pageId, page) {},
-      onOpened: widget.onOpened ??
-          () => appRouter.go(const WordsRoute().location),
+      onAddCopy: widget.onAddCopy ?? _addCopy,
+      onOpened: widget.onOpened ?? _showWords,
     ).whenComplete(() {
       _busy = false;
       _check();
     });
+  }
+
+  void _showWords() => appRouter.go(const WordsRoute().location);
+
+  void _addCopy(BuildContext context, String pageId, PageSnapshot page) {
+    showAddCloneSheet(
+      context,
+      page: page,
+      store: () => ref.read(collectionStoreProvider.future),
+      add: (folderId, newFolderName) async => CloneMaker(
+        store: await ref.read(collectionStoreProvider.future),
+        client: ref.read(sharedPageClientProvider),
+        photos: ref.read(sourcePhotoStoreProvider),
+        pictures: ref.read(storyPictureStoreProvider),
+        runs: await ref.read(storyRunStoreProvider.future),
+      ).add(pageId, page, folderId: folderId, newFolderName: newFolderName),
+      onAdded: widget.onOpened ?? _showWords,
+    );
   }
 
   @override

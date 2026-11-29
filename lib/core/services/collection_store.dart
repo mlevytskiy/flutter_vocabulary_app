@@ -1683,6 +1683,14 @@ class CollectionStore {
         return c == null ? null : (name: c.name, kind: c.nameKind);
       });
 
+  /// The folders that are not in the bin, by name, for the folder pick of
+  /// "Add to my collections" (clone-shared-collection AC-10).
+  Future<List<CollectionFolder>> openFolders() async {
+    final all = await _isar.collectionFolders.where().findAll();
+    return all.where((f) => f.binnedAt == null).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
   /// Every folder, binned ones too, for the path and the tree; unsorted.
   Stream<List<CollectionFolder>> watchFolders() =>
       _isar.collectionFolders.where().watch(fireImmediately: true);
