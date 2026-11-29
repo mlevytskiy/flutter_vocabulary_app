@@ -178,7 +178,7 @@ C4Container
 
     Container_Boundary(phone, "learner's phone") {
         Container(app, "Vocabulary app", "Flutter, go_router, Riverpod", "scanner, add sheet, clone maker, page watcher, three-way merge, Update list, publish")
-        ContainerDb(isar, "Collection store", "Isar 3.4.1", "WordCollection with original page id, revision and base; photo files")
+        ContainerDb(isar, "Collection store", "Isar 3.4.1", "WordCollection with original page id, revision and base, photo files")
     }
 
     Container_Boundary(cf, "Cloudflare") {
@@ -273,6 +273,341 @@ sequenceDiagram
     App->>Store: update: checked lines applied with progress kept, unchecked declined (base moves to the page value)
     App-->>Learner: updated words
 ```
+
+### Runtime flows (sequences stage)
+
+Generic participants: `user` (learner or partner), `ui` (an app screen, or the shared page in a browser), `client` (the app's logic: link check, clone maker, watcher, merge), `service` (the Worker API), `data-store (phone)` (the collection store) and `data-store (page)` (the shared page store), `external-system` (the phone's camera app and link verification). Screen ids follow `ux-flows.md`.
+
+### F1 — See the QR code on the shared page (US-01: AC-01, AC-02, AC-03)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as user (partner)
+    participant UI as ui (shared page)
+    participant S as service
+    participant P as data-store (page)
+
+    Note over U,S: Precondition: the page is published and not expired, with or without the new fields
+    U->>UI: opens the page link
+    UI->>S: asks for the page
+    S->>P: reads the page, its rows and its sources
+    P-->>S: page (new fields may be empty on an old page)
+    S->>S: encodes the page's own link as a QR code
+    S-->>UI: page with the QR code, description, tags, sentences and origins when present
+    alt wide screen
+        UI-->>U: small QR code in the header corner (SCR-01)
+    else phone width
+        UI-->>U: QR button in the actions row, no QR in the header (SCR-01)
+    end
+    U->>UI: taps the small QR or the QR button
+    UI-->>U: large QR view (SCR-02)
+    U->>UI: close button, Escape or a tap outside
+    UI-->>U: back to the page
+    Note over U,S: Postcondition: every unexpired page shows the same QR code, old pages included, with no republish
+```
+
+### F2 — Scan in: camera link or in-app scanner (US-02, US-03: AC-04, AC-05, AC-06, AC-07, AC-08)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as user (learner)
+    participant X as external-system (camera, link verification)
+    participant UI as ui
+    participant C as client
+
+    Note over U,C: Precondition: a shared page's QR code is in front of the learner
+    alt camera path
+        U->>X: scans the QR code with the phone's camera, opens the link
+        alt app installed and the link is verified for it
+            X->>C: opens the app with the page link
+        else app installed, phone opens the browser
+            X-->>U: shared page in the browser with Open in the app (SCR-01)
+            U->>X: taps Open in the app
+            X->>C: opens the app through the app's own link scheme
+        else app not installed
+            X-->>U: shared page in the browser, as today
+        end
+    else in-app scanner path
+        U->>UI: main menu, Scan QR code (SCR-04)
+        UI->>C: asks for the camera
+        alt camera refused
+            C-->>UI: no camera picture
+            UI-->>U: scanning needs the camera, Open settings (SCR-05)
+        else camera allowed
+            UI-->>U: camera view (SCR-05)
+            U->>UI: points the camera at a QR code
+            UI->>C: code read
+            alt not a shared page link of this app
+                C-->>UI: refused
+                UI-->>U: This QR code is not a shared word list, scanner stays open
+            else shared page link
+                C-->>UI: close the scanner
+            end
+        end
+    end
+    C->>C: checks host and path, takes the page id, keeps it as the pending scan
+    alt a learning session is running
+        C->>C: holds the pending scan until the learner leaves the session (SCR-14)
+    end
+    C-->>UI: shows Opening shared list over the current screen (SCR-06), continues in F3
+    Note over U,C: Postcondition: both ways in end in the same pending scan, nothing is added yet
+```
+
+### F3 — Open the scanned page and file the clone (US-04, US-08: AC-09, AC-10, AC-11, AC-12, AC-24)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as user (learner)
+    participant UI as ui
+    participant C as client
+    participant D as data-store (phone)
+    participant S as service
+
+    Note over U,S: Precondition: a pending scan holds a page id (F2)
+    UI-->>U: Opening shared list (SCR-06)
+    C->>S: reads the whole page (change feed without a cursor)
+    alt page gone
+        S-->>C: gone
+        UI-->>U: This word list is gone, nothing added
+    else no internet or any other failure
+        S-->>C: no answer
+        UI-->>U: Can't reach the shared page, Try again
+        U->>UI: Try again
+        UI->>C: reads the page again
+    else page read
+        S-->>C: whole page with its revision
+        C->>D: finds collections outside the bin cloned from this page id or published as it
+        D-->>C: matches, most recently opened first
+        alt a clone or an own collection exists
+            UI-->>U: Already in your collections, or This is your own collection (SCR-07)
+            alt Open it
+                U->>UI: Open it
+                C->>D: makes the most recently opened match current
+                Note over C,D: persists the current-collection pointer
+                UI-->>U: its words (SCR-09)
+            else Add another copy
+                U->>UI: Add another copy
+                UI-->>U: Add sheet
+            end
+        else none
+            UI-->>U: Add sheet: name or Vocabulary, word count, folder set to the root (SCR-08)
+        end
+        opt pick or make a folder
+            U->>UI: picks a folder, or New folder with a name
+            alt blank folder name
+                UI-->>U: the folder needs a name, the earlier choice is kept
+            end
+        end
+        U->>UI: Add
+        UI->>C: add with the chosen folder or new folder name
+        C->>D: creates the clone with its filing in one transaction (F4)
+        Note over C,D: persists a new root folder when asked, and the clone's filing
+        UI-->>U: the clone is current and its words are shown (SCR-09)
+    end
+    Note over U,S: Postcondition: at most one new collection, a gone or unreachable page adds nothing
+```
+
+### F4 — Make the clone and fetch its pictures (US-05: AC-13, AC-14)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as client
+    participant D as data-store (phone)
+    participant S as service
+    participant P as data-store (page)
+
+    Note over C,D: Precondition: the learner tapped Add (F3) and the whole page was read
+    C->>C: copies rows in page order with their page row ids, skipping rows with no word
+    C->>C: copies translation, definition, sentence with form and translation, origin, name, description, tags, sets, dialogues
+    C->>C: starts every word with no box, status, result or review history
+    C->>D: creates the clone, makes it current
+    Note over C,D: persists WordCollection with original page id, revision and page base (base = page as read)
+    D-->>C: stored
+    loop each published photo and scene picture
+        C->>S: fetches the picture bytes
+        S->>P: reads the picture
+        alt arrived
+            P-->>S: bytes
+            S-->>C: bytes
+            C->>D: stores the file, links it to its words or dialogue
+            Note over C,D: persists the picture file and its source entry
+        else missing or failed
+            S-->>C: not available
+            C->>D: marks the picture as still missing in the page base
+            Note over C,D: persists the missing-picture list, retried on checks (F6)
+        end
+    end
+    Note over C,D: Postcondition: the clone holds what the page shows and no learning progress, missing pictures show Photo not available
+```
+
+### F5 — The original page link, and publishing a clone (US-06: AC-15, AC-16)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as user (learner)
+    participant UI as ui
+    participant C as client
+    participant D as data-store (phone)
+    participant S as service
+
+    Note over U,S: Precondition: the learner has a cloned collection
+    U->>UI: opens the clone's details (Collections screen or main screen)
+    UI->>D: reads the clone's original page id and gone mark
+    alt page still online
+        UI-->>U: Copied from a shared page, with the page link (SCR-10)
+        U->>UI: taps the link
+        UI-->>U: original page in the browser
+    else page gone
+        UI-->>U: Copied from a shared page, page is gone
+    end
+    U->>UI: Share link on the clone (SCR-13)
+    UI->>C: publish
+    C->>C: the clone has no publish id and no edit token of its own yet
+    C->>S: publishes as a new page with the clone's row ids
+    S-->>C: new page link and edit token
+    C->>D: stores the new publish id and edit token on the clone
+    Note over C,D: persists publishedId, the original page id is kept unchanged
+    UI-->>U: the clone's own shared page
+    Note over U,S: Postcondition: the original page is never written from a clone
+```
+
+### F6 — Watch the original page and raise the snackbar (US-07: AC-17, AC-18, AC-21, AC-22, AC-23, AC-27)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as user (learner)
+    participant UI as ui
+    participant C as client
+    participant D as data-store (phone)
+    participant S as service
+
+    Note over C,S: Precondition: a clone is current, not in the bin, its page not marked gone, the app in the foreground
+    C->>C: checks at once on resume or when the clone becomes current, then about every 10 s, stops in the background or when another collection is current
+    loop each check, one at a time
+        C->>S: changes after the stored revision
+        alt nothing new
+            S-->>C: revision only
+        else partner edits
+            S-->>C: changed cells, added rows, deleted rows, new revision
+            C->>D: updates the page as last read and the revision
+            Note over C,D: persists page base (last-read page) and originalPageRev
+        else republished
+            S-->>C: reload
+            C->>S: reads the whole page
+            S-->>C: whole page with its revision
+            C->>D: replaces the page as last read, updates the revision
+            Note over C,D: persists page base (last-read page) and originalPageRev
+        else gone
+            S-->>C: gone
+            C->>D: marks the page gone, checks stop for good
+            Note over C,D: persists originalPageGoneAt
+            UI-->>U: once: the original page is gone, your copy stays
+        else failed, busy or too many checks
+            Note over C,S: no message, wait 30 s, then 60 s, up to 120 s after a refusal, then back to 10 s
+        end
+        opt pictures still missing
+            C->>S: fetches the missing pictures again
+            C->>D: stores those that arrived
+            Note over C,D: persists picture files, shrinks the missing-picture list
+        end
+        C->>C: diff of base, page as last read and the clone's words
+        alt a change line not yet told about
+            C->>D: records the told-about line keys
+            Note over C,D: persists notified line keys in the page base
+            alt a learning session is running
+                C->>C: holds the snackbar until the learner leaves the session
+            end
+            UI-->>U: snackbar: N added, N changed, N deleted, details changed, Update (SCR-11)
+            alt dismissed
+                U->>UI: dismisses
+                Note over C,D: the changes keep waiting, no snackbar until a new line appears
+            else Update
+                U->>UI: Update, continues in F7
+            end
+        end
+    end
+    Note over C,S: Postcondition: nothing in the clone's words changed, only the page base, revision and pictures did
+```
+
+### F7 — The Update list and Take changes (US-07: AC-19, AC-20)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as user (learner)
+    participant UI as ui
+    participant C as client
+    participant D as data-store (phone)
+
+    Note over U,D: Precondition: waiting changes exist between the base and the page as last read
+    U->>UI: Update (SCR-12)
+    UI->>C: lists the changes
+    C->>D: reads the clone's words, boxes and page base
+    D-->>C: words, boxes, base, page as last read
+    C->>C: one line per added word, changed field (old and new), deleted word, changed name, description or tags
+    C->>C: unchecks lines where the learner edited, deleted or studied the word, leaves out words deleted on both sides and words the learner added, a moved word is no line
+    C-->>UI: lines with checkboxes
+    UI-->>U: list, conflict lines unchecked, both values shown where both changed
+    U->>UI: checks or unchecks lines, Take changes
+    UI->>C: chosen lines
+    C->>D: one update: applies checked lines, moves the base to the page value for every listed line
+    Note over C,D: persists words (added words after their page neighbour, else at the end), kept boxes with the word text rewritten, page base
+    alt the clone was erased meanwhile
+        D-->>C: write dropped and logged
+        UI-->>U: back to the Collections screen
+    else stored
+        D-->>C: stored
+        UI-->>U: the clone's updated words (SCR-09)
+    end
+    Note over U,D: Postcondition: unchecked lines are declined and not offered again unless the page changes them again, progress is kept
+```
+
+### F8 — Publish the whole collection (US-09: AC-25, AC-26)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as user (learner)
+    participant UI as ui
+    participant C as client
+    participant S as service
+    participant P as data-store (page)
+
+    Note over U,P: Precondition: a collection with words, it may have a description, tags, sentences and film words
+    U->>UI: Share link (SCR-13)
+    UI-->>U: sheet says the name, the description and the example sentences become public with the link
+    U->>UI: publish or republish
+    UI->>C: publish
+    C->>S: entries with row id, word, translation, definition, sentence with form and translation, origin, name, description, tags, sources and dialogues
+    alt first publish, or a republish the page refuses
+        S->>P: creates a new page, keeping each valid unique row id
+        Note over S,P: persists sessions with description and tags, rows with the phone's row ids and the new fields
+    else republish with the edit token
+        S->>P: replaces the rows under the same link with the phone's row ids, raises the revision
+        Note over S,P: persists the replaced rows and replaced_rev, clones read the whole page on their next check
+    end
+    S-->>C: page link
+    UI-->>U: the shared page: description under the title, tags, a sentence under each word, a film word's origin, all read-only
+    opt a film import later adds words to the live page
+        C->>S: appends the words with their row ids and origin
+        S->>P: inserts the rows at a new revision
+        Note over S,P: persists appended rows with the phone's row ids
+    end
+    Note over U,P: Postcondition: a word keeps its row id on the page across republishes and appends
+```
+
+**Coverage (use-case + AC).** US-01 → F1; US-02 → F2; US-03 → F2; US-04 → F3; US-05 → F4 (+ F6 picture retry); US-06 → F5; US-07 → F6, F7; US-08 → F3; US-09 → F8. AC-01, AC-02 → F1 width branches; AC-03 → F1 precondition (old page, same QR); AC-04 → F2 camera branches; AC-05 → F2 app not installed; AC-06 → F2 scanner happy path; AC-07 → F2 camera refused; AC-08 → F2 not a shared page link; AC-09 → F3 Add sheet + Add; AC-10 → F3 pick or make a folder; AC-11 → F3 blank folder name; AC-12 → F3 gone / no internet; AC-13 → F4 copy steps; AC-14 → F4 no progress; AC-15 → F5 publish; AC-16 → F5 details link; AC-17 → F6 check timing; AC-18 → F6 snackbar; AC-19 → F7 lines and Take changes; AC-20 → F7 unchecked conflict lines; AC-21 → F6 failed branch; AC-22 → F6 gone branch, F5 page gone; AC-23 → F6 told-about line keys and dismiss; AC-24 → F3 already have it; AC-25 → F8 page shows the fields; AC-26 → F8 share sheet warning; AC-27 → F4 missing, F6 picture retry. No AC is non-runtime.
+
+**Flags for design / data-model (not decided here).**
+- The watcher's 10 s check is a client timer, drawn as sync with a backoff note; no idempotency key or dead-letter applies, as a failed check is simply repeated.
+- `data-model`: lookups by `originalPageId` and by `publishedId` outside the bin (F3, already-have-it) want an Isar index on `originalPageId`; the Worker's feed already reads rows by `rows_changed_idx`; the full read and the appended rows need no new D1 index.
+- F7 rewrites `WordBox.word` when a taken change edits a word's text (sad §8 "Learning progress").
 
 ## 7. Deployment view
 
