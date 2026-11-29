@@ -43,3 +43,42 @@ test("the down file drops the column and forgets the migration", () => {
   assert.ok(!columns(db).includes("title"), columns(db).join());
   assert.deepEqual(db.raw.prepare("SELECT name FROM d1_migrations").all().map((r) => r.name), ["0006_learn_allowance.sql"]);
 });
+
+// clone-shared-collection T01: page details migration 0013 (AC-13, AC-25).
+const stagedClone = join(root, "..", "docs", "features", "clone-shared-collection", "migrations");
+const colsOf = (db, table) => db.raw.prepare(`PRAGMA table_info(${table})`).all();
+
+test("0013 is the staged page-details pair", () => {
+  const up = join(migrations, "0013_page_details.sql");
+  const down = join(migrations, "down", "0013_page_details.sql");
+  assert.ok(existsSync(up), "migrations/0013_page_details.sql is missing");
+  assert.ok(existsSync(down), "migrations/down/0013_page_details.sql is missing");
+  assert.equal(readFileSync(up, "utf8"), readFileSync(join(stagedClone, "01_add_page_details.up.sql"), "utf8"));
+  assert.equal(readFileSync(down, "utf8"), readFileSync(join(stagedClone, "01_add_page_details.down.sql"), "utf8"));
+});
+
+test("page details columns exist, are nullable TEXT, and old pages keep NULL (AC-25)", () => {
+  const db = sqliteD1();
+  const want = { sessions: ["description", "tags_json"], rows: ["context", "context_form", "context_translation", "origin_json"] };
+  for (const [table, names] of Object.entries(want)) {
+    for (const n of names) {
+      const col = colsOf(db, table).find((c) => c.name === n);
+      assert.ok(col, `${table}.${n} is missing`);
+      assert.equal(col.type, "TEXT");
+      assert.equal(col.notnull, 0);
+    }
+  }
+  db.raw.prepare("INSERT INTO sessions (id, created_at, expires_at) VALUES ('old', 't', 't2')").run();
+  assert.equal(db.raw.prepare("SELECT description, tags_json FROM sessions WHERE id = 'old'").get().description, null);
+});
+
+test("the 0013 down file drops the columns and forgets the migration", () => {
+  const db = sqliteD1();
+  db.raw.exec("CREATE TABLE d1_migrations (name TEXT)");
+  db.raw.exec("INSERT INTO d1_migrations VALUES ('0012_ai_word_allowance.sql'), ('0013_page_details.sql')");
+  db.raw.exec(readFileSync(join(migrations, "down", "0013_page_details.sql"), "utf8"));
+  const names = (t) => colsOf(db, t).map((c) => c.name);
+  for (const n of ["description", "tags_json"]) assert.ok(!names("sessions").includes(n), n);
+  for (const n of ["context", "context_form", "context_translation", "origin_json"]) assert.ok(!names("rows").includes(n), n);
+  assert.deepEqual(db.raw.prepare("SELECT name FROM d1_migrations").all().map((r) => r.name), ["0012_ai_word_allowance.sql"]);
+});

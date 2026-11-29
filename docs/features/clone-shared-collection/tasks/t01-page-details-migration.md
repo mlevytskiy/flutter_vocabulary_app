@@ -7,7 +7,7 @@ acs: ["AC-13", "AC-25"]
 files_hint: ["docs/features/clone-shared-collection/migrations/01_add_page_details.up.sql", "docs/features/clone-shared-collection/migrations/01_add_page_details.down.sql", "vocab-photo-api/migrations/0013_page_details.sql", "vocab-photo-api/migrations/down/0013_page_details.sql", "vocab-photo-api/test/session-title-schema.test.mjs"]
 owner: "Maksym"
 estimate: "S"
-status: "todo"
+status: "done"
 ---
 
 # T01 — Promote the page-details migration as 0013
