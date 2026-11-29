@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/clone/pending_scan.dart';
 import 'core/dialogues/dialogue_push.dart';
 import 'core/providers.dart';
 import 'core/story/story_run_tracker.dart';
@@ -37,6 +38,9 @@ class App extends ConsumerWidget {
     // Sets the learning reminders once on app start and after every answer
     // in a learning session (learning-reminders).
     ref.read(reminderServiceProvider);
+    // Links and scans hand their page id to the pending scan (clone-shared-
+    // collection T14).
+    pendingScanSink = (id) => ref.read(pendingScanProvider.notifier).set(id);
     return MaterialApp.router(
       routerConfig: appRouter,
       title: 'English Vocabulary',

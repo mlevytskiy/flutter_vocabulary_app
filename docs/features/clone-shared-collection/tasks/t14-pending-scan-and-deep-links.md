@@ -7,7 +7,7 @@ acs: ["AC-04", "AC-05", "AC-28"]
 files_hint: ["lib/core/clone/pending_scan.dart", "lib/router/routes.dart", "android/app/src/main/AndroidManifest.xml", "ios/Runner/Info.plist", "ios/Runner/Runner.entitlements", "ios/Runner.xcodeproj/project.pbxproj", "test/pending_scan_route_test.dart"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T14 — Hand links and scans to a pending scan, and open the app from page links
@@ -32,3 +32,5 @@ The camera path and the scanner path end in the same pending scan ([ADR-0005](..
 ## Notes
 
 Device check pending (needs the owner's fingerprints and team id): camera → app on Android and iPhone, debug and release (AC-04). Shares `routes.dart` with T15 and T19.
+
+Built: the `/s/:id` route hands the id over and redirects; whole-URI links (`vocabapp://open/s/<id>`) go through the router's top-level redirect. Android filters use the Worker host from `VocabApiConfig`; iOS entitlement `applinks:` uses the same host. Owner still supplies: the Apple team id and signing fingerprints (verification files on the Worker) and the entitlement needs a paid team to sign. The checked-off `tool/test.sh -q changed` was replaced by `feature` per the run instructions.

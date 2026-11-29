@@ -11,6 +11,7 @@ List<RouteBase> get $appRoutes => [
       $collectionProgressRoute,
       $folderProgressRoute,
       $learningReminderRoute,
+      $pendingScanRoute,
     ];
 
 RouteBase get $menuShellRoute => StatefulShellRouteData.$route(
@@ -979,6 +980,38 @@ mixin $LearningReminderRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
         '/reminder',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $pendingScanRoute => GoRouteData.$route(
+      path: '/s/:id',
+      hasOverriddenOnExit: false,
+      factory: $PendingScanRoute._fromState,
+    );
+
+mixin $PendingScanRoute on GoRouteData {
+  static PendingScanRoute _fromState(GoRouterState state) => PendingScanRoute(
+        id: state.pathParameters['id']!,
+      );
+
+  PendingScanRoute get _self => this as PendingScanRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+        '/s/${Uri.encodeComponent(_self.id)}',
       );
 
   @override

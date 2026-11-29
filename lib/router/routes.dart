@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/clone/pending_scan.dart';
 import '../core/models/tag_kind.dart';
 import '../features/app_settings/app_settings_screen.dart';
 import '../features/collections/collections_screen.dart';
@@ -499,6 +500,25 @@ class CollectionsSettingsRoute extends GoRouteData
       const CollectionsSettingsScreen();
 }
 
+/// A shared page's link (`/s/<id>`, from the phone's camera or a page's
+/// "Open in the mobile app"): only hands the id to [pendingScanProvider]
+/// and sends the learner back to where they were, or to Words on a cold
+/// start (clone-shared-collection ADR-0005). It shows nothing itself.
+@TypedGoRoute<PendingScanRoute>(path: '/s/:id')
+class PendingScanRoute extends GoRouteData with $PendingScanRoute {
+  const PendingScanRoute({required this.id});
+
+  final String id;
+
+  @override
+  String? redirect(BuildContext context, GoRouterState state) =>
+      pendingScanHandOff(id);
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SizedBox.shrink();
+}
+
 /// The screen the router opens on; `main` sets it from [StartLocation]
 /// before the first frame, as `appRouter` is built on first use.
 String appStartLocation = const CollectionsRoute().location;
@@ -512,4 +532,5 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 final appRouter = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: appStartLocation,
+    redirect: (context, state) => pendingScanLinkRedirect(state.uri),
     routes: $appRoutes);
