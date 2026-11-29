@@ -203,31 +203,73 @@ C4Container
 
 ## 6. Runtime view
 
-<!-- 🎯 Why: the RUNTIME FLOW of 1–2 critical scenarios — who talks to whom, when, in what order.
-     Without §6, §5 is just boxes with no life.
-     📋 Write: a Mermaid sequenceDiagram. Participants are names from §5 (don't invent new ones).
-     Messages are semantic («saves a draft»), NO HTTP verbs / paths / status codes — endpoint-level
-     sequences arrive at the `api` stage.
-     📌 e.g. «author → web: composes draft → web → content API: save». Seed the primary flow(s) here;
-     the `sequences` stage then covers every §5 AC (no cap). Never N/A for M+; XS/S keeps ≥1 happy-path flow. -->
+Seed flows; the `sequences` stage covers every AC.
 
-**Critical flow 1: <flow name>**
+**Critical flow 1: scan, open and add the cloned collection (AC-04, AC-06, AC-09, AC-12, AC-13, AC-24)**
 
 ```mermaid
 sequenceDiagram
-    actor Actor
-    participant Web
-    participant Service
-    participant Store
-    Actor->>Web: <action>
-    Web->>Service: <call>
-    Service->>Store: <write>
-    Store-->>Service: ok
-    Service-->>Web: result
-    Web-->>Actor: confirmation
+    actor Learner as learner
+    participant App as Vocabulary app
+    participant Store as Collection store
+    participant API as Worker API
+    Learner->>App: scans the QR code (camera link or in-app scanner)
+    App->>App: checks it is a shared page link of this app, keeps the page id as the pending scan
+    App->>API: reads the whole page (feed without a cursor)
+    alt page gone
+        API-->>App: gone
+        App-->>Learner: "This word list is gone", nothing added
+    else no internet
+        App-->>Learner: "Can't reach the shared page", Try again
+    else page read
+        API-->>App: title, description, tags, rows with ids, sets, photos, dialogues, revision
+        App->>Store: is there a clone of this page or an own collection published as it, outside the bin?
+        alt already have it
+            App-->>Learner: "Already in your collections": Open it / Add another copy
+        else new
+            App-->>Learner: Add sheet: name, word count, folder (root)
+            Learner->>App: picks a folder, taps Add
+            App->>Store: createClone: words with page row ids, no progress, base = this page, revision
+            App-->>Learner: clone is current, its words shown
+            App->>API: fetches photo and scene-picture bytes (later, missing ones retried on checks)
+        end
+    end
 ```
 
-**Critical flow 2: <e.g. async event propagation>** — <if applicable, otherwise N/A>.
+**Critical flow 2: watch the original page and take its changes (AC-17 to AC-23)**
+
+```mermaid
+sequenceDiagram
+    actor Learner as learner
+    participant App as Vocabulary app
+    participant Store as Collection store
+    participant API as Worker API
+    loop every 10 s while the clone is current and the app in the foreground
+        App->>API: changes since the stored revision
+        alt nothing new
+            API-->>App: revision only, empty lists
+        else partner edits
+            API-->>App: changed cells, added rows, deleted rows
+            App->>Store: update: page state and revision
+        else republished
+            API-->>App: reload
+            App->>API: reads the whole page
+            API-->>App: whole page
+            App->>Store: update: page state and revision
+        else gone
+            API-->>App: gone
+            App->>Store: update: page gone, checks stop
+            App-->>Learner: once: original page is gone, your copy stays
+        else failed or too many requests
+            App->>App: no message, waits longer after a refusal, then 10 s again
+        end
+    end
+    App->>App: three-way diff of base, page and local words
+    App-->>Learner: snackbar with counts and Update (waits while a learning session runs)
+    Learner->>App: Update, checks or unchecks lines, Take changes
+    App->>Store: update: checked lines applied with progress kept, unchecked declined (base moves to the page value)
+    App-->>Learner: updated words
+```
 
 ## 7. Deployment view
 
