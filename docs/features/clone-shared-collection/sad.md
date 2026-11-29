@@ -303,17 +303,17 @@ Nothing new is deployed beside the existing units. The Worker is redeployed with
 
 ## 9. Architecture decisions
 
-<!-- 🎯 Why: the REVERSE INDEX onto the adr/ folder. `ls adr/` gives the files; §9 gives the
-     semantics — why they exist, which SAD section they attach to, what status.
-     📋 Write: a 4-column table, one row per ADR. Mixed status is fine.
-     📌 e.g. «0001 | Store content as a table of typed blocks | Accepted | §4». -->
-
 | # | Title | Status | Section |
 |---|---|---|---|
-| <NNNN> | <imperative — e.g. "Use a sliding-window counter for rate limiting"> | Accepted | §<N> |
-| <NNNN> | <imperative — e.g. "Co-locate the worker in the API process"> | Accepted | §<N> |
+| 0001 | Build the feature across the app, the Worker API and the shared page | Accepted | §4 |
+| 0002 | Keep the phone's row ids on the shared page | Accepted | §4 |
+| 0003 | Poll the change feed and read the whole page after a republish | Accepted | §4 |
+| 0004 | Keep the page base as JSON on the word collection | Accepted | §5 |
+| 0005 | Open page links with Flutter's built-in deep linking | Accepted | §4 |
+| 0006 | Draw the QR code in the Worker with a vendored encoder | Accepted | §5 |
+| 0007 | Run one app-wide page watcher with a global snackbar host | Accepted | §5 |
 
-ADR files live under `docs/features/<slug>/adr/NNNN-<title>.md`.
+ADR files live under `docs/features/clone-shared-collection/adr/NNNN-<title>.md`.
 
 ## 10. Quality requirements
 
