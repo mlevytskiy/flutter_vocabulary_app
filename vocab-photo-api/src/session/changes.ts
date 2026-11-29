@@ -27,6 +27,9 @@ import { CELL_FIELDS, ID_PATTERN, type CellField } from "./types";
  * with no words goes out as `removedDialogues`. The keys `dialogues` and
  * `removedDialogues` are present only when non-empty, so an answer without
  * dialogue changes is exactly what it was before.
+ *
+ * Without `since` the same route is the full read of the page (clone-shared-collection
+ * ADR-0003), see `handleFullRead`.
  */
 
 interface ChangedRow {
@@ -139,13 +142,138 @@ function* dialogueChanges(changed: ChangedDialogue[], wordsByDialogue: Map<strin
   }
 }
 
+const gone = () => jsonResponse({ error: "This word list is gone.", code: "gone" }, 404);
+
+interface FullSession {
+  rev: number;
+  expires_at: string;
+  title: string | null;
+  description: string | null;
+  tags_json: string | null;
+  detail: string;
+}
+
+interface FullRowRecord {
+  id: string;
+  position: number;
+  source_id: string | null;
+  word: string;
+  translation: string;
+  definition: string;
+  context: string | null;
+  context_form: string | null;
+  context_translation: string | null;
+  origin_json: string | null;
+}
+
+interface FullSourceRecord {
+  id: string;
+  ord: number;
+  kind: "photo" | "set";
+  name: string | null;
+  url: string | null;
+  media_type: string | null;
+  status: "pending" | "arrived";
+}
+
+function readFullPage(env: Env, sessionId: string) {
+  return env.DB.batch([
+    env.DB.prepare(
+      `SELECT rev, expires_at, title, description, tags_json, detail FROM sessions WHERE id = ?1`
+    ).bind(sessionId),
+    env.DB.prepare(
+      `SELECT id, position, source_id, word, translation, definition,
+              context, context_form, context_translation, origin_json
+       FROM rows WHERE session_id = ?1 AND deleted_at_rev IS NULL ORDER BY position`
+    ).bind(sessionId),
+    env.DB.prepare(
+      `SELECT id, ord, kind, name, url, media_type, status FROM sources WHERE session_id = ?1 ORDER BY ord`
+    ).bind(sessionId),
+    env.DB.prepare(
+      `SELECT id, position, lines_json, picture_arrived_rev, picture_media_type
+       FROM dialogues WHERE session_id = ?1 ORDER BY position`
+    ).bind(sessionId),
+    env.DB.prepare(
+      `SELECT dw.dialogue_id, r.id AS row_id, r.word, r.translation, r.definition
+       FROM dialogue_words dw JOIN rows r ON r.session_id = dw.session_id AND r.id = dw.row_id
+       WHERE dw.session_id = ?1 AND r.deleted_at_rev IS NULL ORDER BY r.position`
+    ).bind(sessionId),
+  ]);
+}
+
+function groupWords(words: DialogueWordRow[]): Map<string, DialogueWordRow[]> {
+  const byDialogue = new Map<string, DialogueWordRow[]>();
+  for (const word of words) {
+    const list = byDialogue.get(word.dialogue_id) ?? [];
+    list.push(word);
+    byDialogue.set(word.dialogue_id, list);
+  }
+  return byDialogue;
+}
+
+/**
+ * The full read (clone-shared-collection ADR-0003, contract `FullPage`): the whole live page in
+ * one D1 batch -- title, description, tags, detail, the live rows in page order (a row whose word
+ * was emptied included, as the page shows it) with their sentence and film origin, every source
+ * slot (sets always arrived; a photo says whether its bytes arrived) and the live dialogues.
+ * Every new field is null on a page published before that feature.
+ */
+async function handleFullRead(env: Env, sessionId: string): Promise<Response> {
+  let [sessionRead, rowsRead, sourcesRead, dialoguesRead, dialogueWordsRead] = await readFullPage(env, sessionId);
+  let session = (sessionRead.results as FullSession[])[0];
+  if (!session) {
+    // A link still only in KV: loading it imports it into D1 (T4).
+    if (!(await isLiveSession(env, sessionId))) return gone();
+    [sessionRead, rowsRead, sourcesRead, dialoguesRead, dialogueWordsRead] = await readFullPage(env, sessionId);
+    session = (sessionRead.results as FullSession[])[0];
+    if (!session) return gone();
+  }
+  if (Date.parse(session.expires_at) <= Date.now()) return gone();
+
+  const rows = (rowsRead.results as FullRowRecord[]).map((row) => ({
+    rowId: row.id,
+    position: row.position,
+    sourceId: row.source_id,
+    word: row.word,
+    translation: row.translation,
+    definition: row.definition,
+    context: row.context,
+    contextForm: row.context_form,
+    contextTranslation: row.context_translation,
+    origin: row.origin_json === null ? null : (JSON.parse(row.origin_json) as unknown),
+  }));
+  const sources = (sourcesRead.results as FullSourceRecord[]).map((source) =>
+    source.kind === "set"
+      ? { id: source.id, ord: source.ord, kind: source.kind, arrived: true, name: source.name ?? "", url: source.url ?? "" }
+      : source.status === "arrived"
+        ? { id: source.id, ord: source.ord, kind: source.kind, arrived: true, mediaType: source.media_type ?? "" }
+        : { id: source.id, ord: source.ord, kind: source.kind, arrived: false }
+  );
+  const wordsByDialogue = groupWords(dialogueWordsRead.results as DialogueWordRow[]);
+  const dialogues = [...dialogueChanges(dialoguesRead.results as ChangedDialogue[], wordsByDialogue)].filter(
+    (dialogue) => typeof dialogue !== "string"
+  );
+  return jsonResponse({
+    full: true,
+    rev: session.rev,
+    title: session.title,
+    description: session.description,
+    tags: session.tags_json === null ? null : (JSON.parse(session.tags_json) as unknown),
+    detail: session.detail,
+    rows,
+    sources,
+    dialogues,
+  });
+}
+
 async function handleChanges({ url, env, params }: RouteContext): Promise<Response> {
+  // No cursor at all is the full read; a cursor that is not a revision stays a 400.
+  if (!url.searchParams.has("since")) return handleFullRead(env, params.id);
   const sinceParam = url.searchParams.get("since") ?? "";
   if (!SINCE_RE.test(sinceParam) || !Number.isSafeInteger(Number(sinceParam))) {
     return jsonResponse({ error: "since must be a revision (a whole number from 0).", code: "bad_request" }, 400);
   }
   const since = Number(sinceParam);
-  const gone = () => jsonResponse({ error: "This word list is gone.", code: "gone" }, 404);
 
   let [sessionRead, rowsRead, sourcesRead, dialoguesRead, dialogueWordsRead] = await readFeed(env, params.id, since);
   let session = (sessionRead.results as SessionRevs[])[0];
@@ -193,12 +321,7 @@ async function handleChanges({ url, env, params }: RouteContext): Promise<Respon
     mediaType: source.media_type,
     rev: source.arrived_rev,
   }));
-  const wordsByDialogue = new Map<string, DialogueWordRow[]>();
-  for (const word of dialogueWordsRead.results as DialogueWordRow[]) {
-    const list = wordsByDialogue.get(word.dialogue_id) ?? [];
-    list.push(word);
-    wordsByDialogue.set(word.dialogue_id, list);
-  }
+  const wordsByDialogue = groupWords(dialogueWordsRead.results as DialogueWordRow[]);
   const dialogues: unknown[] = [];
   const removedDialogues: string[] = [];
   for (const dialogue of dialogueChanges(dialoguesRead.results as ChangedDialogue[], wordsByDialogue)) {

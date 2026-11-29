@@ -7,7 +7,7 @@ acs: ["AC-09", "AC-12", "AC-13", "AC-17"]
 files_hint: ["vocab-photo-api/src/session/changes.ts", "vocab-photo-api/test/changes-full-read.test.mjs"]
 owner: "Maksym"
 estimate: "M"
-status: "todo"
+status: "done"
 ---
 
 # T03 — Answer the change feed without a cursor with the whole page
@@ -24,12 +24,18 @@ The app reads a scanned page and a republished page in one request ([ADR-0003](.
 
 ## Definition of Done
 
-- [ ] Worker test: a full read returns every field of the contract's full-read schema in page order, wordless rows included as the page shows them
-- [ ] Worker test: an expired page answers 404 `gone`; a bad `since` keeps its existing 400
-- [ ] Worker test: the no-change delta answer is ≤ 2 KB (QG-2)
-- [ ] Existing `changes*.test.mjs` stay green; `tool/worker_typecheck.sh` clean
-- [ ] `flutter analyze` + `tool/worker_typecheck.sh` clean; `tool/test.sh -q changed` green (Worker files named per docs/testing.md)
+- [x] Worker test: a full read returns every field of the contract's full-read schema in page order, wordless rows included as the page shows them
+- [x] Worker test: an expired page answers 404 `gone`; a bad `since` keeps its existing 400
+- [x] Worker test: the no-change delta answer is ≤ 2 KB (QG-2)
+- [x] Existing `changes*.test.mjs` stay green; `tool/worker_typecheck.sh` clean
+- [x] `flutter analyze` + `tool/worker_typecheck.sh` clean; `tool/test.sh -q changed` green (Worker files named per docs/testing.md)
 
 ## Notes
 
 Runs in parallel with T02 (different files). The full read never needs a rate limit (sad §8).
+
+Done 2026-11-29. Feature tests: `vocab-photo-api/test/changes-full-read.test.mjs` (new),
+`changes.test.mjs` (the old "no `since` → 400" assertion now expects the full read, per the
+contract), `changes-dialogues.test.mjs`. `sources` follows the contract's `FullSource`: every
+slot is listed, a photo whose bytes have not arrived as `arrived: false` (no `mediaType`), so the
+app can retry it later (AC-27). `since=` (present but empty) stays a 400.

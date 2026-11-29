@@ -137,7 +137,8 @@ test("the feed answers gone for unknown and expired ids, refuses a bad cursor, a
     assert.equal(bad.status, 400, `since=${since}`);
     assert.equal(bad.body.code, "bad_request");
   }
-  assert.equal((await fetch(`${baseUrl}/s/${id}/changes`)).status, 400);
+  // No `since` at all is the full read (clone-shared-collection ADR-0003, changes-full-read.test.mjs).
+  assert.equal((await fetch(`${baseUrl}/s/${id}/changes`)).status, 200);
 
   // Polling is not a page write: 320 polls from one address in a minute all answer.
   const ip = `192.168.3.${Math.floor(Math.random() * 250)}`;
