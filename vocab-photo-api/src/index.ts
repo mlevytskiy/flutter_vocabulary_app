@@ -26,6 +26,7 @@ import { generateRoutes } from "./generate/routes";
 import { deleteOldGenerateWindows } from "./generate/allowance";
 import { storyRoutes } from "./story/routes.ts";
 import { namingRoutes } from "./naming/routes.ts";
+import { authRoutes } from "./auth/routes.ts";
 import { deleteOldPictures } from "./story/store.ts";
 
 export type { Env } from "./env";
@@ -181,6 +182,7 @@ const ROUTES: RouteDefinition[] = [
   ...learnRoutes,
   ...storyRoutes,
   ...namingRoutes,
+  ...authRoutes,
 ];
 
 export default {

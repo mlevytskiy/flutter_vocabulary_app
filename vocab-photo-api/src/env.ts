@@ -44,6 +44,13 @@ export interface Env {
   ANDROID_CERT_FINGERPRINTS?: string;
   /** `<Apple team id>.com.levytskiy.vocabularyapp`, for /.well-known/apple-app-site-association (ADR-0005). */
   APPLE_APP_ID?: string;
+  /**
+   * Google OAuth client ids whose ID tokens may sign in (account-login), comma-separated: the
+   * Web client id the app passes as serverClientId. Unset: Google sign-in answers bad_google_token.
+   */
+  GOOGLE_CLIENT_IDS?: string;
+  /** Overrides Google's tokeninfo URL; unset in production. The tests point it at a local stub. */
+  GOOGLE_TOKENINFO_URL?: string;
   APP_SHARED_SECRET: string;
   RATE_LIMITER: { limit: (opts: { key: string }) => Promise<{ success: boolean }> };
   /** Page writes per IP: save cell, add row, delete row, define (good-looking-web, sad §8). */

@@ -864,15 +864,57 @@ mixin _WordRows<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Saves the context typed under the row's fields (Words: word context
   /// field, owner 2026-11-03). '' clears it; text the learner wrote counts as
   /// from the source, since only the backfill writes AI context.
-  void _saveContext(int index, String text) {
+  void _saveContext(int index, String text, {ContextKind? kind}) {
     if (index < 0 || index >= _wordPairs.length) return;
-    final kind = text.isEmpty ? ContextKind.none : ContextKind.source;
+    final k = kind ?? (text.isEmpty ? ContextKind.none : ContextKind.source);
     setState(() {
       _wordPairs[index]
         ..context = text
-        ..contextKind = kind;
+        ..contextKind = k;
     });
-    _pushRow(index, context: text, contextKind: kind);
+    _pushRow(index, context: text, contextKind: k);
+  }
+
+  /// Autofill context with AI (owner, 2026-12-01): a new sentence for the
+  /// row's word, saved as an AI context. [current] is what the field holds
+  /// now; the returned undo puts it back (with the row's kind when it is the
+  /// stored context). Null, with a snackbar, when nothing was written.
+  Future<VoidCallback?> _generateContext(int index, String current) async {
+    final word = _wordControllers[index].text.trim();
+    if (word.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Type the word first.')));
+      return null;
+    }
+    final pair = _wordPairs[index];
+    final collectionId = _collectionIdNow;
+    final String sentence;
+    try {
+      sentence = await ref.read(learnApiServiceProvider).wordContext(
+            word: word,
+            translation: _translationControllers[index].text.trim(),
+            avoid: current,
+          );
+    } on LearnApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e.error == LearnApiError.dayLimit
+                ? "Today's AI limit is reached. Try again tomorrow."
+                : 'Could not write a sentence. Try again.')));
+      }
+      return null;
+    }
+    if (!mounted || _collectionIdNow != collectionId) return null;
+    final at = _wordPairs.indexOf(pair);
+    if (at < 0) return null;
+    final oldKind = current == pair.context.trim()
+        ? pair.contextKind
+        : (current.isEmpty ? ContextKind.none : ContextKind.source);
+    _saveContext(at, sentence, kind: ContextKind.ai);
+    return () {
+      final now = _wordPairs.indexOf(pair);
+      if (now >= 0 && mounted) _saveContext(now, current, kind: oldKind);
+    };
   }
 
   /// The row with every field, icon and button, as on the main screen.
@@ -914,6 +956,7 @@ mixin _WordRows<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       rowContext: _wordPairs[index].context,
       rowContextKind: _wordPairs[index].contextKind,
       onContextChanged: (text) => _saveContext(index, text),
+      onGenerateContext: (current) => _generateContext(index, current),
       canLoadTranslationOptions: _canLoadTranslationOptions(index),
       onLoadTranslations: () => _loadTranslationOptions(index),
       popupController: _popupControllers.putIfAbsent(index, () => MyCustomPopupMenuController()),

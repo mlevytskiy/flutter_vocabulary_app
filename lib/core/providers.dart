@@ -25,6 +25,8 @@ import 'clone/shared_page_client.dart';
 import 'link/link_fetcher.dart';
 import 'link/link_page_reader.dart';
 import 'pdf/pdf_default_rules.dart';
+import 'account/account_api.dart';
+import 'account/google_id_token.dart';
 import 'services/dictionary_service.dart';
 import 'services/exam_result_sink.dart';
 import 'services/google_translate_service.dart';
@@ -218,6 +220,14 @@ PronunciationService pronunciationService(Ref ref) => PronunciationService(
 /// AC-31).
 @Riverpod(keepAlive: true)
 OpenAiVoiceService openAiVoiceService(Ref ref) => OpenAiVoiceService();
+
+/// The Worker's account routes (account-login, owner 2026-11-30).
+@Riverpod(keepAlive: true)
+AccountApi accountApi(Ref ref) => AccountApi();
+
+/// Google ID tokens for sign-in and for connecting Google (account-login).
+@Riverpod(keepAlive: true)
+GoogleIdTokenSource googleIdTokenSource(Ref ref) => PluginGoogleIdTokenSource();
 
 /// Dictionary senses for the definition field, via the Worker (ADR-0002).
 @Riverpod(keepAlive: true)

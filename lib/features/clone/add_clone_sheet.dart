@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../../core/clone/clone_maker.dart';
 import '../../core/clone/page_snapshot.dart';
+import '../../core/models/collection_name.dart';
 import '../../core/models/collection_folder.dart';
 import '../../core/models/word_collection.dart';
 import '../../core/services/collection_store.dart';
 import '../collections/name_dialog.dart';
 
-/// Makes and files the clone; null when it could not be stored.
+/// Makes and files the clone under [name], making it the current
+/// collection when [makeCurrent]; null when it could not be stored.
 typedef AddCloneCall = Future<WordCollection?> Function(
-    String? folderId, String? newFolderName);
+    String? folderId, String? newFolderName, String name, bool makeCurrent);
 
 /// "Add to my collections" (clone-shared-collection SCR-08, AC-09 to AC-11):
-/// the page's name and word count, and where to file the copy. [add] is
-/// called on Add; [onAdded] after it stored the clone and the sheet closed.
+/// the copy's name (the page's, editable), its word count, and where to
+/// file it, and whether it becomes the current collection (on by default).
+/// [add] is called on Add; [onAdded] after it stored the clone as the
+/// current one and the sheet closed. A copy not made current only shows
+/// "Added …".
 Future<void> showAddCloneSheet(
   BuildContext context, {
   required PageSnapshot page,
@@ -20,13 +26,19 @@ Future<void> showAddCloneSheet(
   required AddCloneCall add,
   required VoidCallback onAdded,
 }) async {
-  final added = await showModalBottomSheet<bool>(
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final added = await showModalBottomSheet<({String name, bool current})>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) => _AddCloneSheet(page: page, store: store, add: add),
   );
-  if (added == true) onAdded();
+  if (added == null) return;
+  if (added.current) {
+    onAdded();
+  } else {
+    messenger?.showSnackBar(SnackBar(content: Text('Added "${added.name}"')));
+  }
 }
 
 class _AddCloneSheet extends StatefulWidget {
@@ -46,6 +58,16 @@ class _AddCloneSheetState extends State<_AddCloneSheet> {
   String? _folderName;
   String? _newName;
   bool _adding = false;
+  bool _makeCurrent = true;
+  late final TextEditingController _name =
+      TextEditingController(text: defaultCloneName(widget.page));
+  String? _nameError;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   String get _subtitle => _newName != null
       ? '$_newName (new)'
@@ -58,8 +80,8 @@ class _AddCloneSheetState extends State<_AddCloneSheet> {
     final picked = await showModalBottomSheet<({String? id, String? name})>(
       context: context,
       useSafeArea: true,
-      builder: (context) =>
-          _FolderList(folders: folders, selected: _newName != null ? null : _folderId),
+      builder: (context) => _FolderList(
+          folders: folders, selected: _newName != null ? null : _folderId),
     );
     if (picked == null) return;
     setState(() {
@@ -80,19 +102,28 @@ class _AddCloneSheetState extends State<_AddCloneSheet> {
   }
 
   Future<void> _add() async {
-    setState(() => _adding = true);
-    final clone = await widget.add(_folderId, _newName);
+    final name = _name.text.trim();
+    if (collectionNameProblem(name) != null) {
+      setState(() => _nameError = nameProblemMessage);
+      return;
+    }
+    setState(() {
+      _nameError = null;
+      _adding = true;
+    });
+    final clone = await widget.add(_folderId, _newName, name, _makeCurrent);
     if (!mounted) return;
     if (clone == null) {
       setState(() => _adding = false);
       return;
     }
-    Navigator.pop(context, true);
+    Navigator.pop(context, (name: clone.name, current: _makeCurrent));
   }
 
   @override
   Widget build(BuildContext context) {
-    final words = widget.page.rows.where((r) => r.word.trim().isNotEmpty).length;
+    final words =
+        widget.page.rows.where((r) => r.word.trim().isNotEmpty).length;
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -105,8 +136,22 @@ class _AddCloneSheetState extends State<_AddCloneSheet> {
               children: [
                 Text('Add to my collections',
                     style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 4),
-                Text(widget.page.title ?? 'Vocabulary'),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('clone-name'),
+                  controller: _name,
+                  enabled: !_adding,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: 'Name',
+                    errorText: _nameError,
+                    errorMaxLines: 2,
+                  ),
+                  onChanged: (_) {
+                    if (_nameError != null) setState(() => _nameError = null);
+                  },
+                ),
+                const SizedBox(height: 8),
                 Text('$words ${words == 1 ? 'word' : 'words'}'),
               ],
             ),
@@ -123,6 +168,15 @@ class _AddCloneSheetState extends State<_AddCloneSheet> {
             leading: const Icon(Icons.create_new_folder),
             title: const Text('New folder'),
             onTap: _adding ? null : _newFolder,
+          ),
+          CheckboxListTile(
+            key: const Key('clone-make-current'),
+            value: _makeCurrent,
+            onChanged: _adding
+                ? null
+                : (v) => setState(() => _makeCurrent = v ?? true),
+            title: const Text('This collection will be current'),
+            controlAffinity: ListTileControlAffinity.leading,
           ),
           const Divider(height: 1),
           Padding(

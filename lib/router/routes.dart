@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../core/clone/pending_scan.dart';
 import '../core/models/tag_kind.dart';
+import '../features/account/account_screen.dart';
+import '../features/account/register_screen.dart';
 import '../features/app_settings/app_settings_screen.dart';
 import '../features/collections/collections_screen.dart';
 import '../features/collections/collections_settings_screen.dart';
@@ -181,6 +183,27 @@ class ScanQrRoute extends GoRouteData with $ScanQrRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) => const ScanQrScreen();
+}
+
+/// "Account" (account-login, owner 2026-11-30), pushed from the side menu
+/// over the current screen: sign in, or the signed-in account.
+@TypedGoRoute<AccountRoute>(
+  path: '/account',
+  routes: [TypedGoRoute<AccountRegisterRoute>(path: 'register')],
+)
+class AccountRoute extends GoRouteData with $AccountRoute {
+  const AccountRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const AccountScreen();
+}
+
+/// "Create account" (account-login), pushed from the sign-in page.
+class AccountRegisterRoute extends GoRouteData with $AccountRegisterRoute {
+  const AccountRegisterRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) => const RegisterScreen();
 }
 
 /// "Changes from the shared page" (clone-shared-collection, SCR-12): the

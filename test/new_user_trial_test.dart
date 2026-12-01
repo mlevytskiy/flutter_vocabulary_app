@@ -59,6 +59,19 @@ void main() {
 
   tearDown(() => root.delete(recursive: true));
 
+  test('eraseEverything deletes the files, the preferences and a trial backup '
+      '(account-login: Delete from this phone)', () async {
+    await trial.start();
+    await File('${documents.path}/trial.isar').writeAsString('trial db');
+    expect(await trial.backupTakenAt(), isNotNull);
+    await trial.eraseEverything();
+    expect(closed, 2);
+    expect(documents.listSync(), isEmpty);
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    expect(await trial.backupTakenAt(), isNull);
+    expect(Directory('${root.path}/support/new_user_backup').existsSync(), isFalse);
+  });
+
   test('no backup, no trial', () async {
     expect(await trial.backupTakenAt(), isNull);
   });

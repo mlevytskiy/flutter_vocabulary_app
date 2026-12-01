@@ -705,12 +705,13 @@ class CollectionStore {
   /// transaction (clone-shared-collection AC-09, AC-10): at the end of
   /// [folderId]'s level, the top level when null, or in a folder made in the
   /// top level named [newFolderName]. The clone becomes the current
-  /// collection. Returns null, storing nothing, when the folder is missing or
+  /// collection unless [makeCurrent] is false. Returns null, storing nothing, when the folder is missing or
   /// in the bin, [newFolderName] is not a folder name, or the write failed.
   Future<WordCollection?> createClone(
     WordCollection clone, {
     String? folderId,
     String? newFolderName,
+    bool makeCurrent = true,
   }) async {
     if (newFolderName != null && collectionNameProblem(newFolderName) != null) {
       return null;
@@ -740,7 +741,7 @@ class CollectionStore {
         return true;
       });
       if (!done) return null;
-      await setCurrentCollectionId(clone.collectionId);
+      if (makeCurrent) await setCurrentCollectionId(clone.collectionId);
       return clone;
     } catch (_) {
       return null;

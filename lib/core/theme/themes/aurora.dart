@@ -41,6 +41,7 @@ final aurora = AppThemeSpec(
         onPopup: ice,
         addAccent: mint,
         contextAccent: mint,
+        contextUndo: const Color(0xFFFF8A80),
         fab: mint,
         fabActive: const Color(0xFF3DD9B8),
         onFab: const Color(0xFF00201A),

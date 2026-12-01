@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../core/account/account_notifier.dart';
+import '../../core/account/google_id_token.dart';
 
 import '../../router/routes.dart';
 
@@ -28,6 +32,7 @@ class AppDrawer extends StatefulWidget {
   static const learningNowKey = Key('drawer-learning-now');
   static const appSettingsKey = Key('drawer-app-settings');
   static const scanQrKey = Key('drawer-scan-qr');
+  static const accountKey = Key('drawer-account');
 
   @override
   State<AppDrawer> createState() => _AppDrawerState();
@@ -37,6 +42,7 @@ class _AppDrawerState extends State<AppDrawer> {
   /// The screen to show once the drawer has closed.
   String? _pendingLocation;
   bool _pushScan = false;
+  bool _pushAccount = false;
   GoRouter? _router;
 
   /// The Scaffold drops the drawer from the tree once it is fully closed.
@@ -50,6 +56,10 @@ class _AppDrawerState extends State<AppDrawer> {
     if (_pushScan && router != null) {
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => router.push(const ScanQrRoute().location));
+    }
+    if (_pushAccount && router != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+          (_) => router.push(const AccountRoute().location));
     }
     super.dispose();
   }
@@ -108,6 +118,27 @@ class _AppDrawerState extends State<AppDrawer> {
             Navigator.pop(context);
           },
         ),
+        // account-login (owner 2026-11-30): phone app only. Opens over the
+        // current screen like the scanner; shows who is signed in.
+        if (accountsSupported)
+          Consumer(
+            builder: (context, ref, _) {
+              final account = ref.watch(accountProvider).value;
+              return ListTile(
+                key: AppDrawer.accountKey,
+                leading: Icon(account == null
+                    ? Icons.account_circle_outlined
+                    : Icons.account_circle),
+                title: const Text('Account'),
+                subtitle: Text(account?.name ?? 'Sign in or create one'),
+                onTap: () {
+                  _pushAccount = true;
+                  _router = GoRouter.of(context);
+                  Navigator.pop(context);
+                },
+              );
+            },
+          ),
       ],
     );
     return Drawer(child: widget.wrap?.call(list) ?? list);

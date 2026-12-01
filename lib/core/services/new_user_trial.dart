@@ -92,6 +92,19 @@ class NewUserTrial {
     await backup.delete(recursive: true);
   }
 
+  /// Deletes every piece of the user's data on this phone: the documents
+  /// folder, every preference and a trial's backup (account-login: "Delete
+  /// account" and "Delete from this phone", owner 2026-11-30). Like [start],
+  /// the caller must have dropped everything that uses the database.
+  Future<void> eraseEverything() async {
+    await _closeDatabase();
+    await _deleteContents(await _documents());
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+    final backup = await _backup();
+    if (await backup.exists()) await backup.delete(recursive: true);
+  }
+
   // Each value tagged with its type, so a restore writes it back as it was.
   static Map<String, Object> _snapshot(SharedPreferences prefs) => {
         for (final key in prefs.getKeys())

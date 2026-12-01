@@ -34,10 +34,15 @@ class _NoWords extends WordsNotifier {
 
 void main() {
   collectionsScreenTests();
-  testWidgets('the side menu ends with "Learning progress" and "Scan QR code"', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(
-          drawer: AppDrawer(current: AppMenuItem.words), body: SizedBox()),
+  testWidgets(
+      'the side menu ends with "Learning progress", "Scan QR code" and '
+      '"Account" (account-login, owner 2026-11-30)', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+            drawer: AppDrawer(current: AppMenuItem.words), body: SizedBox()),
+      ),
     ));
     final scaffold = tester.state<ScaffoldState>(find.byType(Scaffold));
     scaffold.openDrawer();
@@ -49,8 +54,10 @@ void main() {
       'Words',
       'App settings',
       'Learning progress',
-      'Scan QR code'
+      'Scan QR code',
+      'Account'
     ]);
+    expect(find.text('Sign in or create one'), findsOneWidget);
     expect(find.text('Learning now'), findsNothing);
   });
 

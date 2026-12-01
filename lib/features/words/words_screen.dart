@@ -20,6 +20,7 @@ import '../../core/models/vocab_word.dart';
 import '../../core/models/word_origin.dart';
 import '../../core/models/word_pair.dart';
 import '../../core/providers.dart';
+import '../../core/services/learn_api_service.dart';
 import '../../core/services/pronunciation_service.dart';
 import '../../core/services/vocab_photo_service.dart';
 import '../../router/routes.dart';

@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:isar_community/isar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +15,7 @@ import 'package:flutter_vocabulary_app/core/models/word_pair.dart';
 import 'package:flutter_vocabulary_app/core/providers.dart';
 import 'package:flutter_vocabulary_app/core/theme/app_decor.dart';
 import 'package:flutter_vocabulary_app/core/services/collection_store.dart';
+import 'package:flutter_vocabulary_app/core/services/learn_api_service.dart';
 import 'package:flutter_vocabulary_app/features/words/widgets/dashed_add_button.dart';
 import 'package:flutter_vocabulary_app/features/words/widgets/word_context_field.dart';
 import 'package:flutter_vocabulary_app/features/words/words_notifier.dart';
@@ -23,6 +27,104 @@ import 'seed_collections.dart';
 /// and Translation fields — text + edit icon, "+add context", and editing.
 void main() {
   Finder contextField() => find.byKey(WordContextField.fieldKey);
+
+  // Autofill context with AI (owner, 2026-12-01).
+  group('WordContextField autofill with AI', () {
+    Future<({List<String> asked, List<String> undone})> pumpAi(
+        WidgetTester tester, String text) async {
+      final asked = <String>[];
+      final undone = <String>[];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => WordContextField(
+              contextText: text,
+              onSave: (t) => setState(() => text = t),
+              onGenerate: (current) async {
+                asked.add(current);
+                setState(() => text = 'A brand new sentence.');
+                return () => setState(() {
+                      undone.add(current);
+                      text = current;
+                    });
+              },
+            ),
+          ),
+        ),
+      ));
+      return (asked: asked, undone: undone);
+    }
+
+    Future<void> openEditor(WidgetTester tester) async {
+      final add = find.text('+add context');
+      await tester.tap(add.evaluate().isEmpty ? find.byKey(WordContextField.editKey) : add);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('the AI button sits above OK; an empty field just fills and leaves editing',
+        (tester) async {
+      final r = await pumpAi(tester, '');
+      await openEditor(tester);
+      final ai = tester.getCenter(find.byKey(WordContextField.aiKey));
+      final ok = tester.getCenter(find.byKey(WordContextField.okKey));
+      expect(ai.dy, lessThan(ok.dy));
+      expect(ai.dx, closeTo(ok.dx, 1));
+
+      await tester.tap(find.byKey(WordContextField.aiKey));
+      await tester.pump();
+      expect(r.asked, ['']);
+      expect(contextField(), findsNothing);
+      expect(find.textContaining('A brand new sentence.'), findsOneWidget);
+      expect(find.byKey(WordContextField.oldKey), findsNothing);
+    });
+
+    testWidgets('a replaced sentence shows under it with 10 to 1 and goes after 10 s',
+        (tester) async {
+      await pumpAi(tester, 'The old one.');
+      await openEditor(tester);
+      await tester.tap(find.byKey(WordContextField.aiKey));
+      await tester.pump();
+      expect(contextField(), findsNothing);
+      expect(find.textContaining('A brand new sentence.'), findsOneWidget);
+      expect(find.byKey(WordContextField.oldKey), findsOneWidget);
+      final old = find.descendant(
+          of: find.byKey(WordContextField.oldKey), matching: find.byType(RichText));
+      expect(
+          tester.widgetList<RichText>(old).any((t) => t.text.toPlainText().contains('The old one.')),
+          isTrue);
+      expect(find.text('Redo'), findsOneWidget);
+      for (final n in [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) {
+        expect(find.text('$n'), findsOneWidget, reason: '$n left');
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.byKey(WordContextField.oldKey), findsNothing);
+      expect(find.textContaining('A brand new sentence.'), findsOneWidget);
+    });
+
+    testWidgets('Redo puts the old sentence back', (tester) async {
+      final r = await pumpAi(tester, 'The old one.');
+      await openEditor(tester);
+      await tester.tap(find.byKey(WordContextField.aiKey));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(find.byKey(WordContextField.redoKey));
+      await tester.pump();
+      expect(r.undone, ['The old one.']);
+      expect(find.byKey(WordContextField.oldKey), findsNothing);
+      expect(find.textContaining('The old one.'), findsOneWidget);
+      expect(find.textContaining('A brand new sentence.'), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('no onGenerate, no AI button', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: WordContextField(contextText: '', onSave: (_) {}))));
+      await openEditor(tester);
+      expect(find.byKey(WordContextField.okKey), findsOneWidget);
+      expect(find.byKey(WordContextField.aiKey), findsNothing);
+    });
+  });
 
   group('WordContextField', () {
     Future<List<String>> pump(WidgetTester tester, String text) async {
@@ -154,8 +256,15 @@ void main() {
           if (dir.existsSync()) dir.deleteSync(recursive: true);
         });
       });
+      final asked = <Map<String, dynamic>>[];
       final container = ProviderContainer(overrides: [
         collectionStoreProvider.overrideWith((ref) async => store),
+        learnApiServiceProvider.overrideWithValue(LearnApiService(
+            client: MockClient((request) async {
+          asked.add({'path': request.url.path, ...jsonDecode(request.body) as Map<String, dynamic>});
+          return http.Response(jsonEncode({'sentence': 'She stayed tenacious to the end.'}), 200,
+              headers: {'content-type': 'application/json'});
+        }))),
       ]);
       await tester.runAsync(() async {
         await container.read(wordsProvider.future);
@@ -203,6 +312,28 @@ void main() {
       expect(words()[1].contextKind, ContextKind.none);
       expect(find.textContaining('the cat sat'), findsNothing);
       expect(find.byKey(WordContextField.editKey), findsOneWidget);
+
+      // Autofill with AI (owner, 2026-12-01): row 0's sentence is replaced and
+      // saved as an AI context; Redo puts the old one back.
+      await tester.tap(find.byKey(WordContextField.editKey));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(WordContextField.aiKey));
+      await tester.pump();
+      await tester.pump();
+      expect(asked.single['path'], '/words/context');
+      expect(asked.single['word'], 'tenacious');
+      expect(asked.single['translation'], 'наполегливий');
+      expect(asked.single['avoid'], 'a tenacious fighter');
+      expect(words()[0].context, 'She stayed tenacious to the end.');
+      expect(words()[0].contextKind, ContextKind.ai);
+      expect(find.byKey(WordContextField.oldKey), findsOneWidget);
+      expect(find.textContaining('a tenacious fighter', findRichText: true), findsWidgets);
+      await tester.tap(find.byKey(WordContextField.redoKey));
+      await tester.pump();
+      expect(words()[0].context, 'a tenacious fighter');
+      expect(words()[0].contextKind, ContextKind.ai);
+      expect(find.byKey(WordContextField.oldKey), findsNothing);
 
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pumpWidget(const SizedBox());

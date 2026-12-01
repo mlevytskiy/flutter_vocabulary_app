@@ -35,6 +35,7 @@ class AppDecor extends ThemeExtension<AppDecor> {
     this.onPopup = Colors.white,
     this.addAccent = const Color(0xFF2962FF),
     this.contextAccent = const Color(0xFF954EF3),
+    this.contextUndo = const Color(0xFFC62828),
     this.fab = Colors.red,
     this.fabActive = const Color(0xFFD32F2F),
     this.onFab = Colors.white,
@@ -102,6 +103,9 @@ class AppDecor extends ThemeExtension<AppDecor> {
     this.onStoryFrame = Colors.white,
     this.reviewCard = const Color(0xFFFFF7E6),
     this.reviewCardBorder = const Color(0xFFEADCB6),
+    this.scanScrim = const Color(0x99000000),
+    this.scanFrame = Colors.white,
+    this.scanFound = const Color(0xFF34C759),
     this.backdrop,
     this.blobs = const [],
   });
@@ -135,6 +139,11 @@ class AppDecor extends ThemeExtension<AppDecor> {
   /// pencil, "+add context" and the Context field's OK tick (Words: word
   /// context field, owner 2026-11-03). Classic's violet ([fabAlt]).
   final Color contextAccent;
+
+  /// The replaced sentence, its countdown, Redo and timer line under a
+  /// context the AI just rewrote (Words: autofill context with AI, owner
+  /// 2026-12-01). Red; lighter on the dark themes.
+  final Color contextUndo;
 
   /// The plus button of a speed dial, and its open state.
   final Color fab;
@@ -262,6 +271,17 @@ class AppDecor extends ThemeExtension<AppDecor> {
   /// Words of the collection being learned keep [panel] / [panelBorder].
   final Color reviewCard;
   final Color reviewCardBorder;
+
+  /// The QR scanner's overlay (clone-shared-collection, owner 2026-11-29):
+  /// the dim over the camera outside the scan square, and the square's
+  /// corner brackets and the hint under it. The same in every theme, since
+  /// it sits on the camera picture.
+  final Color scanScrim;
+  final Color scanFrame;
+
+  /// The scan square's brackets and light fill when a shared list's code is
+  /// read (owner 2026-11-29).
+  final Color scanFound;
 
   /// Painted behind the main screen's list: a gradient and soft colour blobs.
   final Gradient? backdrop;

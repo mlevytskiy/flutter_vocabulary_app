@@ -195,6 +195,27 @@ class LearnApiService {
     };
   }
 
+  /// POST /words/context (Words: autofill context with AI, owner
+  /// 2026-12-01): one new English sentence with [word] in the sense of
+  /// [translation]. Never cached; [avoid] is the row's current sentence, so the
+  /// new one differs from it.
+  Future<String> wordContext({required String word, String translation = '', String? avoid}) async {
+    final json = await _post(
+      '/words/context',
+      {
+        'word': word,
+        'translation': translation,
+        if (avoid != null && avoid.trim().isNotEmpty) 'avoid': avoid,
+      },
+      _dataTimeout,
+    );
+    final sentence = json['sentence'];
+    if (sentence is! String || sentence.trim().isEmpty) {
+      throw LearnApiException(LearnApiError.failed, 'unexpected answer: no sentence');
+    }
+    return sentence.trim();
+  }
+
   /// POST /learn/data, kind "locate" (gap-read word forms, owner
   /// 2026-11-28): each word as its [LocateWord.context] writes it ("came it
   /// up" for "come up"), by rowId; null when the AI found it nowhere there.

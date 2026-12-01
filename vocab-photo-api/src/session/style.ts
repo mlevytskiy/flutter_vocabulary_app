@@ -187,7 +187,7 @@ export const STYLE = `
      the large view, a centred panel with the photo dialog's bar. The SVG is dark on its own light
      square in both colour schemes, so a camera reads it. */
   .qr-code { display: block; width: 100%; height: auto; }
-  .qr-corner { margin-left: auto; align-self: center; flex: none; width: 56px; padding: 0; border: 0;
+  .qr-corner { margin-left: auto; align-self: center; flex: none; width: 112px; padding: 0; border: 0;
                background: none; cursor: zoom-in; line-height: 0; }
   .open-app { display: none; text-decoration: none; }
   .qr-button { display: none; border: 0; font: inherit; font-weight: 600; cursor: pointer; }

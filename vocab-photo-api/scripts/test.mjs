@@ -24,6 +24,7 @@ import { startOpenSubtitlesStub } from "../test/opensubtitles-stub.mjs";
 import { startXaiStub } from "../test/xai-stub.mjs";
 import { startHiggsfieldStub } from "../test/higgsfield-stub.mjs";
 import { startOpenAiStub } from "../test/openai-stub.mjs";
+import { startGoogleStub } from "../test/google-stub.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -75,6 +76,7 @@ const openSubtitlesStub = await startOpenSubtitlesStub();
 const xaiStub = await startXaiStub();
 const higgsfieldStub = await startHiggsfieldStub();
 const openAiStub = await startOpenAiStub();
+const googleStub = await startGoogleStub();
 
 const migrate = spawnSync(
   "npx",
@@ -118,6 +120,9 @@ const worker = spawn(
     // The talk voice (learn-redesign openai-voice): OpenAI's speech API is a stub too.
     "--var", `OPENAI_API_URL:${openAiStub.url}`,
     "--var", "OPENAI_API_KEY:test-key",
+    // App accounts (account-login): Google's tokeninfo is a stub that trusts "STUB:" tokens.
+    "--var", `GOOGLE_TOKENINFO_URL:${googleStub.url}`,
+    "--var", "GOOGLE_CLIENT_IDS:test-web-client",
     "--var", "STORY_TEXT_TIMEOUT_MS:3000",
     // The stub's slow learn reply (2 s) must outlast this (learn-kit AC-24, AC-34).
     "--var", "LEARN_AI_TIMEOUT_MS:1000",
@@ -150,6 +155,7 @@ function stopWorker() {
   xaiStub.close();
   higgsfieldStub.close();
   openAiStub.close();
+  googleStub.close();
 }
 process.on("SIGINT", () => {
   stopWorker();

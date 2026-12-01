@@ -191,6 +191,14 @@ lib/
                                 table_csv.dart (pure: CSV text to rows, quotes, delimiters, BOM)
                                 table_columns.dart (pure: guess the word / translation columns and
                                 header, build word candidates)
+    account/                    (account-login, owner 2026-11-30) accounts, phone app only:
+                                account.dart (Account + AccountRole; plain, kept as JSON in the
+                                preferences), account_api.dart (AccountApi: the Worker's /auth/*
+                                routes, AccountApiException with the person's message per code),
+                                google_id_token.dart (accountsSupported; GoogleIdTokenSource on
+                                google_sign_in), account_notifier.dart (+.g) (accountProvider: the
+                                signed-in account, token in the preferences; sign in, register,
+                                Google, connect/disconnect Google, role, sign out, delete account)
     story/                      mnemonic-story logic shared by several features (rule 3 below):
                                 word_grouping.dart (pure: group sizes 7..19, "All words" / "New words",
                                 groupedWordsKey, planGrouping, applySplit)
@@ -213,6 +221,11 @@ lib/
                                 read once in app.dart)
     widgets/                    synced_text_field_row.dart — moved, unchanged
   features/
+    account/                          (account-login) account_screen.dart (/account: sign-in or
+                                      profile), sign_in_view.dart, register_screen.dart
+                                      (/account/register), profile_view.dart (role, Google, sign out,
+                                      delete account + the phone-data question), role_tiles.dart,
+                                      account_form_parts.dart (headline, error line, buttons, role sheet)
     words/                            the Words screen (word_input until 2026-10-18; route /words)
       words_screen.dart          the screen: composes widgets below, owns controllers/focus as today
       word_rows.dart                  (notes-editing) part of words_screen.dart: mixin _WordRows,

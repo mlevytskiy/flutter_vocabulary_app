@@ -84,8 +84,9 @@ class _AppNoticeHostState extends ConsumerState<AppNoticeHost> {
   @override
   void initState() {
     super.initState();
-    _noticeSub = (widget.notices ?? ref.read(originalPageWatcherProvider).notices)
-        .listen(_onNotice);
+    _noticeSub =
+        (widget.notices ?? ref.read(originalPageWatcherProvider).notices)
+            .listen(_onNotice);
     widget.routeChanges.addListener(_check);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
@@ -136,7 +137,8 @@ class _AppNoticeHostState extends ConsumerState<AppNoticeHost> {
           showCloseIcon: true,
           action: SnackBarAction(
             label: 'Update',
-            onPressed: () => (widget.onOpenChanges ?? _openChanges)(n.collectionId),
+            onPressed: () =>
+                (widget.onOpenChanges ?? _openChanges)(n.collectionId),
           ),
         ),
       PageGoneNotice() => const SnackBar(
@@ -184,13 +186,17 @@ class _AppNoticeHostState extends ConsumerState<AppNoticeHost> {
       context,
       page: page,
       store: () => ref.read(collectionStoreProvider.future),
-      add: (folderId, newFolderName) async => CloneMaker(
+      add: (folderId, newFolderName, name, makeCurrent) async => CloneMaker(
         store: await ref.read(collectionStoreProvider.future),
         client: ref.read(sharedPageClientProvider),
         photos: ref.read(sourcePhotoStoreProvider),
         pictures: ref.read(storyPictureStoreProvider),
         runs: await ref.read(storyRunStoreProvider.future),
-      ).add(pageId, page, folderId: folderId, newFolderName: newFolderName),
+      ).add(pageId, page,
+          folderId: folderId,
+          newFolderName: newFolderName,
+          name: name,
+          makeCurrent: makeCurrent),
       onAdded: widget.onOpened ?? _showWords,
     );
   }
@@ -210,6 +216,8 @@ String changeNoticeText(ChangeCounts c) {
     if (c.changed > 0) '${c.changed} changed',
     if (c.deleted > 0) '${c.deleted} deleted',
   ];
-  if (c.details > 0) parts.add(parts.isEmpty ? 'Details changed' : 'details changed');
+  if (c.details > 0) {
+    parts.add(parts.isEmpty ? 'Details changed' : 'details changed');
+  }
   return parts.join(' · ');
 }

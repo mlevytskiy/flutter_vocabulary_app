@@ -10,6 +10,7 @@ import { learnSpeechRoute } from "./speech.ts";
 import { learnTalkPictureRoute } from "./talk-picture.ts";
 import { learnTalkRoute } from "./talk.ts";
 import { learnTopicsRoute } from "./topics.ts";
+import { wordContextRoute } from "./word-context.ts";
 import { learnWarmUpReactionRoute } from "./warm-up.ts";
 import { EXERCISES, findAvailable, isWordToLearn } from "./exercises";
 import { renderComingSoonPage, renderLearnPage, renderNoWordsPage } from "./page";
@@ -55,6 +56,8 @@ export const learnRoutes: RouteDefinition[] = [
   { method: "GET", pattern: /^\/s\/(?<id>[^/]+)\/learn\/(?<exercise>[^/]+)$/, public: true, handler: handleComingSoonPage },
   // The exercise services (learn-kit): app-only, behind the secret and the per-IP limiter (AC-26).
   learnDataRoute,
+  // A row's context from AI on the Words screen (owner 2026-12-01): uncached, same allowance.
+  wordContextRoute,
   learnCheckRoute,
   // Talk with AI turns (learn-redesign ADR-0007): app-only too, starts counted 20 a day (AC-23, AC-24).
   learnTalkRoute,

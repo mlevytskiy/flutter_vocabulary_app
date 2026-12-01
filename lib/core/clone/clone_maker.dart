@@ -15,20 +15,41 @@ import '../services/story_run_store.dart';
 import 'page_snapshot.dart';
 import 'shared_page_client.dart';
 
+/// The page's name as a collection name: spaces collapsed, at most 60
+/// characters; '' when it has none.
+String _pageName(PageSnapshot s) {
+  final title = (s.title ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return title.length > 60 ? title.substring(0, 60).trim() : title;
+}
+
+/// The name a copy of [s] gets unless the learner changes it.
+String defaultCloneName(PageSnapshot s) {
+  final name = _pageName(s);
+  return name.isNotEmpty && collectionNameProblem(name) == null
+      ? name
+      : 'Vocabulary';
+}
+
 /// The collection a page becomes when a learner adds it: every word with its
 /// page row id, in page order, wordless rows left out, no learning progress,
 /// `publishedId` and `editToken` null, the base and the page both this
 /// snapshot (clone-shared-collection AC-13, AC-14, data-model.md). The
 /// pictures are not here yet: sources are declared, [CloneMaker] fetches them.
-WordCollection cloneFromSnapshot(String pageId, PageSnapshot s) {
+///
+/// [name], when given and valid, is the learner's own name for the copy;
+/// otherwise the page's name ([defaultCloneName]).
+WordCollection cloneFromSnapshot(String pageId, PageSnapshot s,
+    {String? name}) {
   final clone = WordCollection.create();
   final rows = [
     for (final r in s.rows)
       if (r.word.trim().isNotEmpty) r,
   ];
-  final title = (s.title ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
-  final shortened = title.length > 60 ? title.substring(0, 60).trim() : title;
-  final named = shortened.isNotEmpty && collectionNameProblem(shortened) == null;
+  final own = name?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
+  final shortened =
+      own.isNotEmpty && collectionNameProblem(own) == null ? own : _pageName(s);
+  final named =
+      shortened.isNotEmpty && collectionNameProblem(shortened) == null;
   final description = (s.description ?? '').trim();
   final sourceIds = {for (final src in s.sources) src.id};
   final base = PageBase.fromSnapshot(PageSnapshot(
@@ -63,7 +84,9 @@ WordCollection cloneFromSnapshot(String pageId, PageSnapshot s) {
         if (_dialogueRowIds(d, rows) case final ids when ids.isNotEmpty)
           FilmDialogue()
             ..id = d.id
-            ..lines = [for (final l in (d.raw['lines'] as List? ?? const [])) '$l']
+            ..lines = [
+              for (final l in (d.raw['lines'] as List? ?? const [])) '$l'
+            ]
             ..wordRowIds = ids,
     ]
     ..originalPageId = pageId
@@ -133,15 +156,21 @@ class CloneMaker {
     PageSnapshot snapshot, {
     String? folderId,
     String? newFolderName,
+    String? name,
+    bool makeCurrent = true,
   }) async {
-    final clone = await store.createClone(cloneFromSnapshot(pageId, snapshot),
-        folderId: folderId, newFolderName: newFolderName);
+    final clone = await store.createClone(
+        cloneFromSnapshot(pageId, snapshot, name: name),
+        makeCurrent: makeCurrent,
+        folderId: folderId,
+        newFolderName: newFolderName);
     if (clone == null) return null;
     final missing = <MissingPicture>[];
     final sceneRuns = <String, String>{};
     for (final src in snapshot.sources) {
       if (!src.isPhoto) continue;
-      final bytes = src.arrived ? await _bytes(client.photoBytes(pageId, src.id)) : null;
+      final bytes =
+          src.arrived ? await _bytes(client.photoBytes(pageId, src.id)) : null;
       final kept = bytes == null ? null : await photos.keepAs(src.id, bytes);
       if (kept == null) missing.add(MissingPicture('photo', src.id));
     }

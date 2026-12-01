@@ -32,12 +32,23 @@ void main() {
   Completer<void>? hold;
   Future<Object?>? pendingAdd;
 
-  PageSnapshot page({String? title = 'Phrasal verbs'}) => PageSnapshot.fromJson({
+  PageSnapshot page({String? title = 'Phrasal verbs'}) =>
+      PageSnapshot.fromJson({
         'rev': 5,
         'title': title,
         'rows': [
-          {'rowId': 'r-1', 'position': 0, 'word': 'get over', 'translation': 'a'},
-          {'rowId': 'r-2', 'position': 1, 'word': 'give up', 'translation': 'b'},
+          {
+            'rowId': 'r-1',
+            'position': 0,
+            'word': 'get over',
+            'translation': 'a'
+          },
+          {
+            'rowId': 'r-2',
+            'position': 1,
+            'word': 'give up',
+            'translation': 'b'
+          },
         ],
       });
 
@@ -73,18 +84,20 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
-      home: Builder(
+      home: Scaffold(
+          body: Builder(
         builder: (context) => TextButton(
           onPressed: () => showAddCloneSheet(
             context,
             page: p,
             store: () async => store,
-            add: (folderId, newFolderName) async {
+            add: (folderId, newFolderName, name, makeCurrent) async {
               await hold?.future;
               final made = t.runAsync<WordCollection?>(() => store.createClone(
-                  cloneFromSnapshot('page-1', p),
+                  cloneFromSnapshot('page-1', p, name: name),
                   folderId: folderId,
-                  newFolderName: newFolderName));
+                  newFolderName: newFolderName,
+                  makeCurrent: makeCurrent));
               pendingAdd = made;
               return made;
             },
@@ -92,7 +105,7 @@ void main() {
           ),
           child: const Text('go'),
         ),
-      ),
+      )),
     ));
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
@@ -111,6 +124,49 @@ void main() {
   testWidgets('a page with no title shows Vocabulary', (t) async {
     await open(t, page(title: null));
     expect(find.text('Vocabulary'), findsOneWidget);
+  });
+
+  testWidgets('an edited name is the copy\'s name', (t) async {
+    await open(t, page());
+    await t.enterText(find.byKey(const Key('clone-name')), '  My verbs ');
+    await t.tap(find.text('Add'));
+    await settle(t);
+    expect((await current(t)).name, 'My verbs');
+    expect(opened, 1);
+  });
+
+  testWidgets('"This collection will be current" is on by default', (t) async {
+    await open(t, page());
+    final box =
+        t.widget<CheckboxListTile>(find.byKey(const Key('clone-make-current')));
+    expect(box.value, isTrue);
+  });
+
+  testWidgets(
+      'unticked: the copy is added, the current one stays, '
+      '"Added …" shows and the Words screen is not opened', (t) async {
+    final before = await t.runAsync(() => store.currentCollectionId());
+    await open(t, page());
+    await t.tap(find.byKey(const Key('clone-make-current')));
+    await t.pump();
+    await t.tap(find.text('Add'));
+    await settle(t);
+    expect(await t.runAsync(() => store.currentCollectionId()), before);
+    final copies = await t.runAsync(() => store.collectionsForPage('page-1'));
+    expect(copies, hasLength(1));
+    expect(opened, 0);
+    expect(find.text('Added "Phrasal verbs"'), findsOneWidget);
+  });
+
+  testWidgets('an empty name is refused and nothing is added', (t) async {
+    await open(t, page());
+    await t.enterText(find.byKey(const Key('clone-name')), '   ');
+    await t.tap(find.text('Add'));
+    await t.pumpAndSettle();
+    expect(find.text('A name must be 1 to 60 characters on one line'),
+        findsOneWidget);
+    expect(find.text('Add to my collections'), findsOneWidget);
+    expect(opened, 0);
   });
 
   testWidgets('a picked folder files the clone there', (t) async {

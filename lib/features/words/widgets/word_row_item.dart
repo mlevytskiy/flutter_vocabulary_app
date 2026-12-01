@@ -71,6 +71,9 @@ class WordRowItem extends StatelessWidget {
   /// field, owner 2026-11-03). Null draws no context line.
   final ValueChanged<String>? onContextChanged;
 
+  /// Autofill context with AI (owner, 2026-12-01): see [WordContextField.onGenerate].
+  final Future<VoidCallback?> Function(String current)? onGenerateContext;
+
   /// Whether the Word field holds enough text for a dictionary lookup.
   final bool canLoadTranslationOptions;
 
@@ -127,6 +130,7 @@ class WordRowItem extends StatelessWidget {
     this.rowContext = '',
     this.rowContextKind = ContextKind.none,
     this.onContextChanged,
+    this.onGenerateContext,
     this.canLoadTranslationOptions = true,
     required this.onRemove,
     required this.onFillWordWithAI,
@@ -356,6 +360,7 @@ class WordRowItem extends StatelessWidget {
                   child: WordContextField(
                     contextText: rowContext,
                     onSave: onContextChanged!,
+                    onGenerate: onGenerateContext,
                   ),
                 ),
               ],

@@ -898,6 +898,101 @@ final class OpenAiVoiceServiceProvider extends $FunctionalProvider<
 String _$openAiVoiceServiceHash() =>
     r'a250e5a16ea4f5f4901b845f6b43a18eccecf037';
 
+/// The Worker's account routes (account-login, owner 2026-11-30).
+
+@ProviderFor(accountApi)
+final accountApiProvider = AccountApiProvider._();
+
+/// The Worker's account routes (account-login, owner 2026-11-30).
+
+final class AccountApiProvider
+    extends $FunctionalProvider<AccountApi, AccountApi, AccountApi>
+    with $Provider<AccountApi> {
+  /// The Worker's account routes (account-login, owner 2026-11-30).
+  AccountApiProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'accountApiProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$accountApiHash();
+
+  @$internal
+  @override
+  $ProviderElement<AccountApi> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  AccountApi create(Ref ref) {
+    return accountApi(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AccountApi value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AccountApi>(value),
+    );
+  }
+}
+
+String _$accountApiHash() => r'6664c181ac1642ee558f34c240a761272b22ecaf';
+
+/// Google ID tokens for sign-in and for connecting Google (account-login).
+
+@ProviderFor(googleIdTokenSource)
+final googleIdTokenSourceProvider = GoogleIdTokenSourceProvider._();
+
+/// Google ID tokens for sign-in and for connecting Google (account-login).
+
+final class GoogleIdTokenSourceProvider extends $FunctionalProvider<
+    GoogleIdTokenSource,
+    GoogleIdTokenSource,
+    GoogleIdTokenSource> with $Provider<GoogleIdTokenSource> {
+  /// Google ID tokens for sign-in and for connecting Google (account-login).
+  GoogleIdTokenSourceProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'googleIdTokenSourceProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$googleIdTokenSourceHash();
+
+  @$internal
+  @override
+  $ProviderElement<GoogleIdTokenSource> $createElement(
+          $ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  GoogleIdTokenSource create(Ref ref) {
+    return googleIdTokenSource(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(GoogleIdTokenSource value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<GoogleIdTokenSource>(value),
+    );
+  }
+}
+
+String _$googleIdTokenSourceHash() =>
+    r'eb53b750c2ac6c9152ccaf1a06267d5948352495';
+
 /// Dictionary senses for the definition field, via the Worker (ADR-0002).
 
 @ProviderFor(dictionaryService)

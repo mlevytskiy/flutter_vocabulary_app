@@ -40,6 +40,7 @@ final amberTerminal = AppThemeSpec(
         onPopup: glow,
         addAccent: amber,
         contextAccent: amber,
+        contextUndo: const Color(0xFFFF8A80),
         fab: amber,
         fabActive: const Color(0xFFE09A00),
         onFab: dark,
